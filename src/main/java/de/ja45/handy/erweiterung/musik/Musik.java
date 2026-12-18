@@ -40,6 +40,7 @@ public final class Musik {
     private static boolean warHoerbar;
     private static boolean zufall;
     private static boolean wiederholen;
+    private static int pauseTicks;
 
     private Musik() {
     }
@@ -217,6 +218,10 @@ public final class Musik {
             return;
         }
         if (pausiert) {
+            // Sicherheitsnetz: falls etwas anderes den Kanal fortgesetzt hat, wieder anhalten
+            if (++pauseTicks % 10 == 0) {
+                pauseErzwingen();
+            }
             return;
         }
         if (wartetTicks > 0) {
@@ -243,6 +248,42 @@ public final class Musik {
             } else {
                 stoppen();
             }
+        }
+    }
+
+    /** Hält ein pausiertes Lied an, falls Minecraft es eigenmächtig fortgesetzt hat. */
+    public static void pauseErzwingen() {
+        if (klang == null || !pausiert) {
+            return;
+        }
+        try {
+            var engine = ((SoundManagerZugriff) Minecraft.getInstance().getSoundManager()).handyErweiterung$engine();
+            var handle = ((SoundEngineZugriff) engine).handyErweiterung$kanaele().get(klang);
+            if (handle != null) {
+                handle.execute(c -> {
+                    if (c.playing()) {
+                        c.pause();
+                    }
+                });
+            }
+        } catch (RuntimeException ignored) {
+            // nichts zu tun
+        }
+    }
+
+    /** Für Tests: spielt der Tonkanal gerade wirklich? {@code null}, wenn es keinen Kanal gibt (z. B. kein Tongerät). */
+    public static Boolean kanalSpielt() {
+        try {
+            var engine = ((SoundManagerZugriff) Minecraft.getInstance().getSoundManager()).handyErweiterung$engine();
+            var handle = ((SoundEngineZugriff) engine).handyErweiterung$kanaele().get(klang);
+            if (handle == null) {
+                return null;
+            }
+            var f = new java.util.concurrent.CompletableFuture<Boolean>();
+            handle.execute(c -> f.complete(c.playing()));
+            return f.get(2, java.util.concurrent.TimeUnit.SECONDS);
+        } catch (Exception e) {
+            return null;
         }
     }
 

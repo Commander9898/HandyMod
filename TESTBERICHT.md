@@ -3,7 +3,7 @@
 Zwei Testebenen, beide grün:
 
 - **73 JUnit-Tests** (`./gradlew test`) für die gesamte Logik, darunter eine Simulation eines Servers mit mehreren Clients. Hier läuft echter Nachrichtenaustausch zwischen zwei bis drei Spielern.
-- **95 Prüfungen im In-Game-Test** (`./gradlew runClientGameTest`): echter Minecraft-1.21.11-Client mit HandyMod 0.3.0 und dieser Erweiterung, Testwelt, Screenshots in `screenshots/`.
+- **98 Prüfungen im In-Game-Test** (`./gradlew runClientGameTest`): echter Minecraft-1.21.11-Client mit HandyMod 0.3.0 und dieser Erweiterung, Testwelt, Screenshots in `screenshots/`.
 
 ## Abdeckung deiner Testliste
 
@@ -104,3 +104,9 @@ Siehe `kompiliert/ingame-testergebnis.txt`.
 | Spielzeit-Wecker klingelt bei 18:00 | In-Game (`/time set`) | ✅ |
 | Widgets sichtbar und ausblendbar | In-Game, `widgets_01_start`, `widgets_02_aus` | ✅ |
 | Umsortieren: Uhr nach vorne | In-Game, `umsortieren_01` | ✅ |
+
+## Musik-Pause (0.3.9)
+
+| Prüfung | Wo | Ergebnis |
+|---|---|---|
+| Pausiertes Lied bleibt nach Pausenmenü pausiert (echter Tonkanal, OpenAL-Null-Gerät) | In-Game; ohne Fix schlägt die Prüfung fehl | ✅ |

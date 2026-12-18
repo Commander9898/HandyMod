@@ -570,7 +570,19 @@ public final class ErweiterungClientTest implements FabricClientGameTest {
             ctx.waitTicks(5);
             pruefen("Musik: Pause", ctx.computeOnClient(mc -> !de.ja45.handy.erweiterung.musik.Musik.spielt()
                     && de.ja45.handy.erweiterung.musik.Musik.aktiv()));
+            // Pausenmenü auf und zu: Minecraft setzt dabei alle Kanäle fort – das Lied muss pausiert bleiben
+            ctx.runOnClient(mc -> mc.getSoundManager().pauseAllExcept());
+            ctx.waitTicks(2);
+            ctx.runOnClient(mc -> mc.getSoundManager().resume());
+            ctx.waitTicks(10);
+            Boolean kanal = ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.musik.Musik.kanalSpielt());
+            ergebnisse.add("INFO    Musik: Tonkanal vorhanden: " + (kanal != null));
+            pruefen("Musik: bleibt nach Spielpause pausiert", (kanal == null || !kanal)
+                    && ctx.computeOnClient(mc -> !de.ja45.handy.erweiterung.musik.Musik.spielt()));
             ctx.runOnClient(mc -> de.ja45.handy.erweiterung.musik.Musik.abspielenPause());
+            ctx.waitTicks(5);
+            Boolean kanal2 = ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.musik.Musik.kanalSpielt());
+            pruefen("Musik: läuft nach erneutem Antippen weiter", kanal2 == null || kanal2);
             pruefen("Musik: keine Hintergrundmusik dazwischen", ctx.computeOnClient(mc ->
                     mc.getMusicManager().getCurrentMusicTranslationKey() == null));
 

@@ -21,6 +21,7 @@
     "MultiPlayerGameModeMixin",
     "MusicManagerMixin",
     "SoundEngineZugriff",
+    "SoundEngineResumeMixin",
     "SoundManagerZugriff",
     "StartSeiteMixin"
   ],
