@@ -23,10 +23,11 @@ Abschalten: im **AppStore** unten bei „Updates“ oder mit `/handyupdate aus`.
 
 ### Neue Version veröffentlichen
 
-- **Ohne Git:** Auf GitHub → **Actions** → **Release** → **Run workflow** → Version eintragen (z. B. `0.3.5`, muss höher sein als die letzte) → Start. Der Workflow baut, testet und veröffentlicht das Release mit JAR und Prüfsumme.
-- **Mit Git:** `git tag v0.3.5 && git push origin v0.3.5`
+- **Normal:** In `gradle.properties` die Zeile `handymod_neue_version=` erhöhen (z. B. `0.3.5`) und auf `main` pushen. Gibt es zu dieser Version noch kein Release, baut, testet und veröffentlicht der Workflow „Release“ es automatisch mit JAR und Prüfsumme.
+- **Ohne Code-Änderung:** Auf GitHub → **Actions** → **Release** → **Run workflow** → Version eintragen.
+- **Mit Git-Tag:** `git tag v0.3.5 && git push origin v0.3.5`
 
-Jeder Push auf `main` wird außerdem gebaut und getestet (Workflow „Bauen“); die JAR liegt dort als Artefakt bei.
+Pushes ohne neue Version werden nur gebaut und getestet; die JAR liegt dann als Artefakt bei der Aktion.
 
 ## Kurzüberblick
 

@@ -1,13 +1,16 @@
 # Baut die HandyMod und veröffentlicht sie als GitHub-Release.
 # Die Mod im Spiel schaut bei jedem Start nach dem neuesten Release und aktualisiert sich selbst.
 #
-# Zwei Wege zum Release:
-#   1) Auf GitHub: Actions → "Release" → "Run workflow" → Version eintragen (z. B. 0.3.5)
-#   2) Mit Git:    git tag v0.3.5 && git push origin v0.3.5
+# So entsteht ein neues Release:
+#   1) Version in gradle.properties (handymod_neue_version) erhöhen und auf main pushen
+#      → gibt es zu dieser Version noch kein Release, wird es automatisch veröffentlicht.
+#   2) Oder auf GitHub: Actions → "Release" → "Run workflow" → Version eintragen (z. B. 0.3.5).
+#   3) Oder mit Git: git tag v0.3.5 && git push origin v0.3.5
 name: Release
 
 on:
   push:
+    branches: ['main']
     tags: ['v*']
   workflow_dispatch:
     inputs:
@@ -18,6 +21,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: release
+  cancel-in-progress: false
+
 jobs:
   release:
     runs-on: ubuntu-latest
@@ -26,15 +33,25 @@ jobs:
 
       - name: Version bestimmen
         id: v
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             V="${{ inputs.version }}"
-          else
+          elif [ "${{ github.ref_type }}" = "tag" ]; then
             V="${GITHUB_REF_NAME#v}"
+          else
+            V=$(grep -E '^handymod_neue_version=' gradle.properties | cut -d= -f2 | tr -d '[:space:]')
           fi
           V="${V#v}"
           if ! echo "$V" | grep -Eq '^[0-9]+(\.[0-9]+)*$'; then
             echo "Ungültige Version: $V"; exit 1
+          fi
+          if gh release view "v$V" >/dev/null 2>&1 && [ "${{ github.event_name }}" = "push" ] && [ "${{ github.ref_type }}" = "branch" ]; then
+            echo "Release v$V gibt es schon – nur bauen und testen."
+            echo "veroeffentlichen=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "veroeffentlichen=true" >> "$GITHUB_OUTPUT"
           fi
           echo "version=$V" >> "$GITHUB_OUTPUT"
           echo "tag=v$V" >> "$GITHUB_OUTPUT"
@@ -49,7 +66,15 @@ jobs:
       - name: Bauen und testen
         run: ./gradlew --no-daemon build -Phandymod_neue_version=${{ steps.v.outputs.version }} -Pupdate_repo=${{ github.repository }}
 
+      - uses: actions/upload-artifact@v4
+        with:
+          name: handymod-${{ steps.v.outputs.version }}
+          path: |
+            build/libs/handymod-${{ steps.v.outputs.version }}.jar
+            build/libs/handymod-${{ steps.v.outputs.version }}.jar.sha256
+
       - name: Release veröffentlichen
+        if: steps.v.outputs.veroeffentlichen == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
