@@ -85,6 +85,17 @@ Pushes ohne neue Version werden nur gebaut und getestet; die JAR liegt dann als 
 
 - Bei vielen Apps lässt sich der Startbildschirm mit dem Mausrad scrollen (auch im Inventar). Rechts zeigt ein Balken die Position, unten/oben blättert ein kleiner Pfeil eine Seite weiter.
 
+## Uhr (neu)
+- **Wecker**: zur Minecraft-Zeit (z. B. „Abend 18:00“ = Sonnenuntergang) oder zur echten Uhrzeit. Klingelt mit Glockenton, Hinweis oben rechts und Mitteilung, auch wenn das Handy zu ist. „Nicht stören“ schaltet den Ton ab. Bei Zeitsprüngen (Schlafen, `/time set`) klingelt er nicht.
+- **Stoppuhr** mit Runden, **Timer** mit Schnellwahl (1–30 Min.) und ±-Knöpfen.
+- Gespeichert in `uhr.json`.
+
+## Widgets (neu)
+Oben auf dem Startbildschirm: links Spielzeit, Tagesabschnitt und Wetter, rechts je nach Lage Musik (mit Play/Pause), das aktuelle Kartenziel mit Entfernung und Pfeil oder Timer/nächster Wecker. Antippen öffnet die App. Im Bearbeiten-Modus mit dem Minus ausblenden, mit „+ Widgets“ wieder einblenden.
+
+## Apps umsortieren (neu)
+Lange drücken → Bearbeiten-Modus. Eine App antippen (sie wird hervorgehoben), dann die Zielstelle antippen – die App rückt dorthin. Die Reihenfolge steht in `startseite.json`; neu installierte Apps kommen ans Ende.
+
 ## Apps entfernen
 
 - Wie beim iPhone: auf dem Startbildschirm ein App-Symbol **lang gedrückt halten** (Maustaste halten) → die Symbole wackeln, entfernbare Apps bekommen ein **−**. Antippen → „App entfernen?“ → **Entfernen**. Oben rechts **Fertig** beendet den Modus.

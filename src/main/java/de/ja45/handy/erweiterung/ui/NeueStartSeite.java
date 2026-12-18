@@ -27,6 +27,59 @@ public final class NeueStartSeite {
     private static StartSeite.App loeschenFrage;
     private static long letztesBild;
     private static final long LANG_DRUECKEN_MS = 450;
+    /** Im Bearbeiten-Modus ausgewählte App, die verschoben werden soll. */
+    private static String verschieben;
+    private static de.ja45.handy.erweiterung.storage.JsonDatei<StartseiteDaten> datei;
+    private static StartseiteDaten daten = new StartseiteDaten();
+
+    public static void initialisieren(java.nio.file.Path ordner) {
+        datei = new de.ja45.handy.erweiterung.storage.JsonDatei<>(ordner.resolve("startseite.json"), StartseiteDaten.class,
+                StartseiteDaten::new);
+        daten = datei.laden().pruefen();
+    }
+
+    private static void speichern() {
+        if (datei != null) {
+            datei.speichern(daten);
+        }
+    }
+
+    /** Apps in der gespeicherten Reihenfolge; neue Apps kommen hinten dazu. */
+    public static List<StartSeite.App> sortiert() {
+        List<StartSeite.App> alle = new java.util.ArrayList<>(StartSeite.apps());
+        List<String> ordnung = daten.reihenfolge;
+        alle.sort(java.util.Comparator.comparingInt(a -> {
+            int i = ordnung.indexOf(a.symbol());
+            return i < 0 ? Integer.MAX_VALUE : i;
+        }));
+        return alle;
+    }
+
+    /** App {@code symbol} an die Stelle von {@code ziel} schieben. */
+    public static void verschieben(String symbol, String zielSymbol) {
+        List<String> liste = new java.util.ArrayList<>();
+        for (StartSeite.App a : sortiert()) {
+            liste.add(a.symbol());
+        }
+        int von = liste.indexOf(symbol);
+        int nach = liste.indexOf(zielSymbol);
+        if (von < 0 || nach < 0 || von == nach) {
+            return;
+        }
+        liste.remove(von);
+        liste.add(nach, symbol);
+        daten.reihenfolge = liste;
+        speichern();
+    }
+
+    public static boolean widgetsAn() {
+        return daten.widgets;
+    }
+
+    public static void widgetsSetzen(boolean an) {
+        daten.widgets = an;
+        speichern();
+    }
 
     private NeueStartSeite() {
     }
@@ -37,6 +90,7 @@ public final class NeueStartSeite {
             bearbeiten = false; // Startbildschirm war weg → Bearbeiten beenden
             loeschenFrage = null;
             gedrueckt = null;
+            verschieben = null;
         }
         letztesBild = jetzt;
         druckPruefen(anzeige, jetzt);
@@ -46,9 +100,11 @@ public final class NeueStartSeite {
         int zeileH = zelle + 14;
         int oben = z.y + 28;
         int unten = z.y + z.h - 14;
-        List<StartSeite.App> apps = StartSeite.apps();
+        List<StartSeite.App> apps = sortiert();
         int zeilen = (apps.size() + spalten - 1) / spalten;
-        inhaltHoehe = zeilen * zeileH;
+        int widgetH = daten.widgets ? zelle + 30 : 0;
+        int widgetPlatz = daten.widgets ? widgetH + 12 : 0;
+        inhaltHoehe = zeilen * zeileH + widgetPlatz;
         sichtHoehe = unten - oben;
         float max = Math.max(0, inhaltHoehe - sichtHoehe);
         ziel = Math.max(0, Math.min(max, ziel));
@@ -59,10 +115,23 @@ public final class NeueStartSeite {
         int versatz = Math.round(scroll);
 
         z.schere(z.x, oben - 6, z.x + z.b, unten);
+        if (daten.widgets) {
+            int wy = oben - versatz;
+            if (wy + widgetH > oben - 6) {
+                boolean ganz = wy >= oben - 6 && wy + widgetH <= unten;
+                Widgets.zeichnen(z, z.x + RAND - 4, wy, z.b - 2 * RAND + 8, widgetH, ganz && loeschenFrage == null, bearbeiten);
+                if (bearbeiten && ganz) {
+                    z.kreis(z.x + RAND - 2, wy + 2, 6.5f, 0xFF000000);
+                    z.kreis(z.x + RAND - 2, wy + 2, 6f, 0xE08E8E93);
+                    z.rund(z.x + RAND - 5.5f, wy + 1.4f, 7, 1.4f, 0.6f, Farben.WEISS);
+                    z.klickbar(z.x + RAND - 10, wy - 6, 16, 16, () -> widgetsSetzen(false));
+                }
+            }
+        }
         for (int i = 0; i < apps.size(); i++) {
             StartSeite.App app = apps.get(i);
             int ax = z.x + RAND + (i % spalten) * (zelle + LUECKE);
-            int ay = oben + (i / spalten) * zeileH - versatz;
+            int ay = oben + widgetPlatz + (i / spalten) * zeileH - versatz;
             if (ay + zeileH < oben - 6 || ay > unten) {
                 continue;
             }
@@ -74,6 +143,10 @@ public final class NeueStartSeite {
                 z.g.pose().translate(-(ax + zelle / 2f), -(ay + zelle / 2f));
             }
             z.g.blit(RenderPipelines.GUI_TEXTURED, HandyMod.id("textures/gui/" + app.symbol() + ".png"), ax, ay, 0, 0, zelle, zelle, 64, 64, 64, 64);
+            if (wackeln && app.symbol().equals(verschieben)) {
+                z.rund(ax - 2, ay - 2, zelle + 4, zelle + 4, zelle * 0.26f, 0x70FFFFFF);
+                z.g.blit(RenderPipelines.GUI_TEXTURED, HandyMod.id("textures/gui/" + app.symbol() + ".png"), ax, ay, 0, 0, zelle, zelle, 64, 64, 64, 64);
+            }
             if (wackeln && entfernbar(app)) {
                 z.kreis(ax + 2, ay + 2, 6.5f, 0xFF000000);
                 z.kreis(ax + 2, ay + 2, 6f, 0xE08E8E93);
@@ -102,6 +175,15 @@ public final class NeueStartSeite {
             int ky1 = Math.min(ay + zelle, unten);
             if (ky1 - ky0 > zelle / 2) {
                 if (bearbeiten) {
+                    // Antippen: auswählen, dann Ziel antippen → verschieben
+                    z.klickbar(ax, ky0, zelle, ky1 - ky0, () -> {
+                        if (verschieben == null) {
+                            verschieben = app.symbol();
+                        } else {
+                            verschieben(verschieben, app.symbol());
+                            verschieben = null;
+                        }
+                    });
                     if (entfernbar(app) && ay - 6 >= oben - 6) {
                         z.klickbar(ax - 6, ay - 6, 16, 16, () -> loeschenFrage = app);
                     }
@@ -119,7 +201,18 @@ public final class NeueStartSeite {
             int pb = z.font.width("Fertig") + 14;
             z.rund(z.x + z.b - pb - 6, z.y + 15, pb, 13, 6.5f, 0xD0FFFFFF);
             z.textMitte("Fertig", z.x + z.b - pb / 2 - 6, z.y + 18, 0xFF1C1C1E);
-            z.klickbar(z.x + z.b - pb - 8, z.y + 13, pb + 4, 17, () -> bearbeiten = false);
+            z.klickbar(z.x + z.b - pb - 8, z.y + 13, pb + 4, 17, () -> {
+                bearbeiten = false;
+                verschieben = null;
+            });
+            if (!daten.widgets) {
+                int wb = z.font.width("+ Widgets") + 14;
+                z.rund(z.x + 6, z.y + 15, wb, 13, 6.5f, 0xD0FFFFFF);
+                z.textMitte("+ Widgets", z.x + 6 + wb / 2, z.y + 18, 0xFF1C1C1E);
+                z.klickbar(z.x + 4, z.y + 13, wb + 4, 17, () -> widgetsSetzen(true));
+            } else if (verschieben != null) {
+                z.text("Ziel antippen", z.x + 8, z.y + 18, 0xE0FFFFFF);
+            }
         }
 
         // Bildlaufleiste, nur wenn nötig

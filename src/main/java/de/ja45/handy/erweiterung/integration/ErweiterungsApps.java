@@ -83,6 +83,10 @@ public final class ErweiterungsApps {
                         + "Wiederholen. Lautstärke über den Regler „Plattenspieler“. Die Hintergrundmusik macht solange Pause.",
                 "app_musik", HandyErweiterung.version(), "3,8 MB", "Unterhaltung", 1800, () -> oeffnen("musik")),
                 de.ja45.handy.erweiterung.musik.MusikSeite::new);
+        app(werkzeug("uhr", "Uhr", "Wecker, Stoppuhr und Timer",
+                "Wecker zur Minecraft-Zeit (z. B. bei Sonnenuntergang) oder zur echten Uhrzeit, Stoppuhr mit Runden und Timer. "
+                        + "Klingelt auch, wenn das Handy zu ist – mit Ton und Hinweis oben rechts.", "0,6 MB", 900),
+                de.ja45.handy.erweiterung.werkzeuge.uhr.UhrSeite::new);
         app(werkzeug("karte", "Karte", "Minikarte und Wegpunkte",
                 "Zeigt die Umgebung von oben aus den geladenen Chunks, deine Koordinaten und Blickrichtung. Speichere "
                         + "Orte als Wegpunkte, setze eines als Ziel und folge dem Pfeil. Wegpunkte werden pro Welt bzw. "

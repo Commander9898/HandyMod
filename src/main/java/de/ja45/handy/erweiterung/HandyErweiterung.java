@@ -45,6 +45,8 @@ public final class HandyErweiterung implements ClientModInitializer {
         BlockBlast.initialisieren(ordner);
         Bestwerte.initialisieren(ordner);
         de.ja45.handy.erweiterung.hand.HandHalter.initialisieren(ordner);
+        de.ja45.handy.erweiterung.werkzeuge.uhr.Uhr.initialisieren(ordner);
+        de.ja45.handy.erweiterung.ui.NeueStartSeite.initialisieren(ordner);
         de.ja45.handy.erweiterung.werkzeuge.karte.Karte.initialisieren(ordner);
         HandyIntegration.startbildschirmVerbinden();
         ErweiterungsApps.initialisieren(ordner);
@@ -57,6 +59,7 @@ public final class HandyErweiterung implements ClientModInitializer {
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(mc -> {
             de.ja45.handy.erweiterung.musik.Musik.tick();
             de.ja45.handy.erweiterung.taschenlampe.Taschenlampe.tick();
+            de.ja45.handy.erweiterung.werkzeuge.uhr.Uhr.tick();
             nachrichtenVerbinden();
         });
         StatusAnzeige.registrieren();

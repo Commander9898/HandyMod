@@ -683,6 +683,77 @@ public final class ErweiterungClientTest implements FabricClientGameTest {
             pruefen("Bearbeiten: Rechner wieder installierbar", ctx.computeOnClient(mc ->
                     de.ja45.handy.erweiterung.integration.ErweiterungsApps.installationen().installiert("rechner")));
 
+            // 5k) Uhr-App, Widgets, Umsortieren
+            ctx.runOnClient(mc -> {
+                de.ja45.handy.erweiterung.integration.ErweiterungsApps.installationen().sofortInstallieren("uhr");
+                HandyMod.anzeige().home();
+                de.ja45.handy.erweiterung.ui.NeueStartSeite.nachOben();
+                de.ja45.handy.erweiterung.ui.NeueStartSeite.widgetsSetzen(true);
+            });
+            ctx.waitTicks(10);
+            ctx.takeScreenshot("widgets_01_start");
+            pruefen("Uhr: App auf dem Startbildschirm", ctx.computeOnClient(mc ->
+                    de.ja45.handy.mod.ui.seiten.StartSeite.apps().stream().anyMatch(a -> a.symbol().equals("app_uhr"))));
+            ctx.runOnClient(mc -> {
+                de.ja45.handy.erweiterung.werkzeuge.uhr.Uhr.TIMER.dauer(3_000);
+                de.ja45.handy.erweiterung.werkzeuge.uhr.Uhr.TIMER.start(System.currentTimeMillis());
+                HandyIntegration.oeffnen(new de.ja45.handy.erweiterung.werkzeuge.uhr.UhrSeite(2));
+            });
+            ctx.waitTicks(10);
+            ctx.takeScreenshot("uhr_01_timer");
+            ctx.waitTicks(80);
+            pruefen("Uhr: Timer abgelaufen → Mitteilung", ctx.computeOnClient(mc ->
+                    !de.ja45.handy.erweiterung.werkzeuge.uhr.Uhr.TIMER.laeuft()
+                            && de.ja45.handy.erweiterung.mitteilungen.Mitteilungen.alle().stream().anyMatch(m -> m.titel().contains("Timer"))));
+            ctx.runOnClient(mc -> {
+                long t = System.currentTimeMillis();
+                var s = de.ja45.handy.erweiterung.werkzeuge.uhr.Uhr.STOPPUHR;
+                s.zuruecksetzen();
+                s.startStopp(t - 65_430);
+                s.runde(t - 20_000);
+                HandyIntegration.oeffnen(new de.ja45.handy.erweiterung.werkzeuge.uhr.UhrSeite(1));
+            });
+            ctx.waitTicks(10);
+            ctx.takeScreenshot("uhr_02_stoppuhr");
+            ctx.runOnClient(mc -> {
+                de.ja45.handy.erweiterung.werkzeuge.uhr.Uhr.STOPPUHR.zuruecksetzen();
+                new de.ja45.handy.erweiterung.werkzeuge.uhr.WeckerSeite(null).testSetzen(true, 18, 0);
+                HandyIntegration.oeffnen(new de.ja45.handy.erweiterung.werkzeuge.uhr.UhrSeite(0));
+            });
+            ctx.waitTicks(10);
+            ctx.takeScreenshot("uhr_03_wecker");
+            pruefen("Uhr: Wecker angelegt", ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.werkzeuge.uhr.Uhr.wecker().size() >= 1));
+            // Spielzeit-Wecker: Zeit auf 17:59 setzen, dann auf 18:00 springen lassen
+            welt.getServer().runCommand("time set 11980");
+            ctx.waitTicks(20);
+            welt.getServer().runCommand("time set 12010"); // kleiner Schritt vorwärts, falls der Tageszyklus steht
+            ctx.waitTicks(20);
+            pruefen("Uhr: Spielzeit-Wecker klingelt bei 18:00", ctx.computeOnClient(mc ->
+                    de.ja45.handy.erweiterung.mitteilungen.Mitteilungen.alle().stream().anyMatch(m -> m.titel().contains("18:00"))));
+            welt.getServer().runCommand("time set 1000");
+            ctx.runOnClient(mc -> {
+                for (var w : new java.util.ArrayList<>(de.ja45.handy.erweiterung.werkzeuge.uhr.Uhr.wecker())) {
+                    de.ja45.handy.erweiterung.werkzeuge.uhr.Uhr.entfernen(w);
+                }
+                HandyMod.anzeige().home();
+                de.ja45.handy.erweiterung.ui.NeueStartSeite.bearbeitenSetzen(true);
+            });
+            String erstes = ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.ui.NeueStartSeite.sortiert().get(0).symbol());
+            ctx.runOnClient(mc -> de.ja45.handy.erweiterung.ui.NeueStartSeite.verschieben("app_uhr", erstes));
+            ctx.waitTicks(10);
+            ctx.takeScreenshot("umsortieren_01");
+            pruefen("Umsortieren: Uhr steht vorne", ctx.computeOnClient(mc ->
+                    de.ja45.handy.erweiterung.ui.NeueStartSeite.sortiert().get(0).symbol().equals("app_uhr")));
+            ctx.runOnClient(mc -> de.ja45.handy.erweiterung.ui.NeueStartSeite.widgetsSetzen(false));
+            ctx.waitTicks(5);
+            ctx.takeScreenshot("widgets_02_aus");
+            pruefen("Widgets: ausblendbar", ctx.computeOnClient(mc -> !de.ja45.handy.erweiterung.ui.NeueStartSeite.widgetsAn()));
+            ctx.runOnClient(mc -> {
+                de.ja45.handy.erweiterung.ui.NeueStartSeite.widgetsSetzen(true);
+                de.ja45.handy.erweiterung.ui.NeueStartSeite.bearbeitenSetzen(false);
+            });
+            ctx.waitTicks(5);
+
             // 5g) Handy im Inventar
             ctx.runOnClient(mc -> {
                 HandyMod.einstellungen().position = "links";

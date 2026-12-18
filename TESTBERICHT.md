@@ -2,8 +2,8 @@
 
 Zwei Testebenen, beide grün:
 
-- **63 JUnit-Tests** (`./gradlew test`) für die gesamte Logik, darunter eine Simulation eines Servers mit mehreren Clients. Hier läuft echter Nachrichtenaustausch zwischen zwei bis drei Spielern.
-- **86 Prüfungen im In-Game-Test** (`./gradlew runClientGameTest`): echter Minecraft-1.21.11-Client mit HandyMod 0.3.0 und dieser Erweiterung, Testwelt, Screenshots in `screenshots/`.
+- **73 JUnit-Tests** (`./gradlew test`) für die gesamte Logik, darunter eine Simulation eines Servers mit mehreren Clients. Hier läuft echter Nachrichtenaustausch zwischen zwei bis drei Spielern.
+- **95 Prüfungen im In-Game-Test** (`./gradlew runClientGameTest`): echter Minecraft-1.21.11-Client mit HandyMod 0.3.0 und dieser Erweiterung, Testwelt, Screenshots in `screenshots/`.
 
 ## Abdeckung deiner Testliste
 
@@ -92,3 +92,15 @@ Siehe `kompiliert/ingame-testergebnis.txt`.
 | Handy im Inventar: neben dem Inventar, Rechtsklick bedient das Handy, Inventar bleibt offen; Block-Arm in 3D, haltende Hand ohne Item | In-Game `inventar_01`, `hand_01`–`hand_02` | ✅ |
 | Musik (21 Lieder, spielt, Pause, keine Hintergrundmusik), Mitteilungszentrale, Kontrollzentrum, Taschenlampe (Blocklicht 0 → 12, wieder aus), Sperrbildschirm-Knöpfe | In-Game `musik_01`–`lampe_03` | ✅ |
 | Startbildschirm mit 26 Apps scrollt nach unten | In-Game `start_01`, `start_02` | ✅ |
+
+## Uhr, Widgets, Umsortieren (0.3.8)
+
+| Prüfung | Wo | Ergebnis |
+|---|---|---|
+| Wecker-Zeit → Ticks, Überschreiten, Zeitsprünge | JUnit `UhrTest` | ✅ |
+| Timer meldet genau einmal, Pause, Stoppuhr-Runden | JUnit `UhrTest` | ✅ |
+| Uhr-App auf dem Startbildschirm | In-Game | ✅ |
+| Timer läuft ab → Mitteilung | In-Game, Screenshot `uhr_01_timer` | ✅ |
+| Spielzeit-Wecker klingelt bei 18:00 | In-Game (`/time set`) | ✅ |
+| Widgets sichtbar und ausblendbar | In-Game, `widgets_01_start`, `widgets_02_aus` | ✅ |
+| Umsortieren: Uhr nach vorne | In-Game, `umsortieren_01` | ✅ |

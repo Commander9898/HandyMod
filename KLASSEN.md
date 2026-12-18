@@ -113,3 +113,12 @@ Alle Klassen liegen im Paket `de.ja45.handy.erweiterung` und gehören zur Erweit
 | `werkzeuge/rezepte/RezepteSeite.java` | 107 | Suche in den freigeschalteten Rezepten. |
 | `werkzeuge/zeit/SpielZeit.java` | 120 | Rechnet die Minecraft-Tageszeit um (ohne Minecraft). |
 | `werkzeuge/zeit/WetterSeite.java` | 151 | Spielzeit, Wetter, Mondphase und Schlaf-/Monster-Hinweise. Alle Werte stammen aus den Daten, |
+| `ui/StartseiteDaten.java` | 18 | Reihenfolge der Apps und Widget-Schalter (startseite.json). |
+| `ui/Widgets.java` | 161 | Widgets oben auf dem Startbildschirm: Spielzeit/Wetter und Musik, Kartenziel oder Uhr. |
+| `werkzeuge/uhr/Stoppuhr.java` | 56 | Stoppuhr mit Runden (ohne Minecraft). |
+| `werkzeuge/uhr/Timer.java` | 79 | Countdown-Timer mit Pause; meldet das Ende genau einmal. |
+| `werkzeuge/uhr/Uhr.java` | 106 | Verwaltet Wecker, Timer und Stoppuhr; prüft jeden Tick und lässt es klingeln. |
+| `werkzeuge/uhr/UhrDaten.java` | 18 | Gespeicherte Wecker (uhr.json). |
+| `werkzeuge/uhr/UhrSeite.java` | 203 | Uhr-App mit den Reitern Wecker, Stoppuhr und Timer. |
+| `werkzeuge/uhr/Wecker.java` | 41 | Ein Wecker zur Spielzeit oder echten Zeit; Umrechnung in Minecraft-Ticks. |
+| `werkzeuge/uhr/WeckerSeite.java` | 123 | Wecker anlegen, ändern oder löschen. |
