@@ -243,7 +243,9 @@ public final class AutoUpdate {
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {
             try {
                 if (System.getProperty("os.name", "").toLowerCase(Locale.ROOT).contains("win")) {
-                    windowsSkript(alt, neu, ziel);
+                    if (!helferStarten(alt, neu, ziel)) {
+                        windowsSkript(alt, neu, ziel);
+                    }
                 } else {
                     Files.move(neu, ziel, StandardCopyOption.REPLACE_EXISTING);
                     if (!alt.equals(ziel)) {
@@ -256,7 +258,40 @@ public final class AutoUpdate {
         }, "HandyMod-Update"));
     }
 
-    /** Windows sperrt die laufende JAR: ein kleines Skript wartet, bis Minecraft zu ist, und tauscht dann. */
+    /**
+     * Windows sperrt die laufende JAR. Deshalb startet hier ein unsichtbares Java-Hilfsprogramm ({@code javaw},
+     * kein Fenster, keine Eingabeaufforderung), das auf das Ende von Minecraft wartet und dann tauscht.
+     * Die Hilfsklasse wird vorher in den Update-Ordner kopiert, damit keine JAR durch sie gesperrt wird.
+     */
+    private static boolean helferStarten(Path alt, Path neu, Path ziel) {
+        try {
+            Path java = Path.of(System.getProperty("java.home"), "bin", "javaw.exe");
+            if (!Files.isRegularFile(java)) {
+                java = Path.of(System.getProperty("java.home"), "bin", "java.exe");
+            }
+            if (!Files.isRegularFile(java)) {
+                return false;
+            }
+            String name = UpdateHelfer.class.getName().replace('.', '/') + ".class";
+            Path cp = neu.getParent().resolve("helfer");
+            Path klasse = cp.resolve(name);
+            Files.createDirectories(klasse.getParent());
+            try (InputStream ein = AutoUpdate.class.getClassLoader().getResourceAsStream(name)) {
+                if (ein == null) {
+                    return false;
+                }
+                Files.copy(ein, klasse, StandardCopyOption.REPLACE_EXISTING);
+            }
+            new ProcessBuilder(java.toString(), "-Xmx32m", "-cp", cp.toString(), UpdateHelfer.class.getName(),
+                    String.valueOf(ProcessHandle.current().pid()), alt.toString(), neu.toString(), ziel.toString())
+                    .redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    /** Ersatzweg, falls kein javaw gefunden wird: ein kleines Skript wartet, bis Minecraft zu ist, und tauscht dann. */
     private static void windowsSkript(Path alt, Path neu, Path ziel) throws IOException {
         Path bat = neu.getParent().resolve("installieren.bat");
         String s = "@echo off\r\n"

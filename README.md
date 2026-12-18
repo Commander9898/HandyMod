@@ -17,7 +17,10 @@ Die Mod aktualisiert sich selbst über die Releases dieses Repositorys:
 
 1. Beim Start fragt sie im Hintergrund das neueste Release ab (`api.github.com/repos/Commander9898/HandyMod/releases/latest`).
 2. Ist es neuer als die laufende Version, lädt sie `handymod-<version>.jar` und `handymod-<version>.jar.sha256`, vergleicht die Prüfsumme und legt die Datei in `mods/.handymod-update/` bereit. Im Handy erscheint eine Mitteilung.
-3. Beim Beenden von Minecraft wird die alte JAR durch die neue ersetzt (unter Windows erledigt das ein kleines Hilfsskript, sobald Minecraft geschlossen ist). Ab dem nächsten Start läuft die neue Version.
+3. Beim Beenden von Minecraft wird die alte JAR durch die neue ersetzt. Ab dem nächsten Start läuft die neue Version.
+   - **Windows:** Die laufende JAR ist gesperrt. Ein unsichtbares Java-Hilfsprogramm (`javaw`, kein Fenster, keine Eingabeaufforderung) wartet, bis Minecraft zu ist, und tauscht dann. Nur falls kein `javaw` gefunden wird, übernimmt ein kleines Skript.
+   - **Linux (z. B. Omarchy/Arch) und macOS:** Die Dateien werden direkt beim Beenden getauscht, das System erlaubt das.
+   - Klappt der Tausch einmal nicht (z. B. Absturz), wird er beim nächsten Beenden wiederholt.
 
 Abschalten: im **AppStore** unten bei „Updates“ oder mit `/handyupdate aus`. `/handyupdate jetzt` sucht sofort, `/handyupdate` zeigt den Stand.
 
