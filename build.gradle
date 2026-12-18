@@ -1,0 +1,167 @@
+plugins {
+    id 'fabric-loom' version "${loom_version}"
+    id 'java'
+}
+
+version = project.mod_version
+
+import groovy.json.JsonOutput
+import groovy.json.JsonSlurper
+import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
+import java.util.zip.ZipOutputStream
+
+/** Version der HandyMod aus ihrem Dateinamen, z. B. 0.3.0. */
+def handyVersion() {
+    def m = (file(project.handymod_jar).name =~ /handymod-(.+)\.jar/)
+    return m.find() ? m.group(1) : 'unbekannt'
+}
+
+/**
+ * Baut beim Konfigurieren libs/basis/handymod-<v>-basis.jar: die HandyMod ohne die eingebaute Erweiterung
+ * (Klassen, Mixin-Konfiguration, Einstiegspunkt). Wird nur neu gebaut, wenn die HandyMod-JAR neuer ist.
+ */
+def handyBasis() {
+    def quelle = file(project.handymod_jar)
+    def ziel = file("libs/basis/handymod-${handyVersion()}-basis.jar")
+    if (ziel.exists() && ziel.lastModified() >= quelle.lastModified()) {
+        return ziel
+    }
+    ziel.parentFile.mkdirs()
+    def zip = new ZipFile(quelle)
+    ziel.withOutputStream { os ->
+        def out = new ZipOutputStream(os)
+        zip.entries().each { ZipEntry e ->
+            if (e.name.startsWith('de/ja45/handy/erweiterung/') || e.name == 'handymod_erweiterung.mixins.json') {
+                return
+            }
+            out.putNextEntry(new ZipEntry(e.name))
+            if (!e.directory) {
+                def bytes = zip.getInputStream(e).bytes
+                if (e.name == 'fabric.mod.json') {
+                    def json = new JsonSlurper().parseText(new String(bytes, 'UTF-8'))
+                    json.entrypoints.client = json.entrypoints.client.findAll { !it.startsWith('de.ja45.handy.erweiterung.') }
+                    if (json.mixins) {
+                        json.mixins = json.mixins.findAll { !(it instanceof Map && it.config == 'handymod_erweiterung.mixins.json') }
+                    }
+                    bytes = JsonOutput.toJson(json).getBytes('UTF-8')
+                }
+                out.write(bytes)
+            }
+            out.closeEntry()
+        }
+        out.close()
+    }
+    zip.close()
+    return ziel
+}
+group = project.maven_group
+base { archivesName = project.archives_base_name }
+
+repositories {
+    // Spiegel von Maven Central (hilft bei Rate-Limits); kann entfernt werden.
+    maven { url = 'https://maven-central.storage-download.googleapis.com/maven2/' }
+    maven { url = 'https://maven.terraformersmc.com/releases/' }
+}
+
+dependencies {
+    minecraft "com.mojang:minecraft:${project.minecraft_version}"
+    mappings loom.officialMojangMappings()
+    modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+    modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+
+    // Die HandyMod selbst. Seit 0.3.0 steckt die Erweiterung schon in der HandyMod-JAR. Zum Kompilieren
+    // und Testen wird deshalb eine "Basis"-Kopie ohne die Erweiterung benutzt (siehe handyBasis unten),
+    // damit die Klassen aus diesem Projekt nicht doppelt geladen werden.
+    modCompileOnly files(handyBasis())
+    compileOnly files("libs/kern-${handyVersion()}.jar", "libs/protokoll-${handyVersion()}.jar")
+    // Nur für runClient/Tests: HandyMod-Basis plus ihre eingebetteten Bibliotheken.
+    modLocalRuntime files(handyBasis(), "libs/kern-${handyVersion()}.jar", "libs/protokoll-${handyVersion()}.jar")
+
+    testImplementation platform('org.junit:junit-bom:5.11.4')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+processResources {
+    inputs.property 'version', project.version
+    inputs.property 'handyVersion', project.handymod_neue_version
+    inputs.property 'updateRepo', project.update_repo
+    filesMatching('fabric.mod.json') { expand 'version': project.version }
+    filesMatching('handymod_update.properties') { expand 'repo': project.update_repo, 'version': project.handymod_neue_version }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    it.options.release = 21
+    it.options.encoding = 'UTF-8'
+}
+
+java {
+    withSourcesJar()
+    sourceCompatibility = JavaVersion.VERSION_21
+    targetCompatibility = JavaVersion.VERSION_21
+}
+
+test {
+    useJUnitPlatform()
+    testLogging { events 'passed', 'failed', 'skipped'; exceptionFormat 'full' }
+}
+
+jar { from('LICENSE') { rename { "${it}_${project.archives_base_name}" } } }
+
+// In-Game-Tests (Fabric Client GameTest): startet einen echten Minecraft-Client ohne Fenster,
+// erstellt eine Testwelt und prüft AppStore, Family Link, Durchsetzung und Speicherung.
+// Ausführen: ./gradlew runClientGameTest   (unter Linux ohne Bildschirm mit xvfb-run)
+fabricApi {
+    configureTests {
+        createSourceSet = true
+        modId = 'handymod_erweiterung_test'
+        enableGameTests = false
+        enableClientGameTests = true
+        eula = true
+        username = 'Tester'
+    }
+}
+
+
+// Fertige HandyMod-JAR mit eingebauter Erweiterung (so wie handymod-0.3.0.jar aufgebaut ist):
+// ./gradlew handyModJar  ->  build/libs/handymod-<handymod_neue_version>.jar
+tasks.register('handyModJar', Zip) {
+    group = 'build'
+    description = 'Baut die HandyMod-JAR mit aktueller Erweiterung (AppStore, Family Link, Block Blast).'
+    dependsOn tasks.remapJar
+    archiveFileName = "handymod-${project.handymod_neue_version}.jar"
+    destinationDirectory = layout.buildDirectory.dir('libs')
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    inputs.property 'handyVersion', project.handymod_neue_version
+    // 1) Erweiterung aus diesem Projekt (hat Vorrang)
+    from(zipTree(tasks.remapJar.archiveFile)) {
+        include 'de/ja45/handy/erweiterung/**', 'assets/**', 'handymod_erweiterung.mixins.json', 'handymod_update.properties'
+    }
+    // 2) Rest der HandyMod, ohne die alte Erweiterung
+    from(zipTree(file(project.handymod_jar))) {
+        exclude 'de/ja45/handy/erweiterung/**'
+        filesMatching('fabric.mod.json') {
+            filter { String zeile ->
+                zeile.replace('"version":"' + handyVersion() + '"', '"version":"' + project.handymod_neue_version + '"')
+                     .replace('AppStore und Family Link.', 'AppStore, Family Link und Spiele (Block Blast, Flatterhuhn, Memory, Minesweeper) sowie Karte, Rezepte, Wetter und Rechner.')
+            }
+        }
+    }
+}
+build.dependsOn tasks.handyModJar
+
+// Prüfsumme neben die fertige JAR legen (für den Auto-Updater): build/libs/handymod-<v>.jar.sha256
+tasks.register('pruefsumme') {
+    group = 'build'
+    dependsOn tasks.handyModJar
+    def jar = tasks.handyModJar.archiveFile
+    outputs.file(jar.map { it.asFile.path + '.sha256' })
+    doLast {
+        def f = jar.get().asFile
+        def md = java.security.MessageDigest.getInstance('SHA-256')
+        f.withInputStream { ein -> byte[] puffer = new byte[65536]; int n; while ((n = ein.read(puffer)) > 0) { md.update(puffer, 0, n) } }
+        new File(f.path + '.sha256').text = md.digest().encodeHex().toString() + '  ' + f.name + '\n'
+    }
+}
+build.dependsOn tasks.pruefsumme

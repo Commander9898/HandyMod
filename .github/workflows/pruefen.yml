@@ -1,0 +1,25 @@
+# Baut und testet bei jedem Push – ohne Release. Die fertige JAR liegt als Artefakt bei der Aktion.
+name: Bauen
+
+on:
+  push:
+    branches: ['main']
+  pull_request:
+
+jobs:
+  bauen:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: gradle/actions/setup-gradle@v4
+      - run: ./gradlew --no-daemon build -Pupdate_repo=${{ github.repository }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: handymod-jar
+          path: |
+            build/libs/handymod-*.jar
+            build/libs/handymod-*.jar.sha256

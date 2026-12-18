@@ -1,0 +1,94 @@
+# Testbericht
+
+Zwei Testebenen, beide grün:
+
+- **63 JUnit-Tests** (`./gradlew test`) für die gesamte Logik, darunter eine Simulation eines Servers mit mehreren Clients. Hier läuft echter Nachrichtenaustausch zwischen zwei bis drei Spielern.
+- **86 Prüfungen im In-Game-Test** (`./gradlew runClientGameTest`): echter Minecraft-1.21.11-Client mit HandyMod 0.3.0 und dieser Erweiterung, Testwelt, Screenshots in `screenshots/`.
+
+## Abdeckung deiner Testliste
+
+| Gefordert | Wo getestet | Ergebnis |
+|---|---|---|
+| Registrierung des AppStores | In-Game: „AppStore registriert“, „ab Werk installiert“. JUnit: `registrierungUndVorinstallation` | ✅ |
+| Öffnen des AppStores | In-Game: Screenshot `02_appstore`, Kachel auf `01_startbildschirm` („Mixin aktiv“) | ✅ |
+| Installation von Family Link | In-Game: „Download läuft“ → „installiert“ → „aktiv“. JUnit: `herunterladenMitFortschrittInstallierenDeinstallieren` | ✅ |
+| Generierung eines Einladungscodes | In-Game: `/fam` erzeugt Code im Format `XXXX-XXXX`, 5 min gültig. JUnit: `einladungscodeHatFormatUndIstBegrenzt` | ✅ |
+| Eingabe eines Einladungscodes | JUnit: `beitrittVerbindet…`, `codeWirdKleinUndOhneBindestrichAkzeptiert`, `falscherCodeFuehrtZuTimeout`, `codeIstNurEinmalVerwendbar`, `abgelaufenerCodeFunktioniertNicht`, `ungueltigeEingabenWerdenAbgelehnt`. In-Game: Screenshot `08_code_eingeben` | ✅ |
+| Verbindung zwischen zwei Spielern | JUnit (simulierter Server, Paper- und Vanilla-Format): `beitrittVerbindetBeideOhneZweiteBestaetigung`, `vanillaFormatFunktioniertAuch` | ✅ (simuliert) |
+| Anzeige verbundener Personen | In-Game: `09_familylink_personen` | ✅ |
+| Öffnen eines Spielerprofils | In-Game: `10_person` | ✅ |
+| Änderung der Berechtigungen | In-Game: „Berechtigung ändern“, `11`/`12`. JUnit: `berechtigungWirdSynchronisiertUndBestaetigt` | ✅ |
+| Synchronisierung | JUnit: Bestätigung (`s`), mehrere Verwalter, Zusammenfassen, Rate-Limit | ✅ |
+| Speicherung | In-Game: `apps.json`, `familylink.json` auf der Platte. JUnit: kaputte Datei wird gesichert | ✅ |
+| Wiederherstellung nach Neustart | JUnit: `speicherungUndWiederherstellungNachNeustart` (beide Clients neu geladen, Sync läuft weiter). In-Game: deinstallieren/neu installieren behält Daten | ✅ |
+| Verhalten bei Verbindungsabbrüchen | JUnit: `aenderungAnOfflineMitgliedWirdSpaeterZugestellt`, `verbindungsabbruchMittenImAbgleich`, Timeout beim Beitritt | ✅ |
+
+## Block Blast
+
+| Prüfung | Wo | Ergebnis |
+|---|---|---|
+| Formen eindeutig, alle Drehungen | JUnit `formenSindEindeutigUndVollstaendig` | ✅ |
+| Setzen, Rand und belegte Felder, Punkte | JUnit `setzenPruefenUndPunkte` | ✅ |
+| Zeile und Spalte gleichzeitig leeren, Combo | JUnit + In-Game (`bb_03_linien_leeren`) | ✅ |
+| Feld-leer-Bonus, Combo verfällt nach 3 Zügen | JUnit | ✅ |
+| Neue Runde, Spielende, Rekord bleibt | JUnit + In-Game (`bb_04_spielende`) | ✅ |
+| 25 komplette Zufallsspiele ohne Hänger | JUnit `zufallsSpielLaeuftBisZumEndeOhneFehler` | ✅ |
+| Speichern/Laden, kaputte Daten | JUnit + In-Game (`blockblast.json`) | ✅ |
+| Laden im AppStore, Kachel auf dem Startbildschirm | In-Game (`06c`) | ✅ |
+| Tippen auf Teil und Feld | über dieselbe Methode wie der Klick, nicht per echtem Mausklick | ⚠️ siehe unten |
+
+## Flatterhuhn, Memory, Minesweeper
+
+| Prüfung | Wo | Ergebnis |
+|---|---|---|
+| Flatterhuhn: wartet auf ersten Tipp, fällt ohne Tippen, Säulen-Kollision | JUnit | ✅ |
+| Flatterhuhn: Autopilot schafft ≥ 10 Säulen, Rekord bleibt nach Neustart | JUnit | ✅ |
+| Flatterhuhn im Spiel: Säulen gezählt, Absturz, Rekord in `spiele.json` | In-Game (`fh_01`–`fh_03`) | ✅ |
+| Memory: jedes Motiv genau zweimal, falsche Paare zugedeckt, dritter Tipp, ganzes Spiel lösen | JUnit | ✅ |
+| Memory im Spiel: Gegenstände sichtbar, gelöst, Bestwert gespeichert | In-Game (`me_01`, `me_02`) | ✅ |
+| Minesweeper: erster Tipp sicher (50 Seeds), Zahlen, Fahnen, Akkord, Gewinn, Verlust, 30 Zufallsspiele | JUnit | ✅ |
+| Minesweeper im Spiel: Fahne, Mine = verloren | In-Game (`ms_01`, `ms_02`) | ✅ |
+
+## Zusätzlich geprüft
+
+| Prüfung | Ergebnis |
+|---|---|
+| Abbauen wird im echten Spiel blockiert (`startDestroyBlock`) | ✅ |
+| Bauen wird blockiert, kein Block gesetzt | ✅ |
+| Nach Pause: Bauen klappt, Block steht | ✅ |
+| Family-Link-Nachricht verschwindet aus dem Chat, normale Nachricht bleibt | ✅ |
+| Gefälschte Nachricht (falsche Signatur) ändert nichts | ✅ (In-Game und JUnit) |
+| Wiederholte, umgeleitete und vom Server falsch zugeordnete Nachrichten werden verworfen | ✅ JUnit |
+| Mitglied sieht und pausiert eigene Einschränkungen, Verwalter sieht die Pause | ✅ JUnit |
+| Deinstallieren hebt alle Sperren auf und meldet Pause | ✅ In-Game und JUnit |
+| Keine Protokollzeilen im sichtbaren Chat | ✅ JUnit (`sichtbarerChat` leer) |
+| Schmales Handy (GUI-Größe 3 bei 720p) | Screenshots `16`–`18`: lesbar, Texte gekürzt |
+
+## Was nicht automatisch getestet werden konnte
+
+- **Zwei echte Minecraft-Clients auf einem echten Server.** Das Test-Framework startet nur einen Client. Der Austausch zwischen zwei Spielern ist deshalb mit einem simulierten Server getestet, der dieselben Chatformate wie Vanilla und Essentials liefert. Bitte einmal mit zwei Accounts auf eurem Server ausprobieren: `/fam` → `/fam beitreten <Name> <Code>` → Schalter umlegen.
+- **Tastatureingabe in die Code-Felder.** Die HandyMod liest Tasten über eigene GLFW-Callbacks, die das Test-Framework nicht auslöst. Die Felder wurden im Test direkt befüllt. Die Eingabelogik stammt aus der HandyMod (`Eingabe`).
+- **Klicks per Maus auf dem Handy.** Die Klickflächen werden mit `Zeichner.klickbar` registriert, genau wie in den eingebauten Seiten. Ausgelöst wurden sie im Test aber nicht.
+
+## Ausgabe des In-Game-Tests
+
+Siehe `kompiliert/ingame-testergebnis.txt`.
+
+
+## Werkzeuge (0.3.3)
+
+| Prüfung | Wo | Ergebnis |
+|---|---|---|
+| Richtung/Yaw wie in Minecraft, Himmelsrichtungen, Nether ÷8 (abgerundet) | JUnit `WerkzeugeTest` | ✅ |
+| Uhrzeit (0 = 6:00), Tag, Phasen, Schlaf-/Monsterfenster, Mondphasen | JUnit | ✅ |
+| Rechner: Punkt vor Strich, Klammern, %, ±, Komma, Weiterrechnen, ÷0 = Fehler, Stacks/Shulker | JUnit + In-Game (27×64+100 = 1.828) | ✅ |
+| Zutatenbedarf (Fackel 64 → 16× herstellen) | JUnit + In-Game | ✅ |
+| Vier Apps aus dem AppStore installiert | In-Game `wz_00` | ✅ |
+| Karte zeichnet echte Umgebung, Wegpunkte + Ziel gespeichert (`wegpunkte.json`) | In-Game `wz_01`–`wz_05` | ✅ |
+| Rezeptbuch gelesen (nach `/recipe give`), Suche, Fackel- und Ofenrezept | In-Game `wz_06`–`wz_09` | ✅ |
+| Uhrzeit und Gewitter vom Server erkannt | In-Game `wz_10`, `wz_11` | ✅ |
+| Handy in der Hand, 3D mit Perspektive, flach beim Bedienen, Nachschwingen (links/rechts, an/aus) | JUnit `HandyLageTest`, In-Game `hand_01`–`hand_03` | ✅ |
+| Kamera: Live-Sucher, Foto zeigt die Bildmitte (Goldblock), Zoom, Selfie zeigt den Spieler, Bildschirm bleibt Ich-Perspektive | In-Game `kamera_01`–`kamera_04` | ✅ |
+| Handy im Inventar: neben dem Inventar, Rechtsklick bedient das Handy, Inventar bleibt offen; Block-Arm in 3D, haltende Hand ohne Item | In-Game `inventar_01`, `hand_01`–`hand_02` | ✅ |
+| Musik (21 Lieder, spielt, Pause, keine Hintergrundmusik), Mitteilungszentrale, Kontrollzentrum, Taschenlampe (Blocklicht 0 → 12, wieder aus), Sperrbildschirm-Knöpfe | In-Game `musik_01`–`lampe_03` | ✅ |
+| Startbildschirm mit 26 Apps scrollt nach unten | In-Game `start_01`, `start_02` | ✅ |

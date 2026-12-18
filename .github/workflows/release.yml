@@ -1,0 +1,65 @@
+# Baut die HandyMod und veröffentlicht sie als GitHub-Release.
+# Die Mod im Spiel schaut bei jedem Start nach dem neuesten Release und aktualisiert sich selbst.
+#
+# Zwei Wege zum Release:
+#   1) Auf GitHub: Actions → "Release" → "Run workflow" → Version eintragen (z. B. 0.3.5)
+#   2) Mit Git:    git tag v0.3.5 && git push origin v0.3.5
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Neue Version (z. B. 0.3.5) – muss höher sein als die letzte'
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Version bestimmen
+        id: v
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            V="${{ inputs.version }}"
+          else
+            V="${GITHUB_REF_NAME#v}"
+          fi
+          V="${V#v}"
+          if ! echo "$V" | grep -Eq '^[0-9]+(\.[0-9]+)*$'; then
+            echo "Ungültige Version: $V"; exit 1
+          fi
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+          echo "tag=v$V" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Bauen und testen
+        run: ./gradlew --no-daemon build -Phandymod_neue_version=${{ steps.v.outputs.version }} -Pupdate_repo=${{ github.repository }}
+
+      - name: Release veröffentlichen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V=${{ steps.v.outputs.version }}
+          TAG=${{ steps.v.outputs.tag }}
+          JAR=build/libs/handymod-$V.jar
+          test -f "$JAR" && test -f "$JAR.sha256"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$JAR" "$JAR.sha256" --clobber
+          else
+            gh release create "$TAG" "$JAR" "$JAR.sha256" --target "${{ github.sha }}" \
+              --title "HandyMod $V" --generate-notes
+          fi

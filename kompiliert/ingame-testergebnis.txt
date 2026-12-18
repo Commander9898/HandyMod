@@ -1,0 +1,90 @@
+In-Game-Test HandyMod-Erweiterung
+
+OK      AppStore registriert
+OK      Family Link registriert
+OK      AppStore ab Werk installiert
+OK      Family Link anfangs nicht installiert
+OK      Family Link inaktiv, solange nicht installiert
+OK      Startbildschirm zeigt Erweiterungs-Apps (Mixin aktiv)
+OK      Download läuft
+OK      Family Link installiert
+OK      Family Link nach Installation aktiv
+OK      Block Blast installiert
+OK      Block Blast: Teile setzen (9 Züge)
+OK      Block Blast: Punkte gezählt
+OK      Block Blast: Spielstand gespeichert
+OK      Block Blast: Zeile und Spalte gleichzeitig geleert
+OK      Block Blast: Spielende erkannt
+OK      Spiele installiert
+OK      Flatterhuhn: Spiel läuft und zählt Säulen (3)
+OK      Flatterhuhn: Absturz erkannt
+OK      Flatterhuhn: Rekord gespeichert
+OK      Memory: ein Paar gefunden
+OK      Memory: alle Paare gefunden
+OK      Memory: Bestwert gespeichert
+OK      Minesweeper: erster Tipp sicher
+OK      Minesweeper: Fahne gesetzt
+OK      Minesweeper: Mine = verloren
+OK      Werkzeuge installiert
+OK      Karte: Wegpunkte gespeichert
+OK      Karte: Wegpunkte in Datei
+OK      Karte: Ziel gesetzt
+OK      Rezepte: Rezeptbuch gelesen (1385)
+OK      Rezepte: Suche findet Truhe (chest)
+OK      Rezepte: Fackel = 2 Zutaten → 4 Stück
+OK      Wetter: Uhrzeit vom Server (6000)
+OK      Wetter: Mittag erkannt
+OK      Wetter: Gewitter erkannt
+OK      Rechner: 27×64+100 = 1.828
+OK      Rechner: Division durch 0 = Fehler
+OK      Kamera: Live-Bild im Sucher
+OK      Kamera: Foto gespeichert
+OK      Kamera: Foto zeigt die Bildmitte (Goldblock)
+OK      Kamera: Selfie-Bild da
+OK      Kamera: Bildschirm bleibt in Ich-Perspektive
+OK      Kamera: Selfie gespeichert
+OK      Kamera: Selfie zeigt den Spieler (nicht die leere Wiese)
+OK      Musik: Schallplatten-Lieder gefunden (21)
+OK      Musik: spielt
+OK      Musik: Pause
+OK      Musik: keine Hintergrundmusik dazwischen
+OK      Mitteilungen: gespeichert
+OK      Taschenlampe: Blocklicht 0 → 12
+OK      Taschenlampe: wieder aus
+OK      Startbildschirm: 26 Apps, scrollt nach unten
+OK      Inventar: Handy neben dem Inventar
+OK      Inventar: Maus bedient das Handy (RechnerSeite → StartSeite)
+OK      Inventar bleibt offen
+OK      Hand: standardmäßig an
+OK      Hand: linke Hand zeigt kein Item, solange sie das Handy hält
+OK      Hand: Handy liegt schräg in der Hand
+OK      Hand: beim Bedienen flach
+OK      Hand: /handyhand aus
+OK      Hand: Einstellung gespeichert
+OK      Hand: /handyhand an
+OK      /fam erstellt einen Code (Client-Befehl, Server sieht ihn nicht)
+OK      Einladungscode erzeugt
+OK      Einladungscode zeitlich begrenzt
+OK      Berechtigung ändern
+OK      Maske enthält Essen
+OK      Abbauen gesperrt
+OK      Kämpfen gesperrt
+OK      Bauen erlaubt
+OK      startDestroyBlock wird blockiert
+OK      Bauen wird blockiert (FAIL)
+OK      Block wurde nicht gesetzt
+OK      Nach Pause: Abbauen erlaubt
+OK      Nach Pause: Bauen erlaubt
+OK      Nach Pause: Bauen klappt (Success[swingSource=CLIENT, itemContext=ItemContext[wasItemInteraction=true, heldItemTransformedTo=null]])
+OK      Nach Pause: Block steht
+OK      Family-Link-Nachricht im Chat versteckt
+OK      Normale Nachricht sichtbar
+OK      Gefälschte Nachricht hat nichts verändert
+OK      apps.json enthält familylink
+OK      familylink.json enthält Verbindungen
+OK      Deinstalliert
+OK      Nach Deinstallation nichts gesperrt
+OK      Neu installiert: Daten noch da
+OK      Neu installiert: Sperren wieder aktiv
+
+86 von 86 bestanden

@@ -1,0 +1,30 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "de.ja45.handy.erweiterung.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "AbstractContainerScreenZugriff",
+    "CameraSelfieMixin",
+    "GameRendererKameraMixin",
+    "GameRendererZugriff",
+    "GuiRendererMixin",
+    "HandyAnzeigeMixin",
+    "HandyAnzeigeZugriff",
+    "HandyStatusleisteMixin",
+    "ItemInHandRendererMixin",
+    "KameraMixin",
+    "KameraSeiteMixin",
+    "KeyboardHandlerMixin",
+    "LevelRendererLichtMixin",
+    "KeyboardInputMixin",
+    "MultiPlayerGameModeMixin",
+    "MusicManagerMixin",
+    "SoundEngineZugriff",
+    "SoundManagerZugriff",
+    "StartSeiteMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

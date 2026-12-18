@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "id": "handymod_erweiterung",
+  "version": "${version}",
+  "name": "Handy – AppStore & Family Link",
+  "description": "Erweiterung für die HandyMod: AppStore, Family Link und das Spiel Block Blast. Reine Client-Mod, nichts auf dem Server installieren.",
+  "authors": ["ja45"],
+  "license": "All-Rights-Reserved",
+  "icon": "assets/handymod/textures/gui/app_appstore.png",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["de.ja45.handy.erweiterung.HandyErweiterung"]
+  },
+  "mixins": [
+    { "config": "handymod_erweiterung.mixins.json", "environment": "client" }
+  ],
+  "depends": {
+    "fabricloader": ">=0.20.1",
+    "minecraft": "~1.21.11",
+    "java": ">=21",
+    "fabric-api": "*",
+    "handymod": ">=0.3.0"
+  }
+}

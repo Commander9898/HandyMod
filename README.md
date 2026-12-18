@@ -1,0 +1,225 @@
+# HandyMod-Erweiterung: AppStore, Family Link & Spiele
+
+Quellcode der Erweiterung, die seit HandyMod 0.3.0 **in die HandyMod eingebaut** ist. Fertig gebaut liegt sie in `kompiliert/handymod-0.3.3.jar`: das ist deine HandyMod 0.3.0 mit aktualisierter Erweiterung. `vorschau.html` zeigt alle Apps zum Ausprobieren im Browser.
+
+- **AppStore**: Übersicht aller Apps, Laden mit Fortschrittsbalken, Öffnen, Deinstallieren, Icons, Beschreibungen, Status. Modular, eine neue App braucht nur eine Klasse und eine Zeile Registrierung.
+- **Family Link**: Personen per Einladungscode verbinden, Berechtigungen pro Person einstellen (Abbauen, Bauen, Rennen, Kämpfen, Essen, Interagieren) und zwischen den Clients synchronisieren.
+- **Spiele** im AppStore unter „Spiele“: **Block Blast** (seit 0.3.1), **Flatterhuhn**, **Memory** und **Minesweeper** (seit 0.3.2).
+- **Werkzeuge** im AppStore unter „Werkzeuge“ (neu in 0.3.3): **Karte & Wegpunkte**, **Rezepte**, **Wetter & Zeit** und **Rechner**.
+
+Auf dem Server wird **nichts** installiert.
+
+---
+
+## Auto-Update über GitHub
+
+Die Mod aktualisiert sich selbst über die Releases dieses Repositorys:
+
+1. Beim Start fragt sie im Hintergrund das neueste Release ab (`api.github.com/repos/Commander9898/HandyMod/releases/latest`).
+2. Ist es neuer als die laufende Version, lädt sie `handymod-<version>.jar` und `handymod-<version>.jar.sha256`, vergleicht die Prüfsumme und legt die Datei in `mods/.handymod-update/` bereit. Im Handy erscheint eine Mitteilung.
+3. Beim Beenden von Minecraft wird die alte JAR durch die neue ersetzt (unter Windows erledigt das ein kleines Hilfsskript, sobald Minecraft geschlossen ist). Ab dem nächsten Start läuft die neue Version.
+
+Abschalten: im **AppStore** unten bei „Updates“ oder mit `/handyupdate aus`. `/handyupdate jetzt` sucht sofort, `/handyupdate` zeigt den Stand.
+
+### Neue Version veröffentlichen
+
+- **Ohne Git:** Auf GitHub → **Actions** → **Release** → **Run workflow** → Version eintragen (z. B. `0.3.5`, muss höher sein als die letzte) → Start. Der Workflow baut, testet und veröffentlicht das Release mit JAR und Prüfsumme.
+- **Mit Git:** `git tag v0.3.5 && git push origin v0.3.5`
+
+Jeder Push auf `main` wird außerdem gebaut und getestet (Workflow „Bauen“); die JAR liegt dort als Artefakt bei.
+
+## Kurzüberblick
+
+| Bereich | Umsetzung |
+|---|---|
+| Minecraft / Fabric | 1.21.11, Fabric Loader ≥ 0.20.1, Fabric API, Java 21 |
+| HandyMod | baut auf 0.3.0 auf, Ergebnis `handymod-0.3.3.jar` |
+| Einbindung | über `StartSeite.zusatzApps` der HandyMod 0.3.0, kein Mixin für den Startbildschirm mehr |
+| Transport zwischen Spielern | private Nachricht (`/msg`, einstellbar) über den normalen Minecraft-Server, für Spieler unsichtbar |
+| Speicherung | `config/handymod-erweiterung/apps.json`, `familylink.json`, `blockblast.json`, `spiele.json` (Rekorde) |
+| Tests | 51 JUnit-Tests und 49 Prüfungen im echten Minecraft-Client |
+
+## Block Blast
+
+- 8×8-Feld, immer drei Teile zur Auswahl (Linien, Quadrate, L, T, S, Ecken … in allen Drehungen). Teile lassen sich nicht drehen.
+- **Bedienung:** Teil unten antippen, dann aufs Feld tippen. Die Vorschau zeigt, wo das Teil landet, und lässt Reihen aufleuchten, die verschwinden würden. Ungültige Stellen werden rot. Tastatur: `1`–`3` wählen, Pfeiltasten bewegen, `Enter`/`Leertaste` setzen.
+- Volle Reihen und Spalten verschwinden gleichzeitig, mit Animation.
+- **Punkte:** 1 pro Block. Für L geleerte Linien gibt es 10·L·L, mal Combo. Die Combo steigt mit jedem Zug, der etwas leert, und verfällt nach drei Zügen ohne Leeren. Ein komplett leeres Feld bringt +300.
+- Neue drei Teile kommen, wenn alle gesetzt sind. Es wird so gezogen, dass mindestens eines passt.
+- Passt nichts mehr: „Keine Züge mehr“ oder „Neuer Rekord!“ und „Nochmal“.
+- Spielstand und Rekord werden nach jedem Zug gespeichert. Man kann das Handy zumachen und später weiterspielen.
+
+## Flatterhuhn
+
+- Tippen (oder Leertaste/Pfeil hoch) lässt das Huhn flattern. Es fliegt durch Lücken zwischen bemoosten Steinsäulen.
+- Jede geschaffte Säule gibt einen Punkt. Boden oder Säule beenden den Flug, danach „Nochmal“.
+- Die Physik läuft in festen Schritten (1/120 s), damit sie bei jeder Bildrate gleich ist. Rekord in `spiele.json`.
+
+## Memory
+
+- 16, 20 oder 24 Karten (Leicht, Mittel, Schwer). Die Motive sind echte Minecraft-Gegenstände wie Diamant, Kuchen, TNT oder Bogen, gezeichnet mit dem Item-Renderer des Spiels.
+- Karten drehen sich animiert um. Falsche Paare bleiben kurz offen, ein dritter Tipp dreht sie sofort zurück.
+- Züge, Zeit und die wenigsten Züge pro Stufe werden gespeichert.
+
+## Minesweeper
+
+- Leicht 8×8 mit 10 Minen, Mittel 10×12 mit 20, Schwer 10×14 mit 32.
+- „Graben“ und „Fahne“ zum Umschalten (Taste `F`). Der erste Tipp ist immer sicher und öffnet eine Fläche.
+- Tippen auf eine Zahl, um die alle Fahnen stehen, deckt die restlichen Nachbarn auf.
+- Bestzeit pro Stufe.
+
+## Handy in der Hand (3D)
+
+- Das Handy liegt räumlich in der Hand: echte Perspektive (zur Bildmitte gedreht, oben leicht nach hinten gekippt), mit sichtbarer Gehäusekante. Dafür wird es zuerst flach in ein eigenes Bild gezeichnet und dann als 3D-Fläche angezeigt – Listen und Apps bleiben sauber zugeschnitten.
+- Es bewegt sich: beim Umsehen hängt es kurz hinterher und schwingt zurück, beim Laufen wippt es, im Stand „atmet“ es leicht.
+- Gehalten von einem echten Block-Arm in 3D (4×12×4 Skin-Pixel mit Ärmel-Schicht, auch Alex-Arme), in derselben Perspektive wie das Handy. Links/Mitte = linke Hand, rechts = rechte Hand. Die haltende Hand zeigt solange kein Item (z. B. Totem in der Zweithand).
+- **Im Inventar** (auch Truhen, Werkbank, Öfen …): Ist das Handy offen, steht es flach neben dem Inventar und lässt sich mit der Maus bedienen (Linksklick tippen, Rechtsklick zurück, Mausrad scrollen, Schreiben). Die Handy-Taste öffnet und schließt es auch dort.
+- Beim Bedienen dreht es sich flach zum Spieler und wird direkt gezeichnet – jede Tippfläche stimmt genau.
+- Ein-/ausschalten: `/handyhand`, `/handyhand an`, `/handyhand aus` (gespeichert in `hand.json`).
+
+## Startbildschirm
+
+- Bei vielen Apps lässt sich der Startbildschirm mit dem Mausrad scrollen (auch im Inventar). Rechts zeigt ein Balken die Position, unten/oben blättert ein kleiner Pfeil eine Seite weiter.
+
+## Musik (neu)
+
+- Alle Schallplatten-Lieder des Spiels (21) als Bibliothek mit Cover, Künstler und Länge; „Jetzt läuft“ mit drehender Platte, Fortschritt, Zurück/Pause/Weiter, Zufall, Wiederholen und Lautstärke (Regler „Plattenspieler“).
+- Spielt nur auf deinem Client. Solange Musik läuft, pausiert die normale Hintergrundmusik.
+
+## Mitteilungszentrale & Kontrollzentrum (neu)
+
+- Tippen auf die Statusleiste links/Mitte öffnet die **Mitteilungszentrale**: Datum, große Uhr, „Jetzt läuft“, alle Mitteilungen (Nachrichten, Family Link) mit App-Symbol und Zeit; Tippen öffnet die App, × entfernt, „Alle löschen“. Roter Punkt in der Statusleiste = Ungelesenes.
+- Tippen oben rechts öffnet das **Kontrollzentrum**: Musik-Kachel, Taschenlampe, Nicht stören, Kamera, Rechner und Lautstärke.
+- Sperrbildschirm: unten links Taschenlampe, unten rechts Kamera.
+
+## Taschenlampe (neu)
+
+- Lichtkegel in Blickrichtung (bis 20 Blöcke, Licht-Level bis 14), wie „dynamisches Licht“: nur auf deinem Bildschirm, beleuchtet nur Sichtbares, kein Blick durch Wände. Gelber Punkt in der Statusleiste, solange sie an ist.
+- Grenze: Mobs und Spieler werden davon nicht heller (nur Blöcke).
+
+## Kamera (neu)
+
+- **Live-Sucher:** Der Handybildschirm zeigt live, was in der Bildmitte am Fadenkreuz ist – ohne Handy, Hotbar oder andere Anzeigen. Zoom 1×, 2×, 4×.
+- **Foto:** Auslöser (oder die Foto-Taste) speichert genau diesen Ausschnitt als PNG in `config/handymod/fotos/`, die Fotos-App zeigt es an.
+- **Selfie:** Der Dreh-Knopf schaltet auf die Frontkamera. Dafür zeigt Minecraft jedes dritte Bild kurz die Welt aus einer Kamera eine Armlänge vor deinem Gesicht; dieses Bild landet im Sucher (gespiegelt wie bei echten Handys, das gespeicherte Foto nicht gespiegelt). Auf dem Bildschirm bleibt deine normale Sicht stehen. Kosten: Solange der Selfie-Modus offen ist, zeigt die Welt etwa ein Drittel weniger Bilder pro Sekunde.
+
+## Karte & Wegpunkte
+
+- Minikarte von oben (48 × 48 Punkte) aus den Chunks, die der Client geladen hat – Farben wie auf einer Minecraft-Karte, mit Höhenschattierung. Zoom 1/2/4/8 Blöcke pro Punkt (Mausrad oder −/+). Im Nether wird unter der Decke gesucht.
+- Koordinaten, Blickrichtung und die passende Nether-/Oberwelt-Position (÷8 / ×8).
+- Wegpunkte mit Name und Farbe, eines davon als Ziel mit Richtungspfeil und Entfernung. Gespeichert in `wegpunkte.json`, getrennt nach Einzelspielerwelt bzw. Serveradresse.
+- Grenze: Was nicht geladen ist, kann die Karte nicht zeigen (schwarz).
+
+## Rezepte
+
+- Liest das Rezeptbuch des Spielers: Werkbank (geformt/formlos), Ofen und Steinsäge. Der Server schickt nur freigeschaltete Rezepte – genau die zeigt die App, mit Hinweis.
+- Suche nach Name (Spielsprache) oder Item-ID, Gitteransicht mit wechselnden Alternativen (z. B. alle Holzarten), grüner Punkt = jetzt herstellbar.
+- Mengenrechner: 1 bis 512 Stück → wie oft herstellen und wie viele Zutaten (in Stacks).
+
+## Wetter & Zeit
+
+- Uhrzeit (Tick 0 = 6:00), Tag, Tagesabschnitt, Wetter (klar/Regen/Gewitter), Zeit bis Sonnenauf- bzw. -untergang, ob man schlafen kann, ob Monster im Freien spawnen, Mondphase, echte Uhrzeit.
+- Keine Wettervorhersage: Die Restdauer des Wetters schickt der Server dem Client nicht.
+
+## Rechner
+
+- Punkt vor Strich, Klammern (automatisch geschlossen), Prozent, ±, Komma, Tausenderpunkte, Weiterrechnen mit dem Ergebnis, „Fehler“ bei Division durch 0. Tastatur: Ziffern, + − * /, Enter, Rücktaste, Entf.
+- Große ganze Zahlen zusätzlich als Stacks (64), Shulkerkisten (1 728) und Doppeltruhen (3 456).
+
+## Family Link: Ablauf
+
+1. **Anna** tippt `/fam` (oder in der App „Code erstellen“). Im Chat erscheint nur der Code, z. B. `K7M2-QX9P` (anklicken = kopieren). Er ist **5 Minuten gültig und nur einmal verwendbar**.
+2. Anna sagt Ben den Code.
+3. **Ben** gibt Annas Namen und den Code ein: in der App unter „Code eingeben“ oder mit `/fam beitreten Anna K7M2-QX9P`.
+   Die Eingabe ist Bens ausdrückliche Zustimmung. Eine zweite Bestätigung gibt es nicht.
+4. Beide sind sofort verbunden. Ben erscheint bei Anna in der App, Anna bei Ben.
+5. Anna stellt Bens Berechtigungen mit Schaltern ein. Ben bekommt jede Änderung angezeigt.
+
+### Transparenz und Grenzen (bewusst so gebaut)
+
+- Die Sperren gelten **nur auf Bens eigenem Client**, und nur weil Ben zugestimmt hat.
+- Ben sieht jederzeit, **was** gesperrt ist und **von wem**: in der App, mit `/fam status`.
+- Ben kann **jederzeit pausieren** (`/fam pause`, Schalter in der App) oder die **Verbindung beenden**. Anna sieht, dass pausiert wurde.
+- Wird Family Link deinstalliert, gilt sofort nichts mehr.
+- **Ein Client-only-System kann nichts serverseitig erzwingen.** Wer die Mod entfernt, ist frei. Für ein Event unter Freunden ist das genau richtig, als Kindersicherung gegen den Willen eines Spielers taugt es nicht und soll es auch nicht.
+- Nachrichten sind mit HMAC-SHA256 signiert und gegen Wiederholung geschützt. Andere Spieler können nichts fälschen. Der **Server-Betreiber kann private Nachrichten aber mitlesen.**
+
+## Kommunikation (aus der Referenz-Mod abgeleitet)
+
+Die Analyse der `slavemod-1.0.0.jar` hat gezeigt: Sie schickt signierte Textzeilen (`SM1 <name> <zeit> <daten> <hmac>`) per Flüsterbefehl, fängt sie mit `ClientReceiveMessageEvents.ALLOW_CHAT/ALLOW_GAME` ab und versteckt sie. Family Link nutzt dasselbe Prinzip, aber mit eigenem Format:
+
+```
+/msg Ben FL1 Anna mj3k0v1a p6 3q2Vt0QmXk1yZpQ9Lw8a7g
+          │   │    │        │  └ Signatur (16 Byte HMAC, Base64url)
+          │   │    │        └ Typ + Daten (p = Sperrmaske 6 = Bauen+Rennen)
+          │   │    └ Zeitstempel (Base36, nur steigend → Schutz gegen Wiederholung)
+          │   └ Absender
+          └ Kennung/Version
+```
+
+Typen: `j` Beitritt, `a` angenommen (mit verschlüsseltem Verbindungsschlüssel), `p` Sperrmaske, `s` Status/Bestätigung, `q` Abfrage, `x` Trennung. Details stehen in `networking/Protokoll.java`.
+
+- Funktioniert mit Vanilla-`/msg` (signierte Spielernachricht) und mit Paper/Essentials-Formaten wie `[Anna -> mir] …`.
+- Nachrichten gehen **nur an verbundene Personen**, normale Spieler bekommen nie etwas davon mit.
+- Höchstens eine Nachricht pro 1,2 s (kein Spam-Kick), Änderungen werden zusammengefasst.
+- Ist die andere Person offline, wartet die Änderung und wird zugestellt, sobald sie online ist (solange dein Spiel läuft). Beim Wiedersehen gleichen sich beide automatisch ab.
+
+## Befehle
+
+| Befehl | Wirkung |
+|---|---|
+| `/fam` | Einladungscode erstellen |
+| `/fam beitreten <Spieler> <Code>` (`/fam join …`) | mit Code beitreten |
+| `/fam liste` | alle Verbindungen |
+| `/fam status` | was ist bei **dir** gerade gesperrt? |
+| `/fam pause [Spieler]` / `/fam weiter [Spieler]` | eigene Einschränkungen pausieren / wieder befolgen |
+| `/fam trennen <Spieler>` | Verbindung beenden |
+| `/fam befehl <msg\|tell\|w\|…>` | Befehl für private Nachrichten (für Server mit anderem Flüsterbefehl) |
+| `/handyhand [an\|aus]` | Hand am Handy ein- oder ausblenden |
+| `/fam sync` | Abgleich anstoßen |
+| `/fam app`, `/fam appstore` | App auf dem Handy öffnen |
+
+Dazu gibt es eine frei belegbare Taste „AppStore öffnen“ unter Optionen → Steuerung.
+
+## Was genau gesperrt wird
+
+Gesperrte Aktionen passieren einfach nicht. Im Spielbild erscheint keine Meldung, weder über der Hotbar noch im HUD. Was gesperrt ist, sieht man in der App und mit `/fam status`.
+
+| Berechtigung | Blockiert auf dem eigenen Client |
+|---|---|
+| Abbauen | Block abbauen starten/fortsetzen |
+| Bauen | Rechtsklick mit Block, Eimer, Werkzeug zum Umformen, Feuerzeug, Knochenmehl, Rüstungsständer, Bild/Rahmen |
+| Rennen | Sprinttaste und Doppeltipp-Sprint |
+| Kämpfen | Angriff auf Spieler und Mobs |
+| Essen | Essen und Trinken (alles mit Food- oder Consumable-Komponente) |
+| Interagieren | Türen, Falltüren, Tore, Knöpfe, Hebel, Truhen und alle Blöcke mit Menü, Betten, Dorfbewohner, Rahmen und andere Entities |
+
+## Ordnerinhalt
+
+```
+HandyMod-Extension/
+├── README.md · INSTALLATION.md · COMPATIBILITY.md · INTEGRATION.md · ANALYSE.md · KLASSEN.md · TESTBERICHT.md
+├── build.gradle · settings.gradle · gradle.properties · gradlew(.bat) · gradle/
+├── libs/handymod-0.3.0.jar           ← Grundlage (+ kern/protokoll)
+├── kompiliert/handymod-0.3.3.jar      ← HandyMod 0.3.0 + aktuelle Erweiterung
+├── vorschau.html                     ← alle Apps im Browser ausprobieren
+├── screenshots/                      ← aus dem In-Game-Test
+└── src/
+    ├── main/java/de/ja45/handy/erweiterung/
+    │   ├── HandyErweiterung.java     ← Einstiegspunkt
+    │   ├── appstore/   (+ ui/)
+    │   ├── familylink/ (+ ui/)
+    │   ├── commands/
+    │   ├── networking/
+    │   ├── permissions/ (+ mixin/)
+    │   ├── storage/
+    │   ├── integration/              ← einzige Stelle mit HandyMod-Interna
+    │   ├── spiele/                   ← Block Blast, Flatterhuhn, Memory, Minesweeper, Bestwerte
+    │   ├── werkzeuge/                ← Karte, Rezepte, Wetter & Zeit, Rechner
+    │   └── ui/                       ← gemeinsame Bausteine
+    ├── main/resources/
+    ├── test/java/        ← JUnit
+    └── gametest/         ← In-Game-Test
+```
+
+Die Paketstruktur entspricht deiner Vorgabe, dazu `spiele/` für Spiele (`appstore`, `familylink`, `commands`, `networking`, `permissions`, `storage`, `integration`). Sie liegt unter `de.ja45.handy.erweiterung`, passend zu `de.ja45.handy.mod`.

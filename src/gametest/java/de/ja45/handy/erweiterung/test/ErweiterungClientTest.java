@@ -1,0 +1,968 @@
+package de.ja45.handy.erweiterung.test;
+
+import de.ja45.handy.erweiterung.appstore.AppInstallationen;
+import de.ja45.handy.erweiterung.appstore.AppStatus;
+import de.ja45.handy.erweiterung.appstore.ui.AppDetailSeite;
+import de.ja45.handy.erweiterung.appstore.ui.AppStoreSeite;
+import de.ja45.handy.erweiterung.familylink.Einladung;
+import de.ja45.handy.erweiterung.familylink.FamilyLink;
+import de.ja45.handy.erweiterung.familylink.FamilyLinkDienst;
+import de.ja45.handy.erweiterung.familylink.Rolle;
+import de.ja45.handy.erweiterung.familylink.Verbindung;
+import de.ja45.handy.erweiterung.familylink.ui.BeitretenSeite;
+import de.ja45.handy.erweiterung.familylink.ui.BerechtigungenSeite;
+import de.ja45.handy.erweiterung.familylink.ui.FamilyLinkEinstellungenSeite;
+import de.ja45.handy.erweiterung.familylink.ui.FamilyLinkSeite;
+import de.ja45.handy.erweiterung.familylink.ui.PersonSeite;
+import de.ja45.handy.erweiterung.integration.ErweiterungsApps;
+import de.ja45.handy.erweiterung.integration.HandyIntegration;
+import de.ja45.handy.erweiterung.networking.Krypto;
+import de.ja45.handy.erweiterung.permissions.Berechtigung;
+import de.ja45.handy.erweiterung.permissions.Durchsetzung;
+import de.ja45.handy.erweiterung.spiele.blockblast.BlockBlast;
+import de.ja45.handy.erweiterung.spiele.flatterhuhn.FlatterhuhnSeite;
+import de.ja45.handy.erweiterung.spiele.flatterhuhn.FlatterhuhnSpiel;
+import de.ja45.handy.erweiterung.spiele.memory.MemorySeite;
+import de.ja45.handy.erweiterung.spiele.memory.MemorySpiel;
+import de.ja45.handy.erweiterung.spiele.minesweeper.MinesweeperSeite;
+import de.ja45.handy.erweiterung.spiele.minesweeper.MinesweeperSpiel;
+import de.ja45.handy.erweiterung.spiele.blockblast.BlockBlastDaten;
+import de.ja45.handy.erweiterung.spiele.blockblast.BlockBlastSeite;
+import de.ja45.handy.erweiterung.spiele.blockblast.BlockBlastSpiel;
+import de.ja45.handy.mod.HandyMod;
+import de.ja45.handy.mod.ui.HandyAnzeige;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
+import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * Echter In-Game-Test: startet Minecraft mit HandyMod + Erweiterung, erstellt eine Welt und prüft
+ * AppStore, Installation, Family Link, Berechtigungen, Durchsetzung, Chatfilter und Speicherung.
+ * Screenshots landen in build/run/clientGameTest/screenshots.
+ *
+ * Zwei echte Spieler lassen sich hier nicht starten. Die Verbindung zwischen zwei Clients ist in
+ * FamilyLinkDienstTest (JUnit) mit einem simulierten Server abgedeckt. Für die Oberfläche werden
+ * hier Beispiel-Verbindungen direkt angelegt.
+ */
+@SuppressWarnings("UnstableApiUsage")
+public final class ErweiterungClientTest implements FabricClientGameTest {
+    private final List<String> ergebnisse = new ArrayList<>();
+    private final List<String> fehler = new ArrayList<>();
+    private final List<String> angezeigt = Collections.synchronizedList(new ArrayList<>());
+
+    private void pruefen(String name, boolean ok) {
+        ergebnisse.add((ok ? "OK    " : "FEHLER") + "  " + name);
+        if (!ok) {
+            fehler.add(name);
+        }
+    }
+
+    @Override
+    public void runTest(ClientGameTestContext ctx) {
+        ClientReceiveMessageEvents.GAME.register((msg, overlay) -> {
+            if (!overlay) {
+                angezeigt.add(msg.getString());
+            }
+        });
+        Path ordner = FabricLoader.getInstance().getConfigDir().resolve("handymod-erweiterung");
+
+        // Kleines Fenster und kleine Sichtweite beim Laden: auf Rechnern ohne Grafikkarte (Software-Rendering)
+        // braucht sonst das Zeichnen so viel CPU, dass die Welt nicht rechtzeitig fertig wird.
+        ctx.getInput().resizeWindow(320, 240);
+        ctx.runOnClient(mc -> {
+            mc.options.renderDistance().set(2);
+            mc.options.simulationDistance().set(5);
+            mc.options.framerateLimit().set(15);
+        });
+        try (TestSingleplayerContext welt = ctx.worldBuilder().create()) {
+            welt.getClientWorld().waitForChunksRender();
+            // 1280×720 mit GUI-Größe 2 entspricht in GUI-Einheiten 1920×1080 mit GUI-Größe 3 (360 Einheiten hoch).
+            // Unten wird zusätzlich eine schmale Variante (GUI 3 = 240 Einheiten, wie 1080p mit GUI 4) geprüft.
+            ctx.getInput().resizeWindow(1280, 720);
+            ctx.runOnClient(mc -> {
+                mc.options.guiScale().set(2);
+                mc.resizeDisplay();
+            });
+            ctx.waitTicks(20);
+            welt.getServer().runCommand("time set day");
+            welt.getServer().runCommand("weather clear");
+            ctx.waitTicks(10);
+
+            // 1) Registrierung
+            pruefen("AppStore registriert", ErweiterungsApps.registry().app("appstore").isPresent());
+            pruefen("Family Link registriert", ErweiterungsApps.registry().app("familylink").isPresent());
+            AppInstallationen inst = ErweiterungsApps.installationen();
+            pruefen("AppStore ab Werk installiert", inst.installiert("appstore"));
+            pruefen("Family Link anfangs nicht installiert", !inst.installiert("familylink"));
+            pruefen("Family Link inaktiv, solange nicht installiert", !FamilyLink.dienst().aktiv());
+
+            // 2) Startbildschirm des Handys mit AppStore-Kachel
+            ctx.runOnClient(mc -> {
+                HandyAnzeige a = HandyMod.anzeige();
+                if (!a.offen()) {
+                    a.umschalten();
+                }
+                a.home();
+            });
+            ctx.waitTicks(30);
+            ctx.takeScreenshot("01_startbildschirm");
+            pruefen("Startbildschirm zeigt Erweiterungs-Apps (Mixin aktiv)", HandyIntegration.startseiteAktiv());
+
+            // 3) AppStore öffnen
+            ctx.runOnClient(mc -> HandyIntegration.oeffnen(new AppStoreSeite()));
+            ctx.waitTicks(15);
+            ctx.takeScreenshot("02_appstore");
+
+            // 4) Family Link herunterladen und installieren
+            ctx.runOnClient(mc -> inst.herunterladen("familylink"));
+            ctx.waitTicks(16);
+            pruefen("Download läuft", inst.status("familylink") == AppStatus.WIRD_GELADEN);
+            ctx.takeScreenshot("03_appstore_download");
+            ctx.waitFor(mc -> inst.installiert("familylink"), 200);
+            ctx.waitTicks(5);
+            pruefen("Family Link installiert", inst.installiert("familylink"));
+            pruefen("Family Link nach Installation aktiv", FamilyLink.dienst().aktiv());
+            ctx.takeScreenshot("04_appstore_installiert");
+            ctx.runOnClient(mc -> HandyIntegration.oeffnen(new AppDetailSeite("familylink")));
+            ctx.waitTicks(10);
+            ctx.takeScreenshot("05_app_details");
+
+            // 5) Startbildschirm mit Family Link
+            ctx.runOnClient(mc -> HandyMod.anzeige().home());
+            ctx.waitTicks(10);
+            ctx.takeScreenshot("06_startbildschirm_mit_familylink");
+
+            // 5b) Block Blast aus dem AppStore laden und spielen
+            ctx.runOnClient(mc -> inst.herunterladen("blockblast"));
+            ctx.waitFor(mc -> inst.installiert("blockblast"), 200);
+            pruefen("Block Blast installiert", inst.installiert("blockblast"));
+            ctx.runOnClient(mc -> HandyMod.anzeige().home());
+            ctx.waitTicks(10);
+            ctx.takeScreenshot("06c_startbildschirm_mit_blockblast");
+            BlockBlastSeite bb = new BlockBlastSeite();
+            ctx.runOnClient(mc -> {
+                BlockBlast.neuesSpiel();
+                HandyIntegration.oeffnen(bb);
+            });
+            ctx.waitTicks(10);
+            ctx.takeScreenshot("bb_01_start");
+            int gesetzt = ctx.computeOnClient(mc -> {
+                int n = 0;
+                BlockBlastSpiel sp = BlockBlast.spiel();
+                for (int zug = 0; zug < 9 && !sp.vorbei(); zug++) {
+                    outer:
+                    for (int i = 0; i < 3; i++) {
+                        if (sp.teil(i) == null) {
+                            continue;
+                        }
+                        for (int k = 63; k >= 0; k--) {
+                            if (sp.passt(sp.teil(i).form(), k / 8, k % 8) && bb.testSetzen(i, k / 8, k % 8)) {
+                                n++;
+                                break outer;
+                            }
+                        }
+                    }
+                }
+                return n;
+            });
+            pruefen("Block Blast: Teile setzen (" + gesetzt + " Züge)", gesetzt >= 6);
+            pruefen("Block Blast: Punkte gezählt", BlockBlast.spiel().punkte() > 0);
+            ctx.waitTicks(15);
+            ctx.takeScreenshot("bb_02_gespielt");
+            pruefen("Block Blast: Spielstand gespeichert",
+                    lesen(ordner.resolve("blockblast.json")).contains("\"punkte\": " + BlockBlast.spiel().punkte()));
+            // Linie leeren: eine Reihe bis auf ein Feld füllen und den letzten Block setzen
+            ctx.runOnClient(mc -> {
+                BlockBlastDaten d = new BlockBlastDaten();
+                d.feld = new int[64];
+                for (int i = 0; i < 7; i++) {
+                    d.feld[7 * 8 + i] = 1 + i % 7;
+                    d.feld[i * 8 + 7] = 1 + (i + 3) % 7;
+                }
+                d.angebotFormen = new String[] {"punkt", "linie3", "quadrat2"};
+                d.angebotFarben = new int[] {3, 5, 6};
+                d.rekord = BlockBlast.spiel().rekord();
+                BlockBlast.spiel().laden(d);
+            });
+            boolean geleert = ctx.computeOnClient(mc -> bb.testSetzen(0, 7, 7) && BlockBlast.spiel().belegteFelder() == 0);
+            pruefen("Block Blast: Zeile und Spalte gleichzeitig geleert", geleert);
+            ctx.waitTicks(4);
+            ctx.takeScreenshot("bb_03_linien_leeren");
+            // Spielende
+            ctx.runOnClient(mc -> {
+                BlockBlastDaten d = new BlockBlastDaten();
+                d.feld = new int[64];
+                for (int k = 0; k < 64; k++) {
+                    if (((k / 8) + (k % 8)) % 2 == 0) {
+                        d.feld[k] = 1 + k % 7;
+                    }
+                }
+                d.angebotFormen = new String[] {"quadrat3", "linie5", "punkt"};
+                d.angebotFarben = new int[] {2, 4, 6};
+                d.punkte = 1234;
+                BlockBlast.spiel().laden(d);
+            });
+            ctx.computeOnClient(mc -> bb.testSetzen(2, 0, 1));
+            pruefen("Block Blast: Spielende erkannt", BlockBlast.spiel().vorbei());
+            ctx.waitTicks(20);
+            ctx.takeScreenshot("bb_04_spielende");
+            ctx.runOnClient(mc -> BlockBlast.neuesSpiel());
+
+            // 5c) Flatterhuhn, Memory, Minesweeper
+            ctx.runOnClient(mc -> {
+                inst.herunterladen("flatterhuhn");
+                inst.herunterladen("memory");
+                inst.herunterladen("minesweeper");
+            });
+            ctx.waitFor(mc -> inst.installiert("flatterhuhn") && inst.installiert("memory") && inst.installiert("minesweeper"), 300);
+            pruefen("Spiele installiert", inst.installiert("flatterhuhn") && inst.installiert("memory") && inst.installiert("minesweeper"));
+            ctx.runOnClient(mc -> HandyMod.anzeige().home());
+            ctx.waitTicks(10);
+            ctx.takeScreenshot("sp_00_startbildschirm_spiele");
+            ctx.runOnClient(mc -> {
+                HandyIntegration.oeffnen(new de.ja45.handy.erweiterung.appstore.ui.AppStoreSeite());
+            });
+            ctx.waitTicks(8);
+            ctx.takeScreenshot("sp_01_appstore_spiele");
+
+            FlatterhuhnSeite fh = new FlatterhuhnSeite();
+            ctx.runOnClient(mc -> HandyIntegration.oeffnen(fh));
+            ctx.waitTicks(10);
+            ctx.takeScreenshot("fh_01_bereit");
+            // Im Test laufen Ticks schneller als Echtzeit. Deshalb steuert ein Autopilot die Physik direkt.
+            int fhPunkte = ctx.computeOnClient(mc -> {
+                FlatterhuhnSpiel sp = fh.spiel();
+                sp.tippen();
+                for (int i = 0; i < 60 * 30 && sp.zustand() == FlatterhuhnSpiel.Zustand.LAEUFT && sp.punkte() < 3; i++) {
+                    float ziel = FlatterhuhnSpiel.HOEHE * 0.45f;
+                    for (FlatterhuhnSpiel.Saeule sa : sp.saeulen()) {
+                        if (sa.x + FlatterhuhnSpiel.SAEULE_B >= FlatterhuhnSpiel.HUHN_X - FlatterhuhnSpiel.HUHN_R) {
+                            ziel = sa.mitte + 12;
+                            break;
+                        }
+                    }
+                    if (sp.y() > ziel && sp.vy() > 0) {
+                        sp.tippen();
+                    }
+                    sp.tick(1 / 60f);
+                }
+                sp.tippen();
+                return sp.punkte();
+            });
+            pruefen("Flatterhuhn: Spiel läuft und zählt Säulen (" + fhPunkte + ")", fhPunkte >= 3);
+            ctx.takeScreenshot("fh_02_flug");
+            // Im Test laufen Ticks schneller als Echtzeit: Physik direkt weiterlaufen lassen, bis das Huhn fällt.
+            ctx.runOnClient(mc -> {
+                for (int i = 0; i < 2000 && fh.spiel().zustand() == FlatterhuhnSpiel.Zustand.LAEUFT; i++) {
+                    fh.spiel().tick(1 / 60f);
+                }
+            });
+            pruefen("Flatterhuhn: Absturz erkannt", fh.spiel().zustand() == FlatterhuhnSpiel.Zustand.VORBEI);
+            ctx.waitTicks(25);
+            ctx.takeScreenshot("fh_03_vorbei");
+            pruefen("Flatterhuhn: Rekord gespeichert", lesen(ordner.resolve("spiele.json")).contains("flatterhuhn"));
+
+            MemorySeite me = new MemorySeite();
+            ctx.runOnClient(mc -> HandyIntegration.oeffnen(me));
+            ctx.waitTicks(8);
+            ctx.runOnClient(mc -> {
+                MemorySpiel m = me.spiel();
+                long t = System.currentTimeMillis();
+                int a = 0;
+                int paar = -1;
+                for (int i = 1; i < m.anzahl(); i++) {
+                    if (m.motiv(i) == m.motiv(a)) {
+                        paar = i;
+                    }
+                }
+                m.tippen(a, t);
+                m.tippen(paar, t + 1);
+                int b = paar == 1 ? 2 : 1;
+                int c = -1;
+                for (int i = 2; i < m.anzahl(); i++) {
+                    if (i != paar && i != b && m.motiv(i) != m.motiv(b)) {
+                        c = i;
+                        break;
+                    }
+                }
+                m.tippen(b, t + 2);
+                m.tippen(c, t + 3);
+            });
+            ctx.waitTicks(10);
+            ctx.takeScreenshot("me_01_spiel");
+            pruefen("Memory: ein Paar gefunden", me.spiel().paareGefunden() == 1);
+            ctx.runOnClient(mc -> {
+                MemorySpiel m = me.spiel();
+                long t = System.currentTimeMillis() + 5000;
+                m.tick(t);
+                for (int i = 0; i < m.anzahl(); i++) {
+                    if (m.gefunden(i)) {
+                        continue;
+                    }
+                    for (int j = i + 1; j < m.anzahl(); j++) {
+                        if (m.motiv(j) == m.motiv(i)) {
+                            m.tippen(i, t);
+                            m.tippen(j, t + 1);
+                            t += 10;
+                            break;
+                        }
+                    }
+                }
+            });
+            pruefen("Memory: alle Paare gefunden", me.spiel().fertig());
+            ctx.waitTicks(15);
+            ctx.takeScreenshot("me_02_geschafft");
+            pruefen("Memory: Bestwert gespeichert", lesen(ordner.resolve("spiele.json")).contains("memory.leicht.zuege"));
+
+            MinesweeperSeite ms = new MinesweeperSeite();
+            ctx.runOnClient(mc -> HandyIntegration.oeffnen(ms));
+            ctx.waitTicks(5);
+            ctx.runOnClient(mc -> ms.testTippen(4, 4, false));
+            pruefen("Minesweeper: erster Tipp sicher", ms.spiel().zustand() != MinesweeperSpiel.Zustand.VERLOREN);
+            ctx.runOnClient(mc -> {
+                MinesweeperSpiel m = ms.spiel();
+                outer:
+                for (int r = 0; r < 8; r++) {
+                    for (int c = 0; c < 8; c++) {
+                        if (m.mine(r, c) && !m.fahne(r, c)) {
+                            ms.testTippen(r, c, true);
+                            break outer;
+                        }
+                    }
+                }
+            });
+            ctx.waitTicks(8);
+            ctx.takeScreenshot("ms_01_spiel");
+            pruefen("Minesweeper: Fahne gesetzt", ms.spiel().fahnen() == 1);
+            ctx.runOnClient(mc -> {
+                MinesweeperSpiel m = ms.spiel();
+                outer:
+                for (int r = 0; r < 8; r++) {
+                    for (int c = 0; c < 8; c++) {
+                        if (m.mine(r, c) && !m.fahne(r, c)) {
+                            ms.testTippen(r, c, false);
+                            break outer;
+                        }
+                    }
+                }
+            });
+            pruefen("Minesweeper: Mine = verloren", ms.spiel().zustand() == MinesweeperSpiel.Zustand.VERLOREN);
+            ctx.waitTicks(15);
+            ctx.takeScreenshot("ms_02_boom");
+
+            // 5d) Werkzeuge: Karte, Rezepte, Wetter, Rechner
+            ctx.runOnClient(mc -> {
+                for (String id : new String[] {"karte", "rezepte", "wetter", "rechner"}) {
+                    inst.herunterladen(id);
+                }
+            });
+            ctx.waitFor(mc -> inst.installiert("karte") && inst.installiert("rezepte") && inst.installiert("wetter") && inst.installiert("rechner"), 300);
+            pruefen("Werkzeuge installiert", inst.installiert("karte") && inst.installiert("rezepte") && inst.installiert("wetter")
+                    && inst.installiert("rechner"));
+            ctx.runOnClient(mc -> HandyMod.anzeige().home());
+            ctx.waitTicks(10);
+            ctx.takeScreenshot("wz_00_startbildschirm_werkzeuge");
+
+            // Karte
+            de.ja45.handy.erweiterung.werkzeuge.karte.KarteSeite karte = new de.ja45.handy.erweiterung.werkzeuge.karte.KarteSeite();
+            ctx.runOnClient(mc -> HandyIntegration.oeffnen(karte));
+            ctx.waitTicks(20);
+            ctx.takeScreenshot("wz_01_karte");
+            int vorher = ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.werkzeuge.karte.Karte.wegpunkte().size());
+            ctx.runOnClient(mc -> {
+                de.ja45.handy.erweiterung.werkzeuge.karte.NeuerWegpunktSeite neu = new de.ja45.handy.erweiterung.werkzeuge.karte.NeuerWegpunktSeite();
+                HandyIntegration.oeffnen(neu);
+            });
+            ctx.waitTicks(8);
+            ctx.takeScreenshot("wz_02_neuer_wegpunkt");
+            ctx.runOnClient(mc -> {
+                new de.ja45.handy.erweiterung.werkzeuge.karte.NeuerWegpunktSeite().testSpeichern("Basis");
+                int x = mc.player.getBlockX();
+                int z = mc.player.getBlockZ();
+                de.ja45.handy.erweiterung.werkzeuge.karte.Karte.hinzufuegen("Dorf", x + 120, 70, z - 60, 3);
+                de.ja45.handy.erweiterung.werkzeuge.karte.Karte.hinzufuegen("Portal", x - 12, 64, z + 9, 6);
+                de.ja45.handy.erweiterung.werkzeuge.karte.Karte.wegpunkte().stream().filter(w -> w.name.equals("Dorf")).findFirst()
+                        .ifPresent(de.ja45.handy.erweiterung.werkzeuge.karte.Karte::zielSetzen);
+                HandyIntegration.oeffnen(karte);
+            });
+            ctx.waitTicks(10);
+            pruefen("Karte: Wegpunkte gespeichert",
+                    ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.werkzeuge.karte.Karte.wegpunkte().size()) == vorher + 3);
+            pruefen("Karte: Wegpunkte in Datei", lesen(ordner.resolve("wegpunkte.json")).contains("Dorf"));
+            pruefen("Karte: Ziel gesetzt",
+                    ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.werkzeuge.karte.Karte.ziel().map(w -> w.name).orElse("")).equals("Dorf"));
+            ctx.takeScreenshot("wz_03_karte_mit_ziel");
+            ctx.runOnClient(mc -> karte.listeZeigen(true));
+            ctx.waitTicks(6);
+            ctx.takeScreenshot("wz_04_wegpunkte_liste");
+            ctx.runOnClient(mc -> HandyIntegration.oeffnen(new de.ja45.handy.erweiterung.werkzeuge.karte.WegpunktSeite(
+                    de.ja45.handy.erweiterung.werkzeuge.karte.Karte.ziel().orElseThrow())));
+            ctx.waitTicks(6);
+            ctx.takeScreenshot("wz_05_wegpunkt_kompass");
+
+            // Rezepte
+            welt.getServer().runCommand("recipe give Tester *");
+            ctx.waitTicks(40);
+            int rezeptAnzahl = ctx.computeOnClient(mc -> {
+                de.ja45.handy.erweiterung.werkzeuge.rezepte.Rezepte.neuLaden();
+                return de.ja45.handy.erweiterung.werkzeuge.rezepte.Rezepte.alle().size();
+            });
+            pruefen("Rezepte: Rezeptbuch gelesen (" + rezeptAnzahl + ")", rezeptAnzahl > 300);
+            de.ja45.handy.erweiterung.werkzeuge.rezepte.RezepteSeite rz = new de.ja45.handy.erweiterung.werkzeuge.rezepte.RezepteSeite();
+            ctx.runOnClient(mc -> HandyIntegration.oeffnen(rz));
+            ctx.waitTicks(8);
+            ctx.takeScreenshot("wz_06_rezepte");
+            ctx.runOnClient(mc -> rz.testSuchen("chest"));
+            ctx.waitTicks(6);
+            ctx.takeScreenshot("wz_07_rezepte_suche");
+            boolean truheGefunden = ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.werkzeuge.rezepte.Rezepte.suchen("chest").stream()
+                    .anyMatch(r -> r.ergebnis().is(net.minecraft.world.item.Items.CHEST)));
+            pruefen("Rezepte: Suche findet Truhe (chest)", truheGefunden);
+            boolean fackelOk = ctx.computeOnClient(mc -> {
+                var f = de.ja45.handy.erweiterung.werkzeuge.rezepte.Rezepte.alle().stream()
+                        .filter(r -> r.ergebnis().is(net.minecraft.world.item.Items.TORCH)).findFirst();
+                f.ifPresent(r -> {
+                    de.ja45.handy.erweiterung.werkzeuge.rezepte.RezeptSeite seite = new de.ja45.handy.erweiterung.werkzeuge.rezepte.RezeptSeite(r);
+                    HandyIntegration.oeffnen(seite);
+                });
+                return f.isPresent() && f.get().menge() == 4 && f.get().zellen().stream().filter(l -> !l.isEmpty()).count() == 2;
+            });
+            pruefen("Rezepte: Fackel = 2 Zutaten → 4 Stück", fackelOk);
+            ctx.waitTicks(8);
+            ctx.takeScreenshot("wz_08_rezept_fackel");
+            ctx.runOnClient(mc -> de.ja45.handy.erweiterung.werkzeuge.rezepte.Rezepte.alle().stream()
+                    .filter(r -> r.art() == de.ja45.handy.erweiterung.werkzeuge.rezepte.RezeptEintrag.Art.OFEN
+                            && r.ergebnis().is(net.minecraft.world.item.Items.IRON_INGOT)).findFirst()
+                    .ifPresent(r -> HandyIntegration.oeffnen(new de.ja45.handy.erweiterung.werkzeuge.rezepte.RezeptSeite(r))));
+            ctx.waitTicks(8);
+            ctx.takeScreenshot("wz_09_rezept_ofen");
+
+            // Wetter & Zeit
+            welt.getServer().runCommand("time set 6000");
+            welt.getServer().runCommand("weather clear");
+            ctx.waitTicks(20);
+            ctx.runOnClient(mc -> HandyIntegration.oeffnen(new de.ja45.handy.erweiterung.werkzeuge.zeit.WetterSeite()));
+            ctx.waitTicks(8);
+            long tick = ctx.computeOnClient(mc -> mc.level.getDayTime() % 24000);
+            pruefen("Wetter: Uhrzeit vom Server (" + tick + ")", tick >= 6000 && tick < 6400);
+            pruefen("Wetter: Mittag erkannt", new de.ja45.handy.erweiterung.werkzeuge.zeit.SpielZeit(tick).tageszeitName().equals("Mittag"));
+            ctx.takeScreenshot("wz_10_wetter_tag");
+            welt.getServer().runCommand("time set 15000");
+            welt.getServer().runCommand("weather thunder");
+            ctx.waitFor(mc -> mc.level.isThundering() && mc.level.getThunderLevel(1f) > 0.9f, 400);
+            pruefen("Wetter: Gewitter erkannt", ctx.computeOnClient(mc -> mc.level.isThundering()));
+            ctx.takeScreenshot("wz_11_wetter_nacht_gewitter");
+            welt.getServer().runCommand("time set day");
+            welt.getServer().runCommand("weather clear");
+
+            // Rechner
+            de.ja45.handy.erweiterung.werkzeuge.rechner.RechnerSeite re = new de.ja45.handy.erweiterung.werkzeuge.rechner.RechnerSeite();
+            ctx.runOnClient(mc -> {
+                HandyIntegration.oeffnen(re);
+                for (String t : new String[] {"AC", "2", "7", "×", "6", "4", "+", "1", "0", "0", "="}) {
+                    re.druecken(t);
+                }
+            });
+            ctx.waitTicks(8);
+            pruefen("Rechner: 27×64+100 = 1.828", ctx.computeOnClient(mc ->
+                    de.ja45.handy.erweiterung.werkzeuge.rechner.RechnerSeite.rechner().anzeige()).equals("1.828"));
+            ctx.takeScreenshot("wz_12_rechner");
+            ctx.runOnClient(mc -> {
+                re.druecken("AC");
+                for (String t : new String[] {"1", "÷", "0", "="}) {
+                    re.druecken(t);
+                }
+            });
+            pruefen("Rechner: Division durch 0 = Fehler", "Fehler".equals(re.fehler()));
+            ctx.runOnClient(mc -> HandyMod.anzeige().home());
+
+            // 5f) Kamera: Live-Sucher am Fadenkreuz, Foto, Selfie
+            int[] pos = ctx.computeOnClient(mc -> new int[] {mc.player.getBlockX(), mc.player.getBlockY(), mc.player.getBlockZ()});
+            welt.getServer().runCommand("fill " + (pos[0] + 6) + " " + (pos[1] - 3) + " " + (pos[2] - 4) + " " + (pos[0] + 6) + " "
+                    + (pos[1] + 5) + " " + (pos[2] + 4) + " minecraft:gold_block");
+            welt.getServer().runCommand("time set noon");
+            welt.getServer().runCommand("weather clear");
+            ctx.runOnClient(mc -> {
+                HandyMod.einstellungen().position = "links";
+                mc.player.setYRot(-90);
+                mc.player.setXRot(0);
+                HandyIntegration.oeffnen(new de.ja45.handy.mod.ui.seiten.KameraSeite());
+            });
+            ctx.waitTicks(30);
+            ctx.takeScreenshot("kamera_01_sucher");
+            pruefen("Kamera: Live-Bild im Sucher", ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.kamera.KameraLive.sucherBild() != null));
+            java.nio.file.Path fotoOrdner = de.ja45.handy.mod.Kamera.ordner();
+            long fotosVorher = zaehlen(fotoOrdner);
+            ctx.runOnClient(mc -> de.ja45.handy.erweiterung.kamera.KameraLive.ausloesen());
+            ctx.waitTicks(20);
+            pruefen("Kamera: Foto gespeichert", zaehlen(fotoOrdner) == fotosVorher + 1);
+            java.nio.file.Path foto = neuestes(fotoOrdner);
+            pruefen("Kamera: Foto zeigt die Bildmitte (Goldblock)", istGold(foto));
+            ctx.runOnClient(mc -> de.ja45.handy.erweiterung.kamera.KameraLive.zoom(2));
+            ctx.waitTicks(10);
+            ctx.takeScreenshot("kamera_02_zoom");
+            ctx.runOnClient(mc -> {
+                de.ja45.handy.erweiterung.kamera.KameraLive.zoom(0);
+                de.ja45.handy.erweiterung.kamera.KameraLive.umschalten();
+                mc.player.setYRot(90);
+            });
+            ctx.waitTicks(40);
+            ctx.takeScreenshot("kamera_03_selfie");
+            pruefen("Kamera: Selfie-Bild da", ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.kamera.KameraLive.sucherBild() != null));
+            pruefen("Kamera: Bildschirm bleibt in Ich-Perspektive", ctx.computeOnClient(mc -> mc.options.getCameraType().isFirstPerson()));
+            long fotosSelfie = zaehlen(fotoOrdner);
+            ctx.runOnClient(mc -> de.ja45.handy.erweiterung.kamera.KameraLive.ausloesen());
+            ctx.waitTicks(20);
+            pruefen("Kamera: Selfie gespeichert", zaehlen(fotoOrdner) == fotosSelfie + 1);
+            pruefen("Kamera: Selfie zeigt den Spieler (nicht die leere Wiese)", !istHimmelOderWiese(neuestes(fotoOrdner)));
+            String altBed2 = ctx.computeOnClient(mc -> HandyMod.einstellungen().bedienen);
+            ctx.runOnClient(mc -> {
+                HandyMod.einstellungen().bedienen = "umschalten";
+                mc.setScreen(new de.ja45.handy.mod.ui.BedienScreen(HandyMod.anzeige()));
+            });
+            ctx.waitTicks(20);
+            ctx.takeScreenshot("kamera_04_selfie_bedienen");
+            ctx.runOnClient(mc -> {
+                mc.setScreen(null);
+                HandyMod.einstellungen().bedienen = altBed2;
+                de.ja45.handy.erweiterung.kamera.KameraLive.umschalten();
+                mc.player.setYRot(-90);
+                HandyMod.anzeige().home();
+            });
+            ctx.waitTicks(5);
+
+            // 5h) Musik, Mitteilungszentrale, Kontrollzentrum, Taschenlampe
+            ctx.runOnClient(mc -> {
+                HandyMod.einstellungen().position = "links";
+                if (!HandyMod.anzeige().offen()) {
+                    HandyMod.anzeige().umschalten();
+                }
+                HandyIntegration.oeffnen(new de.ja45.handy.erweiterung.musik.MusikSeite());
+            });
+            ctx.waitTicks(10);
+            int lieder = ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.musik.Musik.bibliothek().size());
+            pruefen("Musik: Schallplatten-Lieder gefunden (" + lieder + ")", lieder >= 15);
+            ctx.takeScreenshot("musik_01_bibliothek");
+            ctx.runOnClient(mc -> {
+                var l = de.ja45.handy.erweiterung.musik.Musik.bibliothek();
+                de.ja45.handy.erweiterung.musik.Musik.spielen(l.stream().filter(x -> x.id().contains("cat")).findFirst().orElse(l.get(0)));
+                HandyIntegration.oeffnen(new de.ja45.handy.erweiterung.musik.MusikSeite(true));
+            });
+            ctx.waitTicks(40);
+            pruefen("Musik: spielt", ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.musik.Musik.spielt()));
+            ctx.takeScreenshot("musik_02_jetzt_laeuft");
+            ctx.runOnClient(mc -> de.ja45.handy.erweiterung.musik.Musik.abspielenPause());
+            ctx.waitTicks(5);
+            pruefen("Musik: Pause", ctx.computeOnClient(mc -> !de.ja45.handy.erweiterung.musik.Musik.spielt()
+                    && de.ja45.handy.erweiterung.musik.Musik.aktiv()));
+            ctx.runOnClient(mc -> de.ja45.handy.erweiterung.musik.Musik.abspielenPause());
+            pruefen("Musik: keine Hintergrundmusik dazwischen", ctx.computeOnClient(mc ->
+                    mc.getMusicManager().getCurrentMusicTranslationKey() == null));
+
+            ctx.runOnClient(mc -> {
+                de.ja45.handy.erweiterung.mitteilungen.Mitteilungen.hinzufuegen("Nachrichten", "app_nachrichten", "Philipp070",
+                        "Kommst du gleich zum Spawn?", null);
+                de.ja45.handy.erweiterung.mitteilungen.Mitteilungen.hinzufuegen("Family Link", "app_familylink", "Family Link",
+                        "Max ist jetzt mit dir verbunden.", null);
+                HandyMod.anzeige().home();
+                de.ja45.handy.erweiterung.mitteilungen.Zentrale.oeffnen(de.ja45.handy.erweiterung.mitteilungen.Zentrale.Ebene.MITTEILUNGEN);
+            });
+            ctx.waitTicks(15);
+            ctx.takeScreenshot("zentrale_01_mitteilungen");
+            pruefen("Mitteilungen: gespeichert", ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.mitteilungen.Mitteilungen.alle().size()) >= 2);
+            ctx.runOnClient(mc -> de.ja45.handy.erweiterung.mitteilungen.Zentrale.oeffnen(de.ja45.handy.erweiterung.mitteilungen.Zentrale.Ebene.KONTROLL));
+            ctx.waitTicks(15);
+            ctx.takeScreenshot("zentrale_02_kontrollzentrum");
+            ctx.runOnClient(mc -> de.ja45.handy.erweiterung.mitteilungen.Zentrale.schliessen());
+
+            // Taschenlampe: Blocklicht im Kegel steigt
+            welt.getServer().runCommand("time set midnight");
+            welt.getServer().runCommand("weather clear");
+            ctx.runOnClient(mc -> {
+                mc.player.setYRot(-90);
+                mc.player.setXRot(10);
+            });
+            ctx.waitTicks(20);
+            ctx.takeScreenshot("lampe_01_aus");
+            int[] lichtWerte = ctx.computeOnClient(mc -> {
+                net.minecraft.core.BlockPos ziel = net.minecraft.core.BlockPos.containing(mc.player.getEyePosition()
+                        .add(mc.player.getViewVector(1f).scale(5)));
+                int ohne = net.minecraft.client.renderer.LevelRenderer.getLightColor(mc.level, ziel);
+                de.ja45.handy.erweiterung.taschenlampe.Taschenlampe.setzen(true);
+                int mit = net.minecraft.client.renderer.LevelRenderer.getLightColor(mc.level, ziel);
+                return new int[] {(ohne >> 4) & 0xF, (mit >> 4) & 0xF};
+            });
+            pruefen("Taschenlampe: Blocklicht " + lichtWerte[0] + " → " + lichtWerte[1], lichtWerte[1] > lichtWerte[0] && lichtWerte[1] >= 10);
+            ctx.waitTicks(40);
+            ctx.takeScreenshot("lampe_02_an");
+            ctx.runOnClient(mc -> {
+                HandyMod.anzeige().oeffnen(new de.ja45.handy.mod.ui.seiten.SperrSeite());
+            });
+            ctx.waitTicks(10);
+            ctx.takeScreenshot("lampe_03_sperrbildschirm");
+            ctx.runOnClient(mc -> {
+                de.ja45.handy.erweiterung.taschenlampe.Taschenlampe.setzen(false);
+                de.ja45.handy.erweiterung.musik.Musik.stoppen();
+                HandyMod.anzeige().home();
+            });
+            welt.getServer().runCommand("time set noon");
+            ctx.waitTicks(10);
+            pruefen("Taschenlampe: wieder aus", ctx.computeOnClient(mc -> !de.ja45.handy.erweiterung.taschenlampe.Taschenlampe.an()));
+
+            // 5i) Startbildschirm scrollen
+            var alteZusatzApps = de.ja45.handy.mod.ui.seiten.StartSeite.zusatzApps;
+            ctx.runOnClient(mc -> {
+                HandyMod.einstellungen().position = "links";
+                // viele Apps simulieren (so wie mit allen Apps aus dem AppStore auf einem kleinen Handy)
+                de.ja45.handy.mod.ui.seiten.StartSeite.zusatzApps = () -> {
+                    java.util.List<de.ja45.handy.mod.ui.seiten.StartSeite.App> l = new java.util.ArrayList<>(alteZusatzApps.get());
+                    for (int i = 1; i <= 12; i++) {
+                        l.add(new de.ja45.handy.mod.ui.seiten.StartSeite.App("Test " + i, "app_rechner",
+                                de.ja45.handy.erweiterung.werkzeuge.rechner.RechnerSeite::new));
+                    }
+                    return l;
+                };
+                HandyMod.anzeige().home();
+                de.ja45.handy.erweiterung.ui.NeueStartSeite.nachOben();
+            });
+            ctx.waitTicks(5);
+            ctx.takeScreenshot("start_01_oben");
+            int appAnzahl = ctx.computeOnClient(mc -> de.ja45.handy.mod.ui.seiten.StartSeite.apps().size());
+            boolean gescrollt = ctx.computeOnClient(mc -> HandyMod.anzeige().aktuelle().rad(-10, HandyMod.anzeige()));
+            ctx.waitTicks(15);
+            pruefen("Startbildschirm: " + appAnzahl + " Apps, scrollt nach unten", gescrollt
+                    && ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.ui.NeueStartSeite.scrollStand()) > 10);
+            ctx.takeScreenshot("start_02_unten");
+            ctx.runOnClient(mc -> {
+                de.ja45.handy.mod.ui.seiten.StartSeite.zusatzApps = alteZusatzApps;
+                de.ja45.handy.erweiterung.ui.NeueStartSeite.nachOben();
+            });
+
+            // 5g) Handy im Inventar
+            ctx.runOnClient(mc -> {
+                HandyMod.einstellungen().position = "links";
+                if (!HandyMod.anzeige().offen()) {
+                    HandyMod.anzeige().umschalten();
+                }
+                HandyIntegration.oeffnen(new de.ja45.handy.erweiterung.werkzeuge.rechner.RechnerSeite());
+                mc.setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player));
+            });
+            ctx.waitTicks(10);
+            int[] lageInv = ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.hand.InventarHandy.lage());
+            pruefen("Inventar: Handy neben dem Inventar", lageInv != null);
+            ctx.takeScreenshot("inventar_01_handy");
+            if (lageInv != null) {
+                int skala = ctx.computeOnClient(mc -> mc.getWindow().getGuiScale());
+                String seiteVorher = ctx.computeOnClient(mc -> HandyMod.anzeige().aktuelle().getClass().getSimpleName());
+                ctx.getInput().setCursorPos((lageInv[0] + lageInv[2] / 2.0) * skala, (lageInv[1] + lageInv[3] / 2.0) * skala);
+                ctx.getInput().pressMouse(org.lwjgl.glfw.GLFW.GLFW_MOUSE_BUTTON_RIGHT);
+                ctx.waitTicks(3);
+                String nachher = ctx.computeOnClient(mc -> HandyMod.anzeige().aktuelle().getClass().getSimpleName());
+                pruefen("Inventar: Maus bedient das Handy (" + seiteVorher + " → " + nachher + ")", !seiteVorher.equals(nachher));
+                pruefen("Inventar bleibt offen", ctx.computeOnClient(mc -> mc.screen instanceof net.minecraft.client.gui.screens.inventory.InventoryScreen));
+            }
+            ctx.runOnClient(mc -> mc.setScreen(null));
+            ctx.waitTicks(5);
+
+            // 5e) Hand hält das Handy
+            String altPos = ctx.computeOnClient(mc -> HandyMod.einstellungen().position);
+            pruefen("Hand: standardmäßig an", ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.hand.HandHalter.an()));
+            ctx.runOnClient(mc -> {
+                HandyMod.einstellungen().position = "links";
+                mc.player.setYRot(30);
+                mc.player.setXRot(10);
+            });
+            ctx.waitTicks(10);
+            ctx.takeScreenshot("hand_01_links");
+            pruefen("Hand: linke Hand zeigt kein Item, solange sie das Handy hält", ctx.computeOnClient(mc ->
+                    de.ja45.handy.erweiterung.hand.HandHalter.haeltHandy(true)));
+            ctx.runOnClient(mc -> mc.player.setYRot(mc.player.getYRot() + 40));
+            ctx.waitTicks(1);
+            ctx.takeScreenshot("hand_01b_umsehen");
+            pruefen("Hand: Handy liegt schräg in der Hand", ctx.computeOnClient(mc ->
+                    de.ja45.handy.erweiterung.hand.HandHalter.lage().schraeg()) > 0.9f);
+            String altBedienen = ctx.computeOnClient(mc -> HandyMod.einstellungen().bedienen);
+            ctx.runOnClient(mc -> {
+                HandyMod.einstellungen().bedienen = "umschalten";
+                mc.setScreen(new de.ja45.handy.mod.ui.BedienScreen(HandyMod.anzeige()));
+            });
+            ctx.waitTicks(15);
+            pruefen("Hand: beim Bedienen flach", ctx.computeOnClient(mc ->
+                    de.ja45.handy.erweiterung.hand.HandHalter.lage().schraeg()) < 0.05f);
+            ctx.takeScreenshot("hand_01c_bedienen");
+            ctx.runOnClient(mc -> HandyIntegration.oeffnen(new de.ja45.handy.erweiterung.werkzeuge.rezepte.RezepteSeite()));
+            ctx.waitTicks(5);
+            ctx.takeScreenshot("hand_01d_bedienen_liste");
+            ctx.runOnClient(mc -> {
+                mc.setScreen(null);
+                HandyMod.einstellungen().bedienen = altBedienen;
+            });
+            ctx.waitTicks(15);
+            ctx.takeScreenshot("hand_01e_liste_schraeg");
+            ctx.runOnClient(mc -> HandyMod.anzeige().home());
+            ctx.runOnClient(mc -> HandyMod.einstellungen().position = "rechts");
+            ctx.waitTicks(15);
+            ctx.takeScreenshot("hand_02_rechts");
+            ctx.runOnClient(mc -> mc.player.connection.sendCommand("handyhand aus"));
+            ctx.waitTicks(5);
+            pruefen("Hand: /handyhand aus", !ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.hand.HandHalter.an()));
+            pruefen("Hand: Einstellung gespeichert", lesen(ordner.resolve("hand.json")).contains("false"));
+            ctx.takeScreenshot("hand_03_aus");
+            ctx.runOnClient(mc -> {
+                mc.player.connection.sendCommand("handyhand an");
+                HandyMod.einstellungen().position = altPos;
+            });
+            ctx.waitTicks(5);
+            pruefen("Hand: /handyhand an", ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.hand.HandHalter.an()));
+
+            // 6) Einladungscode per Befehl /fam
+            boolean vorherKeinCode = FamilyLink.dienst().aktuelleEinladung().isEmpty();
+            ctx.runOnClient(mc -> mc.player.connection.sendCommand("fam"));
+            ctx.waitTicks(10);
+            pruefen("/fam erstellt einen Code (Client-Befehl, Server sieht ihn nicht)",
+                    vorherKeinCode && FamilyLink.dienst().aktuelleEinladung().isPresent());
+            ctx.takeScreenshot("06b_chat_nach_fam");
+            Einladung e = FamilyLink.dienst().aktuelleEinladung().orElse(null);
+            pruefen("Einladungscode erzeugt", e != null && e.code().matches("[A-Z2-9]{4}-[A-Z2-9]{4}"));
+            pruefen("Einladungscode zeitlich begrenzt", e != null
+                    && e.ablauf() - e.erstellt() == FamilyLinkDienst.EINLADUNG_GUELTIG_MS);
+
+            // 7) Family-Link-App öffnen (mit Code)
+            ctx.runOnClient(mc -> {
+                mc.gui.getChat().clearMessages(false);
+                HandyIntegration.oeffnen(new FamilyLinkSeite());
+            });
+            ctx.waitTicks(10);
+            ctx.takeScreenshot("07_familylink_code");
+
+            // 8) Code-Eingabe-Seite
+            // Tastatureingaben laufen bei der HandyMod über eigene GLFW-Callbacks, die das Test-Framework
+            // nicht auslöst – deshalb werden die Felder hier direkt befüllt.
+            ctx.runOnClient(mc -> HandyIntegration.oeffnen(new BeitretenSeite().vorbelegen("Anna", "K7M2-QX9P")));
+            ctx.waitTicks(10);
+            ctx.takeScreenshot("08_code_eingeben");
+            ctx.runOnClient(mc -> HandyIntegration.zurueck());
+
+            // 9) Beispiel-Verbindungen für die Oberfläche (zwei echte Clients: siehe JUnit-Simulation)
+            ctx.runOnClient(mc -> {
+                FamilyLinkDienst d = FamilyLink.dienst();
+                Verbindung ben = new Verbindung("Ben_2", Rolle.VERWALTER, Krypto.neuerSchluessel(), System.currentTimeMillis());
+                ben.gesperrt = Berechtigung.BAUEN.maske() | Berechtigung.RENNEN.maske();
+                ben.bestaetigt = ben.gesperrt;
+                Verbindung lea = new Verbindung("Lea", Rolle.VERWALTER, Krypto.neuerSchluessel(), System.currentTimeMillis());
+                Verbindung mama = new Verbindung("Mama_Bauer", Rolle.MITGLIED, Krypto.neuerSchluessel(), System.currentTimeMillis());
+                mama.gesperrt = Berechtigung.KAEMPFEN.maske() | Berechtigung.ABBAUEN.maske();
+                d.daten().verbindungen.add(ben);
+                d.daten().verbindungen.add(lea);
+                d.daten().verbindungen.add(mama);
+                FamilyLink.speichern();
+            });
+            ctx.waitTicks(5);
+            ctx.runOnClient(mc -> HandyIntegration.oeffnen(new FamilyLinkSeite()));
+            ctx.waitTicks(10);
+            ctx.takeScreenshot("09_familylink_personen");
+
+            // 10) Person öffnen
+            ctx.runOnClient(mc -> HandyIntegration.oeffnen(new PersonSeite("Ben_2", Rolle.VERWALTER)));
+            ctx.waitTicks(10);
+            ctx.takeScreenshot("10_person");
+
+            // 11) Berechtigungen ändern
+            ctx.runOnClient(mc -> HandyIntegration.oeffnen(new BerechtigungenSeite("Ben_2", Rolle.VERWALTER)));
+            ctx.waitTicks(10);
+            ctx.takeScreenshot("11_berechtigungen_verwalter");
+            boolean geaendert = ctx.computeOnClient(mc -> FamilyLink.dienst().berechtigungSetzen("Ben_2", Berechtigung.ESSEN, false));
+            pruefen("Berechtigung ändern", geaendert);
+            int maske = ctx.computeOnClient(mc -> FamilyLink.dienst().finden("Ben_2", Rolle.VERWALTER).orElseThrow().gesperrt);
+            pruefen("Maske enthält Essen", (maske & Berechtigung.ESSEN.maske()) != 0);
+            ctx.waitTicks(10);
+            ctx.takeScreenshot("12_berechtigungen_geaendert");
+
+            // 12) Eigene Einschränkungen (Mitglied-Sicht) + Durchsetzung
+            ctx.runOnClient(mc -> HandyIntegration.oeffnen(new BerechtigungenSeite("Mama_Bauer", Rolle.MITGLIED)));
+            ctx.waitTicks(10);
+            ctx.takeScreenshot("13_berechtigungen_mitglied");
+            pruefen("Abbauen gesperrt", !Durchsetzung.erlaubt(Berechtigung.ABBAUEN));
+            pruefen("Kämpfen gesperrt", !Durchsetzung.erlaubt(Berechtigung.KAEMPFEN));
+            pruefen("Bauen erlaubt", Durchsetzung.erlaubt(Berechtigung.BAUEN));
+
+            // Abbauen wirklich blockiert?
+            welt.getServer().runCommand("gamemode survival Tester");
+            ctx.runOnClient(mc -> HandyMod.anzeige().schliessen());
+            ctx.waitTicks(5);
+            BlockPos unten = ctx.computeOnClient(mc -> mc.player.blockPosition().below());
+            boolean abbauStart = ctx.computeOnClient(mc -> mc.gameMode.startDestroyBlock(unten, Direction.UP));
+            pruefen("startDestroyBlock wird blockiert", !abbauStart);
+            ctx.waitTicks(3);
+            ctx.takeScreenshot("14_spiel_ohne_meldungen");
+
+            // Bauen: blockieren, wenn gesperrt
+            ctx.runOnClient(mc -> FamilyLink.dienst().finden("Mama_Bauer", Rolle.MITGLIED).orElseThrow().gesperrt
+                    |= Berechtigung.BAUEN.maske());
+            welt.getServer().runCommand("give Tester dirt 4");
+            ctx.waitTicks(5);
+            // Ziel: Block zwei Felder neben dem Spieler (nicht dort, wo er steht).
+            BlockPos ziel = ctx.computeOnClient(mc -> mc.player.blockPosition().below().east(2));
+            InteractionResult bauen = ctx.computeOnClient(mc -> {
+                BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(ziel).add(0, 0.5, 0), Direction.UP, ziel, false);
+                mc.player.getInventory().setSelectedSlot(0);
+                return mc.gameMode.useItemOn(mc.player, InteractionHand.MAIN_HAND, hit);
+            });
+            ctx.waitTicks(5);
+            pruefen("Bauen wird blockiert (FAIL)", bauen == InteractionResult.FAIL);
+            pruefen("Block wurde nicht gesetzt", ctx.computeOnClient(mc -> mc.level.getBlockState(ziel.above()).isAir()));
+
+            // Pausieren hebt alles auf
+            ctx.runOnClient(mc -> FamilyLink.dienst().pausieren("Mama_Bauer", true));
+            pruefen("Nach Pause: Abbauen erlaubt", Durchsetzung.erlaubt(Berechtigung.ABBAUEN));
+            pruefen("Nach Pause: Bauen erlaubt", Durchsetzung.erlaubt(Berechtigung.BAUEN));
+            InteractionResult bauen2 = ctx.computeOnClient(mc -> {
+                BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(ziel).add(0, 0.5, 0), Direction.UP, ziel, false);
+                return mc.gameMode.useItemOn(mc.player, InteractionHand.MAIN_HAND, hit);
+            });
+            ctx.waitTicks(10);
+            pruefen("Nach Pause: Bauen klappt (" + bauen2 + ")", bauen2 != InteractionResult.FAIL);
+            pruefen("Nach Pause: Block steht", ctx.computeOnClient(mc -> mc.level.getBlockState(ziel.above()).is(Blocks.DIRT)));
+            ctx.runOnClient(mc -> FamilyLink.dienst().pausieren("Mama_Bauer", false));
+
+            // 13) Chatfilter: Family-Link-Nachrichten verschwinden, normale bleiben
+            int v2 = angezeigt.size();
+            welt.getServer().runCommand("tellraw Tester \"[Anna -> mir] FL1 Anna kxyz12 p1f AAAAAAAAAAAAAAAAAAAAAA\"");
+            welt.getServer().runCommand("tellraw Tester \"Hallo, ganz normale Nachricht\"");
+            ctx.waitTicks(10);
+            List<String> neu = new ArrayList<>(angezeigt.subList(v2, angezeigt.size()));
+            pruefen("Family-Link-Nachricht im Chat versteckt", neu.stream().noneMatch(s -> s.contains("FL1")));
+            pruefen("Normale Nachricht sichtbar", neu.stream().anyMatch(s -> s.contains("ganz normale")));
+            pruefen("Gefälschte Nachricht hat nichts verändert",
+                    FamilyLink.dienst().finden("Mama_Bauer", Rolle.MITGLIED).orElseThrow().gesperrt
+                            == (Berechtigung.KAEMPFEN.maske() | Berechtigung.ABBAUEN.maske() | Berechtigung.BAUEN.maske()));
+
+            // 14) Einstellungen
+            ctx.runOnClient(mc -> HandyIntegration.oeffnen(new FamilyLinkEinstellungenSeite()));
+            ctx.waitTicks(10);
+            ctx.takeScreenshot("15_einstellungen");
+
+            // 14b) Schmales Handy (GUI-Größe 3 bei 720p): gleiche Seiten müssen lesbar bleiben
+            ctx.runOnClient(mc -> {
+                mc.options.guiScale().set(3);
+                mc.resizeDisplay();
+                HandyIntegration.oeffnen(new AppStoreSeite());
+            });
+            ctx.waitTicks(10);
+            ctx.takeScreenshot("16_schmal_appstore");
+            ctx.runOnClient(mc -> HandyIntegration.oeffnen(new FamilyLinkSeite()));
+            ctx.waitTicks(10);
+            ctx.takeScreenshot("17_schmal_familylink");
+            ctx.runOnClient(mc -> HandyIntegration.oeffnen(new BerechtigungenSeite("Ben_2", Rolle.VERWALTER)));
+            ctx.waitTicks(10);
+            ctx.takeScreenshot("18_schmal_berechtigungen");
+            ctx.runOnClient(mc -> {
+                mc.options.guiScale().set(2);
+                mc.resizeDisplay();
+            });
+
+            // 15) Speicherung auf der Festplatte
+            ctx.runOnClient(mc -> FamilyLink.speichern());
+            String apps = lesen(ordner.resolve("apps.json"));
+            String fl = lesen(ordner.resolve("familylink.json"));
+            pruefen("apps.json enthält familylink", apps.contains("familylink"));
+            pruefen("familylink.json enthält Verbindungen", fl.contains("Ben_2") && fl.contains("Mama_Bauer"));
+
+            // 16) Deinstallieren pausiert alles
+            ctx.runOnClient(mc -> inst.deinstallieren("familylink"));
+            pruefen("Deinstalliert", !inst.installiert("familylink"));
+            pruefen("Nach Deinstallation nichts gesperrt", Durchsetzung.erlaubt(Berechtigung.ABBAUEN));
+            ctx.runOnClient(mc -> inst.sofortInstallieren("familylink"));
+            pruefen("Neu installiert: Daten noch da", FamilyLink.dienst().finden("Ben_2", Rolle.VERWALTER).isPresent());
+            pruefen("Neu installiert: Sperren wieder aktiv", !Durchsetzung.erlaubt(Berechtigung.ABBAUEN));
+        }
+
+        StringBuilder sb = new StringBuilder("In-Game-Test HandyMod-Erweiterung\n\n");
+        for (String s : ergebnisse) {
+            sb.append(s).append('\n');
+        }
+        sb.append('\n').append(ergebnisse.size() - fehler.size()).append(" von ").append(ergebnisse.size()).append(" bestanden\n");
+        try {
+            Files.writeString(FabricLoader.getInstance().getGameDir().resolve("ingame-testergebnis.txt"), sb.toString());
+        } catch (Exception ignored) {
+            // nur Bericht
+        }
+        System.out.println(sb);
+        if (!fehler.isEmpty()) {
+            throw new AssertionError("Fehlgeschlagen: " + fehler);
+        }
+    }
+
+    private static String lesen(Path p) {
+        try {
+            return Files.readString(p);
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    private static long zaehlen(java.nio.file.Path ordner) {
+        try (var st = java.nio.file.Files.list(ordner)) {
+            return st.filter(p -> p.toString().endsWith(".png")).count();
+        } catch (Exception e) {
+            return -1;
+        }
+    }
+
+    private static java.nio.file.Path neuestes(java.nio.file.Path ordner) {
+        try (var st = java.nio.file.Files.list(ordner)) {
+            return st.filter(p -> p.toString().endsWith(".png"))
+                    .max(java.util.Comparator.comparingLong(p -> p.toFile().lastModified())).orElse(null);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /** Mitte des Fotos ist nur Himmel (blau) oder Gras (grün) – dann wäre das Selfie die normale Sicht. */
+    private static boolean istHimmelOderWiese(java.nio.file.Path foto) {
+        try {
+            java.awt.image.BufferedImage b = javax.imageio.ImageIO.read(foto.toFile());
+            int c = b.getRGB(b.getWidth() / 2, b.getHeight() / 2);
+            int r = (c >> 16) & 255;
+            int g = (c >> 8) & 255;
+            int bl = c & 255;
+            System.out.println("[Test] Selfie Mitte RGB " + r + "," + g + "," + bl);
+            return bl > r + 20 || (g > r + 15 && g > bl + 15);
+        } catch (Exception e) {
+            return true;
+        }
+    }
+
+    /** Mitte des Fotos ist gelb/golden. */
+    private static boolean istGold(java.nio.file.Path foto) {
+        if (foto == null) {
+            return false;
+        }
+        try {
+            java.awt.image.BufferedImage b = javax.imageio.ImageIO.read(foto.toFile());
+            int c = b.getRGB(b.getWidth() / 2, b.getHeight() / 2);
+            int r = (c >> 16) & 255;
+            int g = (c >> 8) & 255;
+            int bl = c & 255;
+            System.out.println("[Test] Foto " + b.getWidth() + "x" + b.getHeight() + " Mitte RGB " + r + "," + g + "," + bl);
+            return r > 90 && r > bl * 1.6 && g > bl * 1.4; // Gold, auch im Regen etwas dunkler
+        } catch (Exception e) {
+            return false;
+        }
+    }
+}

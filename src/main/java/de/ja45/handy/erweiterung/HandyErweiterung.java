@@ -1,0 +1,101 @@
+package de.ja45.handy.erweiterung;
+
+import com.mojang.blaze3d.platform.InputConstants;
+import de.ja45.handy.erweiterung.commands.FamBefehl;
+import de.ja45.handy.erweiterung.familylink.FamilyLink;
+import de.ja45.handy.erweiterung.integration.ErweiterungsApps;
+import de.ja45.handy.erweiterung.integration.HandyIntegration;
+import de.ja45.handy.erweiterung.networking.ChatEmpfang;
+import de.ja45.handy.erweiterung.permissions.StatusAnzeige;
+import de.ja45.handy.erweiterung.spiele.Bestwerte;
+import de.ja45.handy.erweiterung.spiele.blockblast.BlockBlast;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.resources.Identifier;
+import org.lwjgl.glfw.GLFW;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/**
+ * Einstiegspunkt der HandyMod-Erweiterung (AppStore + Family Link).
+ * Reine Client-Mod: nichts auf dem Server installieren.
+ */
+public final class HandyErweiterung implements ClientModInitializer {
+    public static final String ID = "handymod_erweiterung";
+    public static final Logger LOG = LoggerFactory.getLogger("HandyErweiterung");
+
+    private static KeyMapping tasteAppStore;
+
+    @Override
+    public void onInitializeClient() {
+        Path ordner = FabricLoader.getInstance().getConfigDir().resolve("handymod-erweiterung");
+        try {
+            Files.createDirectories(ordner);
+        } catch (IOException e) {
+            LOG.error("[HandyErweiterung] Konnte {} nicht anlegen", ordner, e);
+        }
+
+        FamilyLink.initialisieren(ordner);
+        BlockBlast.initialisieren(ordner);
+        Bestwerte.initialisieren(ordner);
+        de.ja45.handy.erweiterung.hand.HandHalter.initialisieren(ordner);
+        de.ja45.handy.erweiterung.werkzeuge.karte.Karte.initialisieren(ordner);
+        HandyIntegration.startbildschirmVerbinden();
+        ErweiterungsApps.initialisieren(ordner);
+        ChatEmpfang.registrieren();
+        FamBefehl.registrieren();
+        de.ja45.handy.erweiterung.commands.HandBefehl.registrieren();
+        de.ja45.handy.erweiterung.hand.InventarHandy.registrieren();
+        de.ja45.handy.erweiterung.commands.UpdateBefehl.registrieren();
+        de.ja45.handy.erweiterung.update.AutoUpdate.initialisieren(ordner);
+        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(mc -> {
+            de.ja45.handy.erweiterung.musik.Musik.tick();
+            de.ja45.handy.erweiterung.taschenlampe.Taschenlampe.tick();
+            nachrichtenVerbinden();
+        });
+        StatusAnzeige.registrieren();
+
+        KeyMapping.Category kategorie = KeyMapping.Category.register(id("erweiterung"));
+        tasteAppStore = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.handymod_erweiterung.appstore",
+                InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, kategorie));
+        ClientTickEvents.END_CLIENT_TICK.register(mc -> {
+            while (tasteAppStore.consumeClick()) {
+                if (mc.player != null) {
+                    ErweiterungsApps.oeffnen(ErweiterungsApps.APPSTORE_ID);
+                }
+            }
+        });
+
+        LOG.info("[HandyErweiterung] {} geladen – AppStore, Family Link und Spiele bereit", version());
+    }
+
+    public static Identifier id(String pfad) {
+        return Identifier.fromNamespaceAndPath(ID, pfad);
+    }
+
+    public static String version() {
+        // Eigenständig: Version dieser Mod. In die HandyMod eingebaut: Version der HandyMod.
+        FabricLoader l = FabricLoader.getInstance();
+        return l.getModContainer(ID).or(() -> l.getModContainer("handymod"))
+                .map(c -> c.getMetadata().getVersion().getFriendlyString()).orElse("dev");
+    }
+
+    private static boolean nachrichtenVerbunden;
+
+    /** Nachrichten aus HandyMod auch in die Mitteilungszentrale (sobald HandyMod bereit ist). */
+    private static void nachrichtenVerbinden() {
+        if (nachrichtenVerbunden || de.ja45.handy.mod.HandyMod.zustand() == null) {
+            return;
+        }
+        nachrichtenVerbunden = true;
+        de.ja45.handy.mod.HandyMod.zustand().beiBenachrichtigung(n -> net.minecraft.client.Minecraft.getInstance().execute(() ->
+                de.ja45.handy.erweiterung.mitteilungen.Mitteilungen.hinzufuegen("Nachrichten", "app_nachrichten", n.name(), n.vorschau(),
+                        () -> de.ja45.handy.erweiterung.integration.HandyIntegration.oeffnen(new de.ja45.handy.mod.ui.seiten.ChatSeite(n.chat())))));
+    }
+}

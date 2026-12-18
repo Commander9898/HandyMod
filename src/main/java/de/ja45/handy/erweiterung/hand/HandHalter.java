@@ -1,0 +1,207 @@
+package de.ja45.handy.erweiterung.hand;
+
+import de.ja45.handy.erweiterung.mixin.HandyAnzeigeZugriff;
+import de.ja45.handy.erweiterung.storage.JsonDatei;
+import de.ja45.handy.mod.ModEinstellungen;
+import de.ja45.handy.mod.ui.Gehaeuse;
+import de.ja45.handy.mod.ui.HandyAnzeige;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.player.LocalPlayer;
+
+/**
+ * Das Handy liegt in der Hand: räumlich gedreht mit Perspektive und sichtbarem Gehäuse, es schwingt beim
+ * Umsehen nach und wird vom Minecraft-Arm des Spielers (mit seinem echten Skin) gehalten.
+ *
+ * Beim Bedienen dreht es sich flach, dann wird es wieder direkt gezeichnet – Tippen stimmt genau.
+ */
+public final class HandHalter {
+    private static final HandyLage LAGE = new HandyLage();
+    private static final int RASTER_X = 10;
+    private static final int RASTER_Y = 20;
+    private static long letzterFrame;
+    private static JsonDatei<HandDaten> datei;
+    private static HandDaten daten = new HandDaten();
+    private static boolean fehlerGemeldet;
+    private static long sichtbarBis;
+    private static boolean linksGehalten;
+
+    /** Hält gerade eine Hand das Handy (im Spiel sichtbar)? {@code links}: welche Hand gefragt ist. */
+    public static boolean haeltHandy(boolean links) {
+        return daten.an && System.currentTimeMillis() < sichtbarBis && linksGehalten == links;
+    }
+
+    private HandHalter() {
+    }
+
+    public static void initialisieren(Path ordner) {
+        datei = new JsonDatei<>(ordner.resolve("hand.json"), HandDaten.class, HandDaten::new);
+        daten = datei.laden();
+    }
+
+    public static boolean an() {
+        return daten.an;
+    }
+
+    public static void setzen(boolean an) {
+        daten.an = an;
+        if (datei != null) {
+            datei.speichern(daten);
+        }
+    }
+
+    public static HandyLage lage() {
+        return LAGE;
+    }
+
+    static boolean links(ModEinstellungen e) {
+        return !"rechts".equals(e.position);
+    }
+
+    /** Ersetzt das Zeichnen des Handys im HUD. */
+    public static void zeichnen(HandyAnzeige handy, GuiGraphics g, ModEinstellungen e, int x, int y, int b, int mausX, int mausY) {
+        Minecraft mc = Minecraft.getInstance();
+        LocalPlayer p = mc.player;
+        if (mc.screen instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?>) {
+            return; // im Inventar zeichnet InventarHandy das Handy flach neben das Inventar
+        }
+        if (!daten.an || p == null) {
+            handy.zeichnen(g, e, x, y, b, mausX, mausY);
+            return;
+        }
+        y = Math.max(4, y - Math.round(b * 0.62f)); // anheben: unten Platz für den Arm
+        long jetzt = System.nanoTime();
+        float dt = letzterFrame == 0 ? 0f : (jetzt - letzterFrame) / 1e9f;
+        letzterFrame = jetzt;
+        LAGE.schritt(dt, handy.bedient(), p.getYRot(), p.getXRot(), b);
+        boolean links = links(e);
+        float h = b * Gehaeuse.verhaeltnis(e.modell);
+        HandyLage.Projektion pr = LAGE.projektion(x, y, b, h, links, g.guiWidth() / 2f, g.guiHeight() / 2f);
+        float s = links ? 1 : -1;
+
+        sichtbarBis = System.currentTimeMillis() + 200;
+        linksGehalten = links;
+        Arm3D.zeichnen(g, p, links, pr, b, h);
+
+        if (LAGE.schraeg() < 0.01f) {
+            handy.zeichnen(g, e, x, y, b, mausX, mausY); // flach: direkt, Tippflächen exakt
+            return;
+        }
+        try {
+            GuiGraphics leinwand = Handy3D.leinwand();
+            handy.zeichnen(leinwand, e, Handy3D.RAND, Handy3D.RAND, b, -1, -1);
+            Handy3D.ausfuehren();
+        } catch (RuntimeException ex) {
+            if (!fehlerGemeldet) {
+                fehlerGemeldet = true;
+                de.ja45.handy.erweiterung.HandyErweiterung.LOG.warn("[HandyErweiterung] 3D-Handy nicht möglich, zeichne flach", ex);
+            }
+            handy.zeichnen(g, e, x, y, b, mausX, mausY);
+            return;
+        }
+        // Tippflächen gehören zur flachen Lage (wichtig, sobald man bedient)
+        ((HandyAnzeigeZugriff) (Object) handy).handyErweiterung$setUrsprungX(x);
+        ((HandyAnzeigeZugriff) (Object) handy).handyErweiterung$setUrsprungY(y);
+
+        gehaeuse(g, e, pr, b, h);
+        bildschirm(g, pr, b, h);
+    }
+
+    // ------------------------------------------------------------------ 3D-Gehäuse
+
+    /** Umriss des Handys (abgerundetes Rechteck) in lokalen Koordinaten. */
+    private static List<float[]> umriss(float b, float h, float r) {
+        List<float[]> l = new ArrayList<>();
+        float[][] mitten = {{b / 2 - r, -h / 2 + r}, {b / 2 - r, h / 2 - r}, {-b / 2 + r, h / 2 - r}, {-b / 2 + r, -h / 2 + r}};
+        for (int ecke = 0; ecke < 4; ecke++) {
+            for (int i = 0; i <= 6; i++) {
+                double w = Math.toRadians(-90 + ecke * 90 + i * 15);
+                l.add(new float[] {mitten[ecke][0] + (float) Math.cos(w) * r, mitten[ecke][1] + (float) Math.sin(w) * r});
+            }
+        }
+        return l;
+    }
+
+    private static void gehaeuse(GuiGraphics g, ModEinstellungen e, HandyLage.Projektion pr, float b, float h) {
+        float r = b * ("klassisch".equals(e.modell) ? 0.12f : 0.15f);
+        float tiefe = b * 0.17f;
+        int farbe = mischen(0xFF000000 | (e.farbe & 0xFFFFFF), 0xFFA8AEB6, 0.6f); // Metallrahmen
+        List<float[]> um = umriss(b, h, r);
+        record Seite(float[] a, float[] b, float[] c, float[] d, float tiefe, int farbe) {
+        }
+        List<Seite> seiten = new ArrayList<>();
+        for (int i = 0; i < um.size(); i++) {
+            float[] p = um.get(i);
+            float[] q = um.get((i + 1) % um.size());
+            float[] v1 = pr.punkt(p[0], p[1], 0);
+            float[] v2 = pr.punkt(q[0], q[1], 0);
+            float[] h2 = pr.punkt(q[0], q[1], tiefe);
+            float[] h1 = pr.punkt(p[0], p[1], tiefe);
+            // Licht von oben links: Kanten nach oben hell, nach unten dunkel
+            float nx = q[1] - p[1];
+            float ny = -(q[0] - p[0]);
+            float len = (float) Math.max(1e-4, Math.hypot(nx, ny));
+            float licht = 0.75f + 0.45f * ((-nx * 0.5f - ny * 0.85f) / len);
+            int c = dunkler(farbe, Math.max(0.25f, Math.min(1f, licht)));
+            seiten.add(new Seite(v1, v2, h2, h1, (v1[2] + v2[2] + h1[2] + h2[2]) / 4, c));
+        }
+        seiten.sort((a2, b2) -> Float.compare(b2.tiefe(), a2.tiefe())); // hinten zuerst
+        Handy3D.Flaeche f = new Handy3D.Flaeche(false);
+        // Rückseite als Abschluss
+        float[] mitte = pr.punkt(0, 0, tiefe);
+        for (int i = 0; i < um.size(); i++) {
+            float[] p = um.get(i);
+            float[] q = um.get((i + 1) % um.size());
+            float[] a = pr.punkt(p[0], p[1], tiefe);
+            float[] c = pr.punkt(q[0], q[1], tiefe);
+            int dunkel = dunkler(farbe, 0.3f);
+            f.viereck(farbig(mitte, dunkel), farbig(a, dunkel), farbig(c, dunkel), farbig(mitte, dunkel));
+        }
+        for (Seite sei : seiten) {
+            f.viereck(farbig(sei.a(), sei.farbe()), farbig(sei.d(), sei.farbe()), farbig(sei.c(), sei.farbe()), farbig(sei.b(), sei.farbe()));
+        }
+        g.guiRenderState.submitGuiElement(f);
+    }
+
+    private static float[] farbig(float[] p, int farbe) {
+        return new float[] {p[0], p[1], 0, 0, farbe};
+    }
+
+    /** Das Handy-Bild als feines Gitter, jeder Punkt einzeln projiziert (echte Perspektive). */
+    private static void bildschirm(GuiGraphics g, HandyLage.Projektion pr, float b, float h) {
+        Handy3D.Flaeche f = new Handy3D.Flaeche(true);
+        float[][][] punkte = new float[RASTER_Y + 1][RASTER_X + 1][];
+        for (int j = 0; j <= RASTER_Y; j++) {
+            for (int i = 0; i <= RASTER_X; i++) {
+                float lx = -b / 2 + b * i / RASTER_X;
+                float ly = -h / 2 + h * j / RASTER_Y;
+                float[] p = pr.punkt(lx, ly, 0);
+                float[] uv = Handy3D.uv(Handy3D.RAND + b * i / RASTER_X, Handy3D.RAND + h * j / RASTER_Y);
+                punkte[j][i] = new float[] {p[0], p[1], uv[0], uv[1], 0xFFFFFFFF};
+            }
+        }
+        for (int j = 0; j < RASTER_Y; j++) {
+            for (int i = 0; i < RASTER_X; i++) {
+                f.viereck(punkte[j][i], punkte[j + 1][i], punkte[j + 1][i + 1], punkte[j][i + 1]);
+            }
+        }
+        g.guiRenderState.submitGuiElement(f);
+    }
+
+    private static int mischen(int a, int b, float t) {
+        int r = (int) (((a >> 16) & 255) * (1 - t) + ((b >> 16) & 255) * t);
+        int gg = (int) (((a >> 8) & 255) * (1 - t) + ((b >> 8) & 255) * t);
+        int bb = (int) ((a & 255) * (1 - t) + (b & 255) * t);
+        return 0xFF000000 | (r << 16) | (gg << 8) | bb;
+    }
+
+    private static int dunkler(int c, float f) {
+        int r = Math.min(255, (int) (((c >> 16) & 255) * f));
+        int gg = Math.min(255, (int) (((c >> 8) & 255) * f));
+        int bb = Math.min(255, (int) ((c & 255) * f));
+        return (c & 0xFF000000) | (r << 16) | (gg << 8) | bb;
+    }
+}

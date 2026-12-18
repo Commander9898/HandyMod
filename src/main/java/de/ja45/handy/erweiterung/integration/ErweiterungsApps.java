@@ -1,0 +1,337 @@
+package de.ja45.handy.erweiterung.integration;
+
+import de.ja45.handy.erweiterung.HandyErweiterung;
+import de.ja45.handy.erweiterung.appstore.AppInstallationen;
+import de.ja45.handy.erweiterung.appstore.AppRegistry;
+import de.ja45.handy.erweiterung.appstore.HandyApp;
+import de.ja45.handy.erweiterung.appstore.ui.AppStoreSeite;
+import de.ja45.handy.erweiterung.familylink.FamilyLink;
+import de.ja45.handy.erweiterung.familylink.ui.FamilyLinkSeite;
+import de.ja45.handy.erweiterung.appstore.EinfacheApp;
+import de.ja45.handy.erweiterung.spiele.blockblast.BlockBlast;
+import de.ja45.handy.erweiterung.spiele.flatterhuhn.FlatterhuhnSeite;
+import de.ja45.handy.erweiterung.spiele.memory.MemorySeite;
+import de.ja45.handy.erweiterung.spiele.minesweeper.MinesweeperSeite;
+import de.ja45.handy.erweiterung.spiele.blockblast.BlockBlastSeite;
+import de.ja45.handy.erweiterung.storage.AppDaten;
+import de.ja45.handy.erweiterung.storage.JsonDatei;
+import de.ja45.handy.mod.ui.Seite;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Supplier;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+
+/**
+ * Zentrale Registrierung aller Erweiterungs-Apps.
+ *
+ * Eine neue App hinzufügen:
+ * <ol>
+ *   <li>Klasse anlegen, die {@link HandyApp} implementiert.</li>
+ *   <li>Eine {@link Seite} für die App schreiben.</li>
+ *   <li>Hier in {@link #registrieren()} eine Zeile {@code app(new MeineApp(), MeineSeite::new);} ergänzen.</li>
+ *   <li>Icon nach assets/handymod/textures/gui/&lt;symbol&gt;.png legen (64×64).</li>
+ * </ol>
+ */
+public final class ErweiterungsApps {
+    public static final String APPSTORE_ID = "appstore";
+
+    private static final AppRegistry REGISTRY = new AppRegistry();
+    private static final Map<String, Supplier<Seite>> SEITEN = new HashMap<>();
+    private static AppInstallationen installationen;
+    private static JsonDatei<AppDaten> datei;
+
+    private ErweiterungsApps() {
+    }
+
+    public static void initialisieren(Path ordner) {
+        registrieren();
+        datei = new JsonDatei<>(ordner.resolve("apps.json"), AppDaten.class, AppDaten::new);
+        AppDaten daten = datei.laden();
+        installationen = new AppInstallationen(REGISTRY, daten, () -> datei.speichern(daten), System::currentTimeMillis);
+        installationen.startBenachrichtigen();
+        ClientTickEvents.END_CLIENT_TICK.register(mc -> {
+            for (String id : installationen.tick()) {
+                REGISTRY.app(id).ifPresent(a -> HandyErweiterung.LOG.info("[HandyErweiterung] {} installiert", a.name()));
+            }
+        });
+    }
+
+    /** Hier werden alle Apps eingetragen. */
+    private static void registrieren() {
+        app(new AppStoreApp(), AppStoreSeite::new);
+        app(new FamilyLinkApp(), FamilyLinkSeite::new);
+        app(new BlockBlastApp(), BlockBlastSeite::new);
+        app(spiel("flatterhuhn", "Flatterhuhn", "Flattern, ausweichen, Rekord jagen",
+                "Tippe, damit das Huhn flattert, und fliege durch die Lücken zwischen den Steinsäulen. Jede Säule "
+                        + "gibt einen Punkt, Boden und Säulen beenden den Flug. Tastatur: Leertaste.", "1,9 MB", 1800),
+                FlatterhuhnSeite::new);
+        app(spiel("memory", "Memory", "Paare mit Minecraft-Gegenständen",
+                "Decke immer zwei Karten auf und finde alle Paare – Diamant, Kuchen, TNT und mehr. Drei Stufen "
+                        + "(16, 20 und 24 Karten), mit Zügen, Zeit und Bestwert pro Stufe.", "1,2 MB", 1400),
+                MemorySeite::new);
+        app(spiel("minesweeper", "Minesweeper", "Minen finden, ohne zu explodieren",
+                "Decke alle Felder ohne Mine auf. Zahlen zeigen, wie viele Minen daneben liegen. Mit dem "
+                        + "Fahnen-Modus markierst du Minen, Tippen auf eine Zahl mit passenden Fahnen deckt den Rest auf. "
+                        + "Der erste Tipp ist immer sicher. Drei Stufen mit Bestzeit.", "0,9 MB", 1400),
+                MinesweeperSeite::new);
+
+        app(new EinfacheApp("musik", "Musik", "Alle Schallplatten-Lieder, nur für dich",
+                "Spielt die Lieder aller Minecraft-Schallplatten ab – nur auf deinem Client, mit Pause, Weiter, Zufall und "
+                        + "Wiederholen. Lautstärke über den Regler „Plattenspieler“. Die Hintergrundmusik macht solange Pause.",
+                "app_musik", HandyErweiterung.version(), "3,8 MB", "Unterhaltung", 1800, () -> oeffnen("musik")),
+                de.ja45.handy.erweiterung.musik.MusikSeite::new);
+        app(werkzeug("karte", "Karte", "Minikarte und Wegpunkte",
+                "Zeigt die Umgebung von oben aus den geladenen Chunks, deine Koordinaten und Blickrichtung. Speichere "
+                        + "Orte als Wegpunkte, setze eines als Ziel und folge dem Pfeil. Wegpunkte werden pro Welt bzw. "
+                        + "Server gespeichert, Nether-Koordinaten werden automatisch umgerechnet.", "1,4 MB", 1500),
+                de.ja45.handy.erweiterung.werkzeuge.karte.KarteSeite::new);
+        app(werkzeug("rezepte", "Rezepte", "Crafting-Rezepte und Mengenrechner",
+                "Durchsuche deine freigeschalteten Rezepte (Werkbank, Ofen, Steinsäge), sieh das Gitter und rechne aus, "
+                        + "wie viele Zutaten du für 64 oder mehr Stück brauchst. Zeigt nur Rezepte aus deinem "
+                        + "Rezeptbuch – mehr kennt der Client nicht.", "2,1 MB", 1600),
+                de.ja45.handy.erweiterung.werkzeuge.rezepte.RezepteSeite::new);
+        app(werkzeug("wetter", "Wetter", "Spielzeit, Wetter und Mondphase",
+                "Uhrzeit und Tag der Welt, aktuelles Wetter, Mondphase und wann es Nacht wird. Sagt dir, ob du "
+                        + "schlafen kannst und ob draußen Monster spawnen.", "0,7 MB", 1100),
+                de.ja45.handy.erweiterung.werkzeuge.zeit.WetterSeite::new);
+        app(werkzeug("rechner", "Rechner", "Taschenrechner mit Stack-Umrechnung",
+                "Rechnen mit Punkt-vor-Strich, Klammern und Prozent. Zeigt große Zahlen zusätzlich in Stacks, "
+                        + "Shulkerkisten und Doppeltruhen. Auch mit der Tastatur bedienbar.", "0,5 MB", 900),
+                de.ja45.handy.erweiterung.werkzeuge.rechner.RechnerSeite::new);
+    }
+
+    /** Ein Werkzeug in der Kategorie "Werkzeuge"; das Icon heißt app_<id>.png. */
+    private static HandyApp werkzeug(String id, String name, String kurz, String lang, String groesse, long downloadMs) {
+        return new EinfacheApp(id, name, kurz, lang, "app_" + id, HandyErweiterung.version(), groesse, "Werkzeuge",
+                downloadMs, () -> oeffnen(id));
+    }
+
+    /** Ein Spiel in der Kategorie "Spiele"; das Icon heißt app_<id>.png. */
+    private static HandyApp spiel(String id, String name, String kurz, String lang, String groesse, long downloadMs) {
+        return new EinfacheApp(id, name, kurz, lang, "app_" + id, HandyErweiterung.version(), groesse, "Spiele",
+                downloadMs, () -> oeffnen(id));
+    }
+
+    private static void app(HandyApp app, Supplier<Seite> seite) {
+        REGISTRY.registrieren(app);
+        SEITEN.put(app.id(), seite);
+    }
+
+    public static AppRegistry registry() {
+        return REGISTRY;
+    }
+
+    public static AppInstallationen installationen() {
+        return installationen;
+    }
+
+    public static Supplier<Seite> seite(String id) {
+        return SEITEN.get(id);
+    }
+
+    /** AppStore + alle installierten Apps, in Registrierungsreihenfolge. */
+    public static List<HandyApp> appsFuerStartbildschirm() {
+        if (installationen == null) {
+            return List.of();
+        }
+        return new ArrayList<>(installationen.installierteApps());
+    }
+
+    public static void oeffnen(String id) {
+        Supplier<Seite> s = SEITEN.get(id);
+        if (s != null) {
+            HandyIntegration.oeffnen(s.get());
+        }
+    }
+
+    // ------------------------------------------------------------------ App-Beschreibungen
+
+    static final class AppStoreApp implements HandyApp {
+        @Override
+        public String id() {
+            return APPSTORE_ID;
+        }
+
+        @Override
+        public String name() {
+            return "AppStore";
+        }
+
+        @Override
+        public String kurzbeschreibung() {
+            return "Apps entdecken und installieren";
+        }
+
+        @Override
+        public String beschreibung() {
+            return "Hier findest du alle Apps für dein Handy. Lade sie herunter, öffne sie oder entferne sie wieder.";
+        }
+
+        @Override
+        public String symbol() {
+            return "app_appstore";
+        }
+
+        @Override
+        public String version() {
+            return HandyErweiterung.version();
+        }
+
+        @Override
+        public String groesse() {
+            return "0,8 MB";
+        }
+
+        @Override
+        public String kategorie() {
+            return "System";
+        }
+
+        @Override
+        public boolean entfernbar() {
+            return false;
+        }
+
+        @Override
+        public boolean vorinstalliert() {
+            return true;
+        }
+
+        @Override
+        public void oeffnen() {
+            ErweiterungsApps.oeffnen(APPSTORE_ID);
+        }
+    }
+
+    static final class FamilyLinkApp implements HandyApp {
+        @Override
+        public String id() {
+            return FamilyLink.APP_ID;
+        }
+
+        @Override
+        public String name() {
+            return "Family Link";
+        }
+
+        @Override
+        public String kurzbeschreibung() {
+            return "Verbinde dich mit Freunden per Code";
+        }
+
+        @Override
+        public String beschreibung() {
+            return "Erstelle mit /fam einen Einladungscode. Wer ihn eingibt, stimmt zu, dass du einstellen darfst, "
+                    + "ob er abbauen, bauen, rennen, kämpfen, essen und interagieren kann. Die Einschränkungen gelten "
+                    + "nur auf dem Client der Person, die zugestimmt hat – sie sieht sie jederzeit und kann sie pausieren "
+                    + "oder die Verbindung beenden. Läuft komplett ohne Server-Plugin über private Nachrichten.";
+        }
+
+        @Override
+        public String symbol() {
+            return "app_familylink";
+        }
+
+        @Override
+        public String version() {
+            return HandyErweiterung.version();
+        }
+
+        @Override
+        public String groesse() {
+            return "2,4 MB";
+        }
+
+        @Override
+        public String kategorie() {
+            return "Familie & Freunde";
+        }
+
+        @Override
+        public long downloadDauerMs() {
+            return 2200;
+        }
+
+        @Override
+        public void oeffnen() {
+            ErweiterungsApps.oeffnen(FamilyLink.APP_ID);
+        }
+
+        @Override
+        public void beiInstallation() {
+            if (FamilyLink.bereit()) {
+                FamilyLink.dienst().setAktiv(true);
+            }
+        }
+
+        @Override
+        public void beiDeinstallation() {
+            if (FamilyLink.bereit()) {
+                FamilyLink.dienst().setAktiv(false);
+            }
+        }
+
+        @Override
+        public void beimStartInstalliert() {
+            beiInstallation();
+        }
+    }
+
+    static final class BlockBlastApp implements HandyApp {
+        @Override
+        public String id() {
+            return BlockBlast.APP_ID;
+        }
+
+        @Override
+        public String name() {
+            return "Block Blast";
+        }
+
+        @Override
+        public String kurzbeschreibung() {
+            return "Blöcke setzen, Reihen sprengen";
+        }
+
+        @Override
+        public String beschreibung() {
+            return "Setze die drei Teile auf das 8×8-Feld. Volle Reihen und Spalten verschwinden. Wer mehrere "
+                    + "Linien auf einmal oder hintereinander leert, bekommt Combo-Punkte. Passt kein Teil mehr, ist "
+                    + "das Spiel vorbei. Teil antippen, dann aufs Feld tippen – oder 1–3, Pfeiltasten und Enter. "
+                    + "Dein Spielstand und dein Rekord werden gespeichert.";
+        }
+
+        @Override
+        public String symbol() {
+            return "app_blockblast";
+        }
+
+        @Override
+        public String version() {
+            return HandyErweiterung.version();
+        }
+
+        @Override
+        public String groesse() {
+            return "3,1 MB";
+        }
+
+        @Override
+        public String kategorie() {
+            return "Spiele";
+        }
+
+        @Override
+        public long downloadDauerMs() {
+            return 2000;
+        }
+
+        @Override
+        public void oeffnen() {
+            ErweiterungsApps.oeffnen(BlockBlast.APP_ID);
+        }
+    }
+}
