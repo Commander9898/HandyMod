@@ -20,11 +20,26 @@ public final class NeueStartSeite {
     private static float ziel;
     private static int inhaltHoehe;
     private static int sichtHoehe;
+    /** Bearbeiten-Modus (wackelnde Symbole, Minus zum Entfernen) – wie beim iPhone durch langes Drücken. */
+    private static boolean bearbeiten;
+    private static StartSeite.App gedrueckt;
+    private static long gedruecktSeit;
+    private static StartSeite.App loeschenFrage;
+    private static long letztesBild;
+    private static final long LANG_DRUECKEN_MS = 450;
 
     private NeueStartSeite() {
     }
 
     public static void zeichnen(Zeichner z, HandyAnzeige anzeige) {
+        long jetzt = System.currentTimeMillis();
+        if (jetzt - letztesBild > 600) {
+            bearbeiten = false; // Startbildschirm war weg → Bearbeiten beenden
+            loeschenFrage = null;
+            gedrueckt = null;
+        }
+        letztesBild = jetzt;
+        druckPruefen(anzeige, jetzt);
         Hintergruende.zeichnen(z, HandyMod.einstellungen().hintergrundStart, z.x, z.y, z.b, z.h);
         int spalten = 3;
         int zelle = (z.b - 2 * RAND - (spalten - 1) * LUECKE) / spalten;
@@ -51,7 +66,22 @@ public final class NeueStartSeite {
             if (ay + zeileH < oben - 6 || ay > unten) {
                 continue;
             }
+            boolean wackeln = bearbeiten;
+            if (wackeln) {
+                z.g.pose().pushMatrix();
+                z.g.pose().translate(ax + zelle / 2f, ay + zelle / 2f);
+                z.g.pose().rotate((float) Math.toRadians(Math.sin(jetzt / 70.0 + i * 1.7) * 2.2));
+                z.g.pose().translate(-(ax + zelle / 2f), -(ay + zelle / 2f));
+            }
             z.g.blit(RenderPipelines.GUI_TEXTURED, HandyMod.id("textures/gui/" + app.symbol() + ".png"), ax, ay, 0, 0, zelle, zelle, 64, 64, 64, 64);
+            if (wackeln && entfernbar(app)) {
+                z.kreis(ax + 2, ay + 2, 6.5f, 0xFF000000);
+                z.kreis(ax + 2, ay + 2, 6f, 0xE08E8E93);
+                z.rund(ax - 1.5f, ay + 1.4f, 7, 1.4f, 0.6f, Farben.WEISS);
+            }
+            if (wackeln) {
+                z.g.pose().popMatrix();
+            }
             boolean sichtbar = ay >= oben - 6 && ay + zelle <= unten;
             if (sichtbar && z.ueber(ax, ay, zelle, zelle)) {
                 z.rund(ax, ay, zelle, zelle, zelle * 0.22f, 0x30FFFFFF);
@@ -71,10 +101,26 @@ public final class NeueStartSeite {
             int ky0 = Math.max(ay, oben - 6);
             int ky1 = Math.min(ay + zelle, unten);
             if (ky1 - ky0 > zelle / 2) {
-                z.klickbar(ax, ky0, zelle, ky1 - ky0, () -> anzeige.oeffne(app.seite().get()));
+                if (bearbeiten) {
+                    if (entfernbar(app) && ay - 6 >= oben - 6) {
+                        z.klickbar(ax - 6, ay - 6, 16, 16, () -> loeschenFrage = app);
+                    }
+                } else {
+                    z.klickbar(ax, ky0, zelle, ky1 - ky0, () -> {
+                        gedrueckt = app;
+                        gedruecktSeit = System.currentTimeMillis();
+                    });
+                }
             }
         }
         z.schereAus();
+
+        if (bearbeiten) {
+            int pb = z.font.width("Fertig") + 14;
+            z.rund(z.x + z.b - pb - 6, z.y + 15, pb, 13, 6.5f, 0xD0FFFFFF);
+            z.textMitte("Fertig", z.x + z.b - pb / 2 - 6, z.y + 18, 0xFF1C1C1E);
+            z.klickbar(z.x + z.b - pb - 8, z.y + 13, pb + 4, 17, () -> bearbeiten = false);
+        }
 
         // Bildlaufleiste, nur wenn nötig
         if (max > 0) {
@@ -92,6 +138,99 @@ public final class NeueStartSeite {
                 z.klickbar(z.x + z.b / 2 - 14, oben - 12, 28, 10, () -> blaettern(-1));
             }
         }
+        if (loeschenFrage != null) {
+            dialogZeichnen(z);
+        }
+    }
+
+    private static void dialogZeichnen(Zeichner z) {
+        StartSeite.App app = loeschenFrage;
+        z.rechteck(z.x, z.y, z.b, z.h, 0x90000000);
+        z.klickbar(z.x, z.y, z.b, z.h, () -> { });
+        int b = Math.min(z.b - 24, 150);
+        int x = z.x + (z.b - b) / 2;
+        String text = "Die App wird vom Handy entfernt. Deine Daten bleiben gespeichert – im AppStore kannst du sie jederzeit wieder laden.";
+        int th = de.ja45.handy.erweiterung.ui.Bausteine.absatzHoehe(z, text, b - 16);
+        int h = 44 + th + 26;
+        int y = z.y + (z.h - h) / 2;
+        z.rund(x, y, b, h, 12f, 0xF02C2C2E);
+        z.g.blit(RenderPipelines.GUI_TEXTURED, HandyMod.id("textures/gui/" + app.symbol() + ".png"), x + b / 2 - 10, y + 8, 0, 0, 20, 20, 64, 64, 64, 64);
+        z.textMitte(z.gekuerzt("„" + app.name() + "“ entfernen?", b - 8), x + b / 2, y + 32, Farben.WEISS);
+        de.ja45.handy.erweiterung.ui.Bausteine.absatz(z, text, x + 8, y + 44, b - 16, 0xC0FFFFFF);
+        int ky = y + h - 22;
+        z.rechteck(x, ky - 1, b, 1, 0x40FFFFFF);
+        z.rechteck(x + b / 2, ky, 1, 22, 0x40FFFFFF);
+        z.textMitte("Abbrechen", x + b / 4, ky + 7, 0xFF0A84FF);
+        z.textMitte("Entfernen", x + 3 * b / 4, ky + 7, 0xFFFF453A);
+        z.klickbar(x, ky, b / 2, 22, () -> loeschenFrage = null);
+        z.klickbar(x + b / 2, ky, b / 2, 22, () -> {
+            entfernen(app);
+            loeschenFrage = null;
+        });
+    }
+
+    /** Langes Drücken erkennen: kurz = öffnen, lang (Maustaste gehalten) = Bearbeiten. */
+    private static void druckPruefen(HandyAnzeige anzeige, long jetzt) {
+        StartSeite.App app = gedrueckt;
+        if (app == null) {
+            return;
+        }
+        boolean gehalten = false;
+        try {
+            long fenster = net.minecraft.client.Minecraft.getInstance().getWindow().handle();
+            gehalten = org.lwjgl.glfw.GLFW.glfwGetMouseButton(fenster, org.lwjgl.glfw.GLFW.GLFW_MOUSE_BUTTON_LEFT) == org.lwjgl.glfw.GLFW.GLFW_PRESS;
+        } catch (RuntimeException ignored) {
+            // ohne Maus: wie kurzer Klick
+        }
+        if (gehalten && jetzt - gedruecktSeit >= LANG_DRUECKEN_MS) {
+            gedrueckt = null;
+            bearbeiten = true;
+            try {
+                de.ja45.handy.mod.Toene.spielen("tippen");
+            } catch (RuntimeException ignored) {
+                // Ton ist nicht wichtig
+            }
+        } else if (!gehalten) {
+            gedrueckt = null;
+            anzeige.oeffne(app.seite().get());
+        }
+    }
+
+    private static String id(StartSeite.App app) {
+        return app.symbol().startsWith("app_") ? app.symbol().substring(4) : app.symbol();
+    }
+
+    /** Nur Apps aus dem AppStore lassen sich entfernen (nicht Nachrichten, Kamera, Fotos, Einstellungen, AppStore). */
+    public static boolean entfernbar(StartSeite.App app) {
+        var inst = de.ja45.handy.erweiterung.integration.ErweiterungsApps.installationen();
+        if (inst == null) {
+            return false;
+        }
+        String id = id(app);
+        return inst.installiert(id) && de.ja45.handy.erweiterung.integration.ErweiterungsApps.registry().app(id)
+                .map(a -> a.entfernbar()).orElse(false);
+    }
+
+    public static boolean entfernen(StartSeite.App app) {
+        String id = id(app);
+        if ("musik".equals(id)) {
+            de.ja45.handy.erweiterung.musik.Musik.stoppen();
+        }
+        return de.ja45.handy.erweiterung.integration.ErweiterungsApps.installationen().deinstallieren(id);
+    }
+
+    /** Für Tests. */
+    public static void bearbeitenSetzen(boolean an) {
+        bearbeiten = an;
+        letztesBild = System.currentTimeMillis();
+    }
+
+    public static boolean bearbeiten() {
+        return bearbeiten;
+    }
+
+    public static void loeschenFragen(StartSeite.App app) {
+        loeschenFrage = app;
     }
 
     /** Kleiner Winkel (Pfeil) nach unten oder oben. */

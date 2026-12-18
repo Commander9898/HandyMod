@@ -85,6 +85,12 @@ Pushes ohne neue Version werden nur gebaut und getestet; die JAR liegt dann als 
 
 - Bei vielen Apps lässt sich der Startbildschirm mit dem Mausrad scrollen (auch im Inventar). Rechts zeigt ein Balken die Position, unten/oben blättert ein kleiner Pfeil eine Seite weiter.
 
+## Apps entfernen
+
+- Wie beim iPhone: auf dem Startbildschirm ein App-Symbol **lang gedrückt halten** (Maustaste halten) → die Symbole wackeln, entfernbare Apps bekommen ein **−**. Antippen → „App entfernen?“ → **Entfernen**. Oben rechts **Fertig** beendet den Modus.
+- Alternativ im AppStore auf der Seite der App: „App deinstallieren“.
+- Systemapps (Nachrichten, Kamera, Fotos, Einstellungen, AppStore) bleiben. Daten der App bleiben gespeichert; im AppStore lässt sie sich jederzeit wieder laden.
+
 ## Musik (neu)
 
 - Alle Schallplatten-Lieder des Spiels (21) als Bibliothek mit Cover, Künstler und Länge; „Jetzt läuft“ mit drehender Platte, Fortschritt, Zurück/Pause/Weiter, Zufall, Wiederholen und Lautstärke (Regler „Plattenspieler“).

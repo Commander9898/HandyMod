@@ -653,6 +653,36 @@ public final class ErweiterungClientTest implements FabricClientGameTest {
                 de.ja45.handy.erweiterung.ui.NeueStartSeite.nachOben();
             });
 
+            // 5j) Apps entfernen (Bearbeiten-Modus)
+            ctx.runOnClient(mc -> {
+                HandyMod.anzeige().home();
+                de.ja45.handy.erweiterung.ui.NeueStartSeite.nachOben();
+                de.ja45.handy.erweiterung.ui.NeueStartSeite.bearbeitenSetzen(true);
+            });
+            ctx.waitTicks(10);
+            ctx.takeScreenshot("bearbeiten_01_wackeln");
+            boolean kameraFest = ctx.computeOnClient(mc -> de.ja45.handy.mod.ui.seiten.StartSeite.apps().stream()
+                    .filter(a -> a.symbol().equals("app_kamera")).noneMatch(de.ja45.handy.erweiterung.ui.NeueStartSeite::entfernbar));
+            pruefen("Bearbeiten: Kamera (Systemapp) lässt sich nicht entfernen", kameraFest);
+            ctx.runOnClient(mc -> de.ja45.handy.mod.ui.seiten.StartSeite.apps().stream().filter(a -> a.symbol().equals("app_rechner"))
+                    .findFirst().ifPresent(de.ja45.handy.erweiterung.ui.NeueStartSeite::loeschenFragen));
+            ctx.waitTicks(10);
+            ctx.takeScreenshot("bearbeiten_02_frage");
+            boolean entfernt = ctx.computeOnClient(mc -> de.ja45.handy.mod.ui.seiten.StartSeite.apps().stream()
+                    .filter(a -> a.symbol().equals("app_rechner")).findFirst()
+                    .map(de.ja45.handy.erweiterung.ui.NeueStartSeite::entfernen).orElse(false));
+            ctx.waitTicks(5);
+            pruefen("Bearbeiten: Rechner entfernt", entfernt && ctx.computeOnClient(mc ->
+                    de.ja45.handy.mod.ui.seiten.StartSeite.apps().stream().noneMatch(a -> a.symbol().equals("app_rechner"))));
+            ctx.runOnClient(mc -> {
+                de.ja45.handy.erweiterung.ui.NeueStartSeite.loeschenFragen(null);
+                de.ja45.handy.erweiterung.ui.NeueStartSeite.bearbeitenSetzen(false);
+                de.ja45.handy.erweiterung.integration.ErweiterungsApps.installationen().sofortInstallieren("rechner");
+            });
+            ctx.waitTicks(5);
+            pruefen("Bearbeiten: Rechner wieder installierbar", ctx.computeOnClient(mc ->
+                    de.ja45.handy.erweiterung.integration.ErweiterungsApps.installationen().installiert("rechner")));
+
             // 5g) Handy im Inventar
             ctx.runOnClient(mc -> {
                 HandyMod.einstellungen().position = "links";
