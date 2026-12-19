@@ -1,0 +1,15 @@
+# HandyMod-Relay für Render.com (oder andere Hoster, die direkt aus GitHub bauen).
+# Baut die Relay-JAR aus dem Quellcode und startet sie auf dem Port, den der Hoster vorgibt ($PORT).
+FROM eclipse-temurin:21-jdk AS bau
+WORKDIR /src
+COPY gradlew gradle.properties ./
+COPY gradle gradle
+COPY relay relay
+RUN chmod +x gradlew && ./gradlew -p relay relayJar --no-daemon -q
+
+FROM eclipse-temurin:21-jre
+WORKDIR /app
+COPY --from=bau /src/relay/build/relay/handymod-relay-*.jar /app/handymod-relay.jar
+ENV PORT=25580
+EXPOSE 25580
+CMD ["sh", "-c", "HANDY_RELAY_PORT=$PORT exec java -Xmx256m -jar /app/handymod-relay.jar --daten /tmp/relay-daten"]

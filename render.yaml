@@ -1,0 +1,12 @@
+# Render-Blueprint: startet den HandyMod-Relay als kostenlosen Web-Service.
+# Auf render.com: New → Blueprint → dieses Repo wählen → Apply.
+services:
+  - type: web
+    name: handymod-relay
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerfilePath: ./relay/Dockerfile.render
+    dockerContext: .
+    healthCheckPath: /
+    autoDeploy: true
