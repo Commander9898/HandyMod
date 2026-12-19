@@ -12,6 +12,8 @@ public final class MessengerDaten {
     public String server = "";
     public boolean standortTeilen = false;
     public boolean geist = false;
+    /** Videoanrufe: 0 = Datensparen, 1 = Normal, 2 = Hoch. */
+    public int videoQualitaet = 1;
     /** Chats nach Freundesname (klein) */
     public Map<String, Chat> chats = new HashMap<>();
 

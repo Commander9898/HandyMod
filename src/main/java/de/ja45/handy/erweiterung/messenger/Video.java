@@ -26,12 +26,13 @@ import net.minecraft.resources.Identifier;
  * fünfmal pro Sekunde über den Relay an den Gesprächspartner geschickt; sein Bild kommt genauso zurück.
  */
 public final class Video {
+    /** Seitenverhältnis 9:16 (Hochformat wie ein Handy). */
+    public static final float VERHAELTNIS = 9f / 16f;
+    /** Stufen: Datensparen, Normal, Hoch – Breite, Höhe, Bilder pro Sekunde, JPEG-Qualität. */
+    static final int[][] STUFEN = {{180, 320, 10, 60}, {270, 480, 15, 72}, {360, 640, 20, 80}};
+    public static final String[] STUFEN_NAMEN = {"Sparen", "Normal", "Hoch"};
     public static final int BREITE = 144;
     public static final int HOEHE = 256;
-    /** Seitenverhältnis des Suchers (Breite / Höhe). */
-    public static final float VERHAELTNIS = BREITE / (float) HOEHE;
-    private static final long ABSTAND_MS = 200;
-    private static final float QUALITAET = 0.6f;
     private static final Identifier TEXTUR = HandyMod.id("facetime_gegenueber");
 
     private static volatile boolean aufnahmeLaeuft;
@@ -45,8 +46,19 @@ public final class Video {
     private static volatile long letztesBildZeit;
     private static volatile long bilderGesendet;
     private static volatile long bilderEmpfangen;
+    private static volatile long bilderVerworfen;
+    private static com.mojang.blaze3d.buffers.GpuBuffer puffer;
+    private static int pufferGroesse;
+    // Bilder pro Sekunde (für die Anzeige)
+    private static final long[] EMPFANG_ZEITEN = new long[30];
+    private static int empfangIndex;
 
     private Video() {
+    }
+
+    static int[] stufe() {
+        int q = Relay.daten() == null ? 1 : Relay.daten().videoQualitaet;
+        return STUFEN[Math.max(0, Math.min(STUFEN.length - 1, q))];
     }
 
     public static long bilderGesendet() {
@@ -55,6 +67,22 @@ public final class Video {
 
     public static long bilderEmpfangen() {
         return bilderEmpfangen;
+    }
+
+    public static long bilderVerworfen() {
+        return bilderVerworfen;
+    }
+
+    /** Wie viele Bilder pro Sekunde gerade ankommen. */
+    public static synchronized int empfangFps() {
+        long jetzt = System.currentTimeMillis();
+        int n = 0;
+        for (long t : EMPFANG_ZEITEN) {
+            if (t > 0 && jetzt - t < 1000) {
+                n++;
+            }
+        }
+        return n;
     }
 
     /** Bekommen wir gerade Bilder vom anderen (in den letzten 3 Sekunden)? */
@@ -67,6 +95,7 @@ public final class Video {
         letztesBildZeit = 0;
         bilderGesendet = 0;
         bilderEmpfangen = 0;
+        bilderVerworfen = 0;
         if (textur != null) {
             Minecraft.getInstance().getTextureManager().release(TEXTUR);
             textur = null;
@@ -77,57 +106,109 @@ public final class Video {
 
     /**
      * Jedes Bild, solange der Videoanruf zu sehen ist: Kamera aktiv halten und regelmäßig ein Bild schicken.
-     * {@code senden} bekommt das fertige Base64-JPEG (im Hintergrund-Thread).
+     * Es wird nur der benötigte Ausschnitt von der Grafikkarte gelesen (nicht der ganze Bildschirm), sauber
+     * verkleinert und im Hintergrund als JPEG kodiert. {@code senden} gibt false zurück, wenn die Leitung noch
+     * belegt ist – dann wird das Bild verworfen statt sich aufzustauen.
      */
-    public static void aufnehmen(java.util.function.Consumer<String> senden) {
+    public static void aufnehmen(java.util.function.Predicate<String> senden) {
         KameraLive.sichtbar(VERHAELTNIS);
+        int[] st = stufe();
         long jetzt = System.currentTimeMillis();
-        if (aufnahmeLaeuft || jetzt - letzteAufnahme < ABSTAND_MS) {
+        if (aufnahmeLaeuft || jetzt - letzteAufnahme < 1000 / st[2]) {
             return;
         }
         var bild = KameraLive.sucherBild();
         int[] a = KameraLive.ausschnitt();
-        if (bild == null || a == null) {
+        if (bild == null || a == null || a[2] <= 0 || a[3] <= 0) {
             return;
         }
         letzteAufnahme = jetzt;
         aufnahmeLaeuft = true;
-        final int[] aus = a.clone();
         try {
-            Screenshot.takeScreenshot(bild, voll -> CompletableFuture.runAsync(() -> {
-                try (voll) {
-                    int[] px = verkleinern(voll, aus);
-                    String jpeg = Base64.getEncoder().encodeToString(jpeg(px, BREITE, HOEHE));
-                    bilderGesendet++;
-                    senden.accept(jpeg);
-                } catch (Exception e) {
-                    HandyErweiterung.LOG.debug("[HandyErweiterung] Videobild", e);
-                } finally {
-                    aufnahmeLaeuft = false;
+            var tex = bild.getColorTexture();
+            int th = tex.getHeight(0);
+            int rx = Math.max(0, a[0]);
+            int rw = Math.min(a[2], tex.getWidth(0) - rx);
+            int rh = Math.min(a[3], th - Math.max(0, a[1]));
+            int ry = th - (Math.max(0, a[1]) + rh); // OpenGL zählt von unten
+            // Minecraft verlangt einen Puffer in Größe der ganzen Textur, liest aber nur den Ausschnitt (dicht gepackt)
+            int groesse = tex.getWidth(0) * th * 4;
+            var geraet = com.mojang.blaze3d.systems.RenderSystem.getDevice();
+            if (puffer == null || pufferGroesse != groesse) {
+                if (puffer != null) {
+                    puffer.close();
                 }
-            }));
+                puffer = geraet.createBuffer(() -> "HandyMod FaceTime", com.mojang.blaze3d.buffers.GpuBuffer.USAGE_MAP_READ
+                        | com.mojang.blaze3d.buffers.GpuBuffer.USAGE_COPY_DST, groesse);
+                pufferGroesse = groesse;
+            }
+            var p = puffer;
+            var enc = geraet.createCommandEncoder();
+            final int w = rw;
+            final int h = rh;
+            enc.copyTextureToBuffer(tex, p, 0, () -> {
+                byte[] roh;
+                try (var sicht = geraet.createCommandEncoder().mapBuffer(p, true, false)) {
+                    var bb = sicht.data();
+                    roh = new byte[w * h * 4];
+                    bb.get(0, roh);
+                } catch (RuntimeException e) {
+                    HandyErweiterung.LOG.warn("[HandyErweiterung] Videobild lesen", e);
+                    aufnahmeLaeuft = false;
+                    return;
+                }
+                CompletableFuture.runAsync(() -> {
+                    try {
+                        int[] px = verkleinern(roh, w, h, st[0], st[1]);
+                        String jpeg = Base64.getEncoder().encodeToString(jpeg(px, st[0], st[1], st[3] / 100f));
+                        if (senden.test(jpeg)) {
+                            bilderGesendet++;
+                        } else {
+                            bilderVerworfen++;
+                        }
+                    } catch (Exception e) {
+                        HandyErweiterung.LOG.warn("[HandyErweiterung] Videobild", e);
+                    } finally {
+                        aufnahmeLaeuft = false;
+                    }
+                });
+            }, 0, rx, ry, rw, rh);
         } catch (RuntimeException e) {
             aufnahmeLaeuft = false;
+            HandyErweiterung.LOG.warn("[HandyErweiterung] Videoaufnahme", e);
         }
     }
 
-    /** Ausschnitt {x, y, b, h} des großen Bildes auf BREITE×HOEHE verkleinern (2×2 gemittelt). ARGB. */
-    private static int[] verkleinern(NativeImage voll, int[] a) {
-        int[] px = new int[BREITE * HOEHE];
-        int vb = voll.getWidth();
-        int vh = voll.getHeight();
-        for (int y = 0; y < HOEHE; y++) {
-            for (int x = 0; x < BREITE; x++) {
-                int sx = a[0] + (int) ((x + 0.25f) * a[2] / BREITE);
-                int sy = a[1] + (int) ((y + 0.25f) * a[3] / HOEHE);
-                int sx2 = Math.min(vb - 1, a[0] + (int) ((x + 0.75f) * a[2] / BREITE));
-                int sy2 = Math.min(vh - 1, a[1] + (int) ((y + 0.75f) * a[3] / HOEHE));
-                sx = Math.min(vb - 1, sx);
-                sy = Math.min(vh - 1, sy);
-                px[y * BREITE + x] = mittel(voll.getPixel(sx, sy), voll.getPixel(sx2, sy), voll.getPixel(sx, sy2), voll.getPixel(sx2, sy2));
+    /**
+     * RGBA-Bytes (Zeilen von unten nach oben, wie OpenGL sie liefert) auf zb×zh verkleinern: jeder Zielpunkt ist der
+     * Mittelwert aller Quellpunkte, die auf ihn fallen (kein Flimmern, keine Treppen). Ergebnis ARGB, oben zuerst.
+     */
+    static int[] verkleinern(byte[] rgba, int w, int h, int zb, int zh) {
+        int[] aus = new int[zb * zh];
+        for (int y = 0; y < zh; y++) {
+            int y0 = (int) ((long) y * h / zh);
+            int y1 = Math.max(y0 + 1, (int) ((long) (y + 1) * h / zh));
+            for (int x = 0; x < zb; x++) {
+                int x0 = (int) ((long) x * w / zb);
+                int x1 = Math.max(x0 + 1, (int) ((long) (x + 1) * w / zb));
+                long r = 0;
+                long g = 0;
+                long b = 0;
+                int n = 0;
+                for (int sy = y0; sy < y1; sy++) {
+                    int zeile = (h - 1 - sy) * w; // umdrehen: Quelle unten zuerst
+                    for (int sx = x0; sx < x1; sx++) {
+                        int i = (zeile + sx) * 4;
+                        r += rgba[i] & 255;
+                        g += rgba[i + 1] & 255;
+                        b += rgba[i + 2] & 255;
+                        n++;
+                    }
+                }
+                aus[y * zb + x] = 0xFF000000 | (int) (r / n) << 16 | (int) (g / n) << 8 | (int) (b / n);
             }
         }
-        return px;
+        return aus;
     }
 
     static int mittel(int a, int b, int c, int d) {
@@ -139,6 +220,10 @@ public final class Video {
 
     /** ARGB-Pixel als JPEG. */
     static byte[] jpeg(int[] argb, int b, int h) throws IOException {
+        return jpeg(argb, b, h, 0.7f);
+    }
+
+    static byte[] jpeg(int[] argb, int b, int h, float qualitaet) throws IOException {
         BufferedImage img = new BufferedImage(b, h, BufferedImage.TYPE_INT_RGB);
         img.setRGB(0, 0, b, h, argb, 0, b);
         ImageWriter w = ImageIO.getImageWritersByFormatName("jpeg").next();
@@ -147,7 +232,7 @@ public final class Video {
             w.setOutput(ios);
             ImageWriteParam p = w.getDefaultWriteParam();
             p.setCompressionMode(ImageWriteParam.MODE_EXPLICIT);
-            p.setCompressionQuality(QUALITAET);
+            p.setCompressionQuality(qualitaet);
             w.write(null, new IIOImage(img, null, null), p);
         } finally {
             w.dispose();
@@ -162,7 +247,7 @@ public final class Video {
         try {
             byte[] daten = Base64.getDecoder().decode(base64);
             BufferedImage img = ImageIO.read(new ByteArrayInputStream(daten));
-            if (img == null || img.getWidth() > 480 || img.getHeight() > 854) {
+            if (img == null || img.getWidth() > 720 || img.getHeight() > 1280) {
                 return;
             }
             int b = img.getWidth();
@@ -173,6 +258,10 @@ public final class Video {
             neuesBild = px;
             letztesBildZeit = System.currentTimeMillis();
             bilderEmpfangen++;
+            synchronized (Video.class) {
+                EMPFANG_ZEITEN[empfangIndex] = letztesBildZeit;
+                empfangIndex = (empfangIndex + 1) % EMPFANG_ZEITEN.length;
+            }
         } catch (IllegalArgumentException | IOException e) {
             // kaputtes Bild
         }
@@ -223,6 +312,16 @@ public final class Video {
             return Base64.getEncoder().encodeToString(jpeg(px, BREITE, HOEHE));
         } catch (IOException e) {
             throw new IllegalStateException(e);
+        }
+    }
+
+    /** Für Tests: Breite und Höhe eines Base64-JPEGs. */
+    public static int[] testGroesse(String base64) {
+        try {
+            BufferedImage img = ImageIO.read(new ByteArrayInputStream(Base64.getDecoder().decode(base64)));
+            return new int[] {img.getWidth(), img.getHeight()};
+        } catch (IOException e) {
+            return new int[2];
         }
     }
 

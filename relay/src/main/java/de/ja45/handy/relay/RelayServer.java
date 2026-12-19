@@ -32,7 +32,7 @@ import java.util.regex.Pattern;
 public final class RelayServer {
     /** 3: Videoanrufe (FaceTime) mit Video-Bildern. */
     static final int PROTOKOLL = 3;
-    static final int MAX_VIDEO_BILD = 90_000; // Base64-Zeichen eines JPEG-Bildes
+    static final int MAX_VIDEO_BILD = 200_000; // Base64-Zeichen eines JPEG-Bildes
     static final int MAX_TEXT = 1000;
     static final int MAX_BILD = 2_500_000; // Base64-Zeichen (~1,8 MB PNG)
     static final int MAX_AUDIO = 1_000_000; // Base64-Zeichen (~90 s Sprachnachricht)
@@ -187,6 +187,14 @@ public final class RelayServer {
             }
         }
 
+        /** Video-Bild nur weitergeben, wenn die Leitung zum Empfänger frei ist – sonst lieber verwerfen als verzögern. */
+        void sendenVideo(JsonObject o) {
+            if (ausgang.size() > 4) {
+                return;
+            }
+            senden(o);
+        }
+
         void ende() {
             ausgang.offer("");
         }
@@ -199,14 +207,14 @@ public final class RelayServer {
         long videoFenster;
         int videoAnzahl;
 
-        /** Video-Bilder: höchstens 15 pro Sekunde. */
+        /** Video-Bilder: höchstens 25 pro Sekunde. */
         boolean videoDrosseln() {
             long jetzt = System.currentTimeMillis();
             if (jetzt - videoFenster > 1000) {
                 videoFenster = jetzt;
                 videoAnzahl = 0;
             }
-            return ++videoAnzahl > 15;
+            return ++videoAnzahl > 25;
         }
 
         boolean audioDrosseln() {
@@ -1124,7 +1132,7 @@ public final class RelayServer {
         JsonObject f = obj("video");
         f.addProperty("id", id);
         f.addProperty("d", d);
-        anderer.senden(f);
+        anderer.sendenVideo(f);
     }
 
     /** Kamera an/aus im Videoanruf. */

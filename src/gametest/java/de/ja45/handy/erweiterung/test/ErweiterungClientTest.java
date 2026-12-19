@@ -132,6 +132,11 @@ public final class ErweiterungClientTest implements FabricClientGameTest {
             if (System.getenv("HANDY_NUR_MODELLE") != null) {
                 return;
             }
+            if (System.getenv("HANDY_NUR_VIDEO") != null) {
+                videoAufnahmeTest(ctx);
+                bericht();
+                return;
+            }
             if (System.getenv("HANDY_NUR_ZAEHLER") != null) {
                 zaehlerTest(ctx);
                 bericht();
@@ -1735,6 +1740,15 @@ public final class ErweiterungClientTest implements FabricClientGameTest {
         int mitte = vonMirBild == null ? 0 : de.ja45.handy.erweiterung.messenger.Video.testMitte(vonMirBild.get("d").getAsString());
         pruefen("FaceTime: eigenes Kamerabild geht als JPEG zum Freund (Mitte #" + Integer.toHexString(mitte) + ")",
                 vonMirBild != null && (mitte & 0xFFFFFF) != 0);
+        int[] groesse = vonMirBild == null ? new int[2] : de.ja45.handy.erweiterung.messenger.Video.testGroesse(vonMirBild.get("d").getAsString());
+        pruefen("FaceTime: Bildgröße „Normal“ 270×480 (" + groesse[0] + "×" + groesse[1] + ")", groesse[0] == 270 && groesse[1] == 480);
+        // eigene Bilder pro Sekunde: in 3 s Spielzeit
+        long vorher = de.ja45.handy.erweiterung.messenger.Video.bilderGesendet();
+        ctx.waitTicks(60);
+        long proSek = (de.ja45.handy.erweiterung.messenger.Video.bilderGesendet() - vorher) / 3;
+        ergebnisZeile("FaceTime: gesendet " + proSek + " Bilder/s (Software-Grafik im Test), verworfen "
+                + de.ja45.handy.erweiterung.messenger.Video.bilderVerworfen());
+        ctx.takeScreenshot("snap_19b_facetime_eigenes_bild");
         pruefen("FaceTime: eigenes Bild ist Selfie-Kamera", ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.kamera.KameraLive.selfie()));
         ctx.runOnClient(mc -> de.ja45.handy.erweiterung.messenger.Anrufe.kameraUmschalten());
         var status = max.warte("video_status");
@@ -2269,5 +2283,32 @@ public final class ErweiterungClientTest implements FabricClientGameTest {
             HandyMod.anzeige().home();
         });
         ctx.waitTicks(3);
+    }
+
+    /** Eigene Videobilder direkt aufnehmen (ohne Anruf): Größe und Bilder pro Sekunde. */
+    private void videoAufnahmeTest(ClientGameTestContext ctx) {
+        java.util.List<String> bilder = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
+        ctx.runOnClient(mc -> de.ja45.handy.erweiterung.kamera.KameraLive.setzeSelfie(true));
+        for (int i = 0; i < 60; i++) {
+            ctx.runOnClient(mc -> de.ja45.handy.erweiterung.messenger.Video.aufnehmen(j -> {
+                bilder.add(j);
+                return true;
+            }));
+            ctx.waitTick();
+        }
+        ctx.waitTicks(5);
+        ctx.runOnClient(mc -> de.ja45.handy.erweiterung.kamera.KameraLive.setzeSelfie(false));
+        int[] g = bilder.isEmpty() ? new int[2] : de.ja45.handy.erweiterung.messenger.Video.testGroesse(bilder.get(bilder.size() - 1));
+        ergebnisZeile("Video-Aufnahme: " + bilder.size() + " Bilder in 3 s, " + g[0] + "×" + g[1]
+                + (bilder.isEmpty() ? "" : ", " + bilder.get(bilder.size() - 1).length() * 3 / 4 / 1024 + " KB"));
+        pruefen("Video-Aufnahme: Bilder in voller Größe", g[0] == 270 && g[1] == 480);
+        if (!bilder.isEmpty()) {
+            try {
+                java.nio.file.Files.write(java.nio.file.Path.of("facetime_bild.jpg"),
+                        java.util.Base64.getDecoder().decode(bilder.get(bilder.size() - 1)));
+            } catch (java.io.IOException e) {
+                // egal
+            }
+        }
     }
 }

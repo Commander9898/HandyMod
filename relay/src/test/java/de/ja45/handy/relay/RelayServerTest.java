@@ -313,7 +313,7 @@ class RelayServerTest {
         assertEquals("bild2", a.warte("video").get("d").getAsString());
         a.senden("{\"t\":\"video_status\",\"id\":\"vid1\",\"an\":false}");
         assertEquals(false, b.warte("video_status").get("an").getAsBoolean());
-        // Mehr als 15 Bilder pro Sekunde werden still verworfen, ohne Fehlermeldung und ohne Trennung
+        // Mehr als 25 Bilder pro Sekunde werden still verworfen, ohne Fehlermeldung und ohne Trennung
         for (int i = 0; i < 40; i++) {
             a.senden("{\"t\":\"video\",\"id\":\"vid1\",\"d\":\"f" + i + "\"}");
         }

@@ -111,7 +111,8 @@ public final class AnrufSeite implements Seite {
                 z.textKleinMitte("Kamera aus", px + pb / 2, py + ph / 2 - 2, 0.6f, 0xFFB0B8C4);
             }
             // Name und Zeit oben links
-            String kopf = (mit == null ? "" : mit) + " · " + zeit(Anrufe.dauerMs());
+            String kopf = (mit == null ? "" : mit) + " · " + zeit(Anrufe.dauerMs())
+                    + (Video.gegenueberAktiv() ? " · " + Video.empfangFps() + " B/s" : "");
             int kb = Math.min(z.b - pb - 24, z.font.width(kopf) + 12);
             z.rund(z.x + 6, z.y + 20, kb, 13, 6.5f, 0x90000000);
             z.text(z.gekuerzt(kopf, kb - 10), z.x + 12, z.y + 23, Farben.WEISS);

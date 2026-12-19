@@ -243,3 +243,13 @@ Gesamt: **178 von 178** Prüfungen im Spieltest.
 |---|---|---|
 | Zellen anlegen (Name „Zelle N“, Start 0), zählen, nie unter 0, umbenennen, löschen, Summe | JUnit `ZaehlerTest` | ✅ |
 | 3× + mit der echten Maus → 3, Umbenennen, drei Zellen (`zaehler_01`) | In-Game | ✅ |
+
+## FaceTime-Qualität (0.9.4)
+
+| Prüfung | Ergebnis |
+|---|---|
+| Eigenes Bild 270×480 („Normal“), ca. 7 KB je Bild, scharf (gemittelt statt Punktproben) | ✅ |
+| Bilder pro Sekunde im Test: 19 (Software-Grafik), keine verworfen | ✅ |
+| Verkleinern dreht OpenGL-Zeilen richtig um und mittelt (JUnit `VideoVerkleinernTest`) | ✅ |
+
+Gesamt: **186 von 186**.

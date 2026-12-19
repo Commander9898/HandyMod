@@ -96,19 +96,22 @@ public final class Anrufe {
         final String anrufId = id;
         Video.aufnehmen(jpeg -> {
             if (zustand != Zustand.VERBUNDEN || !anrufId.equals(id) || !eigeneKamera) {
-                return;
+                return true;
             }
             JsonObject o = Relay.obj("video");
             o.addProperty("id", anrufId);
             o.addProperty("d", jpeg);
+            if (!Relay.sendenVideo(o)) {
+                return false;
+            }
             bytesGesendet += jpeg.length() * 3L / 4;
-            Relay.sendenSofort(o);
+            return true;
         });
     }
 
     /** Netzwerk-Thread: ein Videobild vom anderen. */
     static void videoEmpfangen(String rid, String d) {
-        if (rid == null || !rid.equals(id) || zustand != Zustand.VERBUNDEN || !video || d == null || d.length() > 90_000) {
+        if (rid == null || !rid.equals(id) || zustand != Zustand.VERBUNDEN || !video || d == null || d.length() > 200_000) {
             return;
         }
         bytesEmpfangen += d.length() * 3L / 4;

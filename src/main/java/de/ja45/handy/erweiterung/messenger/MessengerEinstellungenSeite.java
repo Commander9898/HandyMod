@@ -57,6 +57,23 @@ public final class MessengerEinstellungenSeite implements Seite {
         y += 26;
         y = Bausteine.absatz(z, "Nur deine Freunde sehen deinen Standort, und nur solange „Teilen“ an ist. Im Geistmodus bist du "
                 + "für alle unsichtbar, siehst deine Freunde aber weiter.", x + 2, y, b - 4, Farben.TEXT_GRAU) + 6;
+        y = Bausteine.abschnitt(z, "Videoanrufe", y);
+        int sw = (b - 8) / 3;
+        Bausteine.karte(z, x, y, b, 22);
+        for (int i = 0; i < 3; i++) {
+            boolean an = d.videoQualitaet == i;
+            int sx = x + 4 + i * sw;
+            if (an) {
+                z.rund(sx, y + 3, sw, 16, 6f, Farben.BLAU);
+            }
+            z.textMitte(Video.STUFEN_NAMEN[i], sx + sw / 2, y + 7, an ? Farben.WEISS : Farben.TEXT);
+            int stufe = i;
+            rolle.klickbar(z, sx, y + 3, sw, 16, () -> Relay.videoQualitaet(stufe));
+        }
+        y += 26;
+        int[] st = Video.STUFEN[d.videoQualitaet];
+        y = Bausteine.absatz(z, st[0] + "×" + st[1] + " Pixel, bis " + st[2] + " Bilder/s. Höher braucht mehr Internet "
+                + "(„Hoch“ ca. 0,6 MB/s je Richtung). Der andere sieht immer das, was du einstellst.", x + 2, y, b - 4, Farben.TEXT_GRAU) + 6;
         rolle.beenden(z, y);
     }
 

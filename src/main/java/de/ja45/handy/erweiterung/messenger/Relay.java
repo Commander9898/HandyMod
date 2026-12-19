@@ -851,6 +851,33 @@ public final class Relay {
         letzterStandort = 0;
     }
 
+    public static void videoQualitaet(int stufe) {
+        daten.videoQualitaet = Math.max(0, Math.min(2, stufe));
+        speichern();
+    }
+
+    /** Video-Bild senden – aber nur, wenn das letzte schon raus ist (sonst staut sich alles und der Ton hängt hinterher). */
+    static boolean sendenVideo(JsonObject o) {
+        WebSocket w = ws;
+        if (w == null || VIDEO_AUSSTEHEND.get() > 0) {
+            return false;
+        }
+        VIDEO_AUSSTEHEND.incrementAndGet();
+        String text = o.toString();
+        TAKT.execute(() -> {
+            try {
+                w.sendText(text, true).get(20, TimeUnit.SECONDS);
+            } catch (Exception e) {
+                verloren("Senden fehlgeschlagen");
+            } finally {
+                VIDEO_AUSSTEHEND.decrementAndGet();
+            }
+        });
+        return true;
+    }
+
+    private static final java.util.concurrent.atomic.AtomicInteger VIDEO_AUSSTEHEND = new java.util.concurrent.atomic.AtomicInteger();
+
     public static void geist(boolean an) {
         daten.geist = an;
         speichern();

@@ -107,7 +107,7 @@ Ist das Handy zu, erscheinen neue Mitteilungen (Messenger, Family Link, Wecker �
 Videoanrufe im Messenger: im Chat auf das Kamera-Symbol neben dem Telefon tippen.
 
 - Dein Bild ist die **Spielkamera des Handys** (Selfie = dein Minecraft-Charakter von vorn, „Drehen“ = Rückkamera) – keine echte Webcam.
-- Ca. 5 Bilder pro Sekunde als kleines JPEG über deinen Messenger-Server, Ton wie bei Sprachanrufen.
+- Videoqualität einstellbar (Messenger → Einstellungen → Videoanrufe): Sparen 180×320/10 B/s, **Normal 270×480/15 B/s**, Hoch 360×640/20 B/s. Nur der benötigte Bildausschnitt wird von der Grafikkarte gelesen und sauber verkleinert; ist die Leitung voll, werden Bilder verworfen statt sich zu stauen (der Ton bleibt flüssig).
 - Knöpfe: Stumm, Kamera an/aus, Drehen, Auflegen; eigenes Bild klein oben rechts.
 - **Der Relay-Server muss auf 0.9.0 aktualisiert werden** (Protokoll 3). Mit einem älteren Server gehen normale Anrufe weiter, Videoanrufe zeigen einen Hinweis.
 
