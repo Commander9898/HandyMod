@@ -103,6 +103,25 @@ final class Widgets {
             }
             return;
         }
+        var sp = de.ja45.handy.erweiterung.spotify.Spotify.stand();
+        if (sp != null && sp.hatLied()) {
+            z.rund(x, y, w, h, 12f, 0xF0182A1F);
+            de.ja45.handy.erweiterung.spotify.SpotifyKarte.cover(z, x + 6, y + 6, 22);
+            z.text("Spotify", x + 32, y + 8, de.ja45.handy.erweiterung.spotify.SpotifyKarte.GRUEN);
+            z.text(z.gekuerzt(sp.titel(), w - 12), x + 6, y + h - 24, Farben.WEISS);
+            z.text(z.gekuerzt(sp.kuenstler(), w - 30), x + 6, y + h - 13, 0xB0FFFFFF);
+            float px = x + w - 12;
+            if (sp.spielt()) {
+                Symbole.pause(z, px, y + h - 10, 8, Farben.WEISS);
+            } else {
+                Symbole.abspielen(z, px, y + h - 10, 8, Farben.WEISS);
+            }
+            if (klick) {
+                z.klickbar(x + w - 22, y + h - 22, 22, 22, de.ja45.handy.erweiterung.spotify.Spotify::abspielenPause);
+                z.klickbar(x, y, w, h - 22, () -> HandyIntegration.oeffnen(new de.ja45.handy.erweiterung.spotify.SpotifySeite()));
+            }
+            return;
+        }
         LocalPlayer p = Minecraft.getInstance().player;
         Optional<Wegpunkt> zielPunkt = p != null && installiert("karte") ? Karte.ziel() : Optional.empty();
         if (zielPunkt.isPresent()) {

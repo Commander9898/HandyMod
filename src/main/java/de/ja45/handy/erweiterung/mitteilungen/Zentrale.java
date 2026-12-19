@@ -102,6 +102,9 @@ public final class Zentrale {
         Bausteine.textSkaliert(z, uhr, z.x + (z.b - ub) / 2, y0 + 30, skala, Farben.WEISS);
         int y = y0 + 58;
         // Jetzt läuft (Musik)
+        if (de.ja45.handy.erweiterung.spotify.Spotify.aktiv()) {
+            y = de.ja45.handy.erweiterung.spotify.SpotifyKarte.zeichnen(z, x, y, b, Zentrale::schliessen) + 6;
+        }
         Musik.Lied l = Musik.aktuell();
         if (l != null) {
             y = musikKarte(z, x, y, b) + 6;
@@ -332,6 +335,9 @@ public final class Zentrale {
         int b = z.b - 12;
         int y = z.y + Math.round(z.h * 0.25f);
         int unten = z.y + z.h - 52; // Platz für Taschenlampe/Kamera
+        if (de.ja45.handy.erweiterung.spotify.Spotify.aktiv() && y + 56 < unten) {
+            y = de.ja45.handy.erweiterung.spotify.SpotifyKarte.zeichnen(z, x, y, b, null) + 6;
+        }
         if (Musik.aktuell() != null && y + 52 < unten) {
             y = musikKarte(z, x, y, b) + 6;
         }

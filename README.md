@@ -85,6 +85,13 @@ Pushes ohne neue Version werden nur gebaut und getestet; die JAR liegt dann als 
 
 - Bei vielen Apps lässt sich der Startbildschirm mit dem Mausrad scrollen (auch im Inventar). Rechts zeigt ein Balken die Position, unten/oben blättert ein kleiner Pfeil eine Seite weiter.
 
+## Spotify (neu)
+Zeigt, was die **Spotify-App auf diesem Computer** gerade spielt – in der App „Spotify“, auf dem Sperrbildschirm, in der Mitteilungszentrale und als Widget. Mit Zurück, Pause/Abspielen und Weiter.
+- **Linux (z. B. Omarchy):** über MPRIS mit `playerctl` (ersatzweise `dbus-send`) – mit Cover, Album und Fortschritt.
+- **Windows:** liest den Fenstertitel der Spotify-App (Titel und Künstler, kein Cover/Fortschritt). Die Knöpfe gehen direkt an das Spotify-Fenster.
+- **macOS:** über AppleScript.
+- Spotify auf dem echten Handy oder einem anderen Gerät ist von hier aus nicht sichtbar. Es wird nichts an einen Server geschickt; nur das Cover wird von Spotifys Bildserver geladen.
+
 ## Mitteilungen wie beim iPhone (neu)
 - **Banner:** Kommt eine Mitteilung, gleitet oben im Handy ein Banner herein und verschwindet nach gut 4 Sekunden. Antippen öffnet die App. Bei „Nicht stören“ bleibt es aus.
 - **Sperrbildschirm:** Unter der Uhr stehen die Mitteilungen, neueste oben, dazu „Jetzt läuft“ bei Musik. Passen nicht alle hin, sind die restlichen gestapelt („+ N weitere“ öffnet die Mitteilungszentrale).

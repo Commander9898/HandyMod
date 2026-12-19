@@ -801,6 +801,46 @@ public final class ErweiterungClientTest implements FabricClientGameTest {
             });
             ctx.waitTicks(5);
 
+            // 5m) Spotify (im Test über einen nachgebauten Spotify-MPRIS-Dienst, wenn vorhanden)
+            boolean echtesMpris = System.getenv("HANDY_MPRIS") != null;
+            ctx.runOnClient(mc -> {
+                de.ja45.handy.erweiterung.integration.ErweiterungsApps.installationen().sofortInstallieren("spotify");
+                if (!echtesMpris) {
+                    de.ja45.handy.erweiterung.spotify.Spotify.testSetzen(new de.ja45.handy.erweiterung.spotify.SpotifyStand(
+                            "Numb", "Linkin Park", "Meteora", true, 185000, 62500, null, System.currentTimeMillis()));
+                }
+                HandyIntegration.oeffnen(new de.ja45.handy.erweiterung.spotify.SpotifySeite());
+            });
+            ctx.waitTicks(60);
+            ergebnisse.add("INFO    Spotify-Quelle: " + (echtesMpris ? "MPRIS über playerctl" : "Teststand"));
+            pruefen("Spotify: zeigt aktuelles Lied", ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.spotify.Spotify.aktiv()
+                    && "Numb".equals(de.ja45.handy.erweiterung.spotify.Spotify.stand().titel())));
+            if (echtesMpris) {
+                pruefen("Spotify: Cover geladen", ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.spotify.Spotify.cover() != null));
+            }
+            ctx.takeScreenshot("spotify_01_app");
+            ctx.runOnClient(mc -> HandyMod.anzeige().oeffnen(new de.ja45.handy.mod.ui.seiten.SperrSeite()));
+            ctx.waitTicks(10);
+            ctx.takeScreenshot("spotify_02_sperrbildschirm");
+            if (echtesMpris) {
+                ctx.runOnClient(mc -> de.ja45.handy.erweiterung.spotify.Spotify.weiter());
+                ctx.waitTicks(60);
+                pruefen("Spotify: Weiter wechselt das Lied", ctx.computeOnClient(mc ->
+                        "Clocks".equals(de.ja45.handy.erweiterung.spotify.Spotify.stand().titel())));
+                ctx.runOnClient(mc -> de.ja45.handy.erweiterung.spotify.Spotify.abspielenPause());
+                ctx.waitTicks(60);
+                pruefen("Spotify: Pause", ctx.computeOnClient(mc -> !de.ja45.handy.erweiterung.spotify.Spotify.stand().spielt()));
+                ctx.takeScreenshot("spotify_03_pause");
+                ctx.runOnClient(mc -> {
+                    de.ja45.handy.erweiterung.spotify.Spotify.abspielenPause();
+                    de.ja45.handy.erweiterung.spotify.Spotify.zurueck();
+                });
+            } else {
+                ctx.runOnClient(mc -> de.ja45.handy.erweiterung.spotify.Spotify.testSetzen(null));
+            }
+            ctx.runOnClient(mc -> HandyMod.anzeige().home());
+            ctx.waitTicks(5);
+
             // 5g) Handy im Inventar
             ctx.runOnClient(mc -> {
                 HandyMod.einstellungen().position = "links";

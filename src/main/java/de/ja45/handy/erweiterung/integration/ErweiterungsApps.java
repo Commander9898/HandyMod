@@ -83,6 +83,12 @@ public final class ErweiterungsApps {
                         + "Wiederholen. Lautstärke über den Regler „Plattenspieler“. Die Hintergrundmusik macht solange Pause.",
                 "app_musik", HandyErweiterung.version(), "3,8 MB", "Unterhaltung", 1800, () -> oeffnen("musik")),
                 de.ja45.handy.erweiterung.musik.MusikSeite::new);
+        app(new EinfacheApp("spotify", "Spotify", "Was du gerade auf Spotify hörst",
+                "Zeigt das Lied, das die Spotify-App auf diesem Computer gerade spielt – mit Pause, Weiter und Zurück, "
+                        + "auch auf dem Sperrbildschirm. Unter Linux mit Cover und Fortschritt (braucht playerctl), unter Windows "
+                        + "Titel und Künstler. Spotify auf dem echten Handy oder einem anderen Gerät ist von hier aus nicht sichtbar.",
+                "app_spotify", HandyErweiterung.version(), "0,8 MB", "Unterhaltung", 1200, () -> oeffnen("spotify")),
+                de.ja45.handy.erweiterung.spotify.SpotifySeite::new);
         app(werkzeug("uhr", "Uhr", "Wecker, Stoppuhr und Timer",
                 "Wecker zur Minecraft-Zeit (z. B. bei Sonnenuntergang) oder zur echten Uhrzeit, Stoppuhr mit Runden und Timer. "
                         + "Klingelt auch, wenn das Handy zu ist – mit Ton und Hinweis oben rechts.", "0,6 MB", 900),
