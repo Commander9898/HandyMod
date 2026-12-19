@@ -1219,6 +1219,7 @@ public final class ErweiterungClientTest implements FabricClientGameTest {
     }
 
     private Process relayProzess;
+    private int relayPort = 25591;
 
     /** Startet den Relay im Testmodus (falls HANDY_RELAY_JAR gesetzt) und verbindet das Handy. */
     private void relayStarten(ClientGameTestContext ctx) {
@@ -1227,16 +1228,22 @@ public final class ErweiterungClientTest implements FabricClientGameTest {
             return;
         }
         try {
+            // Übrig gebliebene Test-Relays aus früheren Läufen beenden
+            ProcessHandle.allProcesses().filter(h -> h.info().commandLine().map(c -> c.contains("handymod-relay") && c.contains("--offline"))
+                    .orElse(false)).forEach(ProcessHandle::destroyForcibly);
+            try (java.net.ServerSocket frei = new java.net.ServerSocket(0)) {
+                relayPort = frei.getLocalPort();
+            }
             java.nio.file.Path daten = java.nio.file.Files.createTempDirectory("relay");
             relayProzess = new ProcessBuilder(java.nio.file.Path.of(System.getProperty("java.home"), "bin", "java").toString(), "-jar",
-                    relayJar, "--offline", "--port", "25591", "--daten", daten.toString()).redirectErrorStream(true)
+                    relayJar, "--offline", "--port", String.valueOf(relayPort), "--daten", daten.toString()).redirectErrorStream(true)
                     .redirectOutput(daten.resolve("log.txt").toFile()).start();
             Thread.sleep(2500);
         } catch (Exception e) {
             pruefen("Relay startet (" + e + ")", false);
             return;
         }
-        ctx.runOnClient(mc -> de.ja45.handy.erweiterung.messenger.Relay.serverSetzen("ws://127.0.0.1:25591"));
+        ctx.runOnClient(mc -> de.ja45.handy.erweiterung.messenger.Relay.serverSetzen("ws://127.0.0.1:" + relayPort));
         for (int i = 0; i < 40 && !ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.messenger.Relay.angemeldet()); i++) {
             ctx.waitTicks(5);
         }
@@ -1248,7 +1255,7 @@ public final class ErweiterungClientTest implements FabricClientGameTest {
         relayStarten(ctx);
         Process relay = relayProzess;
         try {
-            String adresse = "ws://127.0.0.1:25591";
+            String adresse = "ws://127.0.0.1:" + relayPort;
             String ich = ctx.computeOnClient(mc -> mc.getUser().getName());
             ctx.runOnClient(mc -> {
                 HandyMod.anzeige().home();
@@ -1434,7 +1441,7 @@ public final class ErweiterungClientTest implements FabricClientGameTest {
             if (relay != null) {
                 Runtime.getRuntime().addShutdownHook(new Thread(relay::destroy));
             }
-            ctx.runOnClient(mc -> de.ja45.handy.erweiterung.messenger.Relay.serverSetzen("ws://127.0.0.1:25591"));
+            ctx.runOnClient(mc -> de.ja45.handy.erweiterung.messenger.Relay.serverSetzen("ws://127.0.0.1:" + relayPort));
         }
     }
 }
