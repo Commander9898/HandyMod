@@ -154,6 +154,10 @@ public final class ErweiterungsApps {
                         + "und Handy- oder PC-Ansicht. Anmeldungen bleiben gespeichert wie in Chrome. Beim ersten Öffnen "
                         + "lädt der Browser einmalig Chromium herunter (einige hundert MB). Nicht auf Android.", "0,3 MB", 1200),
                 de.ja45.handy.erweiterung.browser.BrowserSeite::new);
+        app(werkzeug("zaehler", "Zähler", "Zählen mit beliebig vielen Zellen",
+                "Lege nummerierte Zellen an (1, 2, 3 …), gib ihnen Namen und zähle mit + und −. Jede Zahl startet bei 0, "
+                        + "mit gedrückter Umschalttaste geht es in Zehnerschritten. Alles bleibt gespeichert.", "0,1 MB", 80),
+                de.ja45.handy.erweiterung.werkzeuge.zaehler.ZaehlerSeite::new);
         app(werkzeug("rechner", "Rechner", "Taschenrechner mit Stack-Umrechnung",
                 "Rechnen mit Punkt-vor-Strich, Klammern und Prozent. Zeigt große Zahlen zusätzlich in Stacks, "
                         + "Shulkerkisten und Doppeltruhen. Auch mit der Tastatur bedienbar.", "0,5 MB", 900),

@@ -85,6 +85,11 @@ Pushes ohne neue Version werden nur gebaut und getestet; die JAR liegt dann als 
 
 - Bei vielen Apps lässt sich der Startbildschirm mit dem Mausrad scrollen (auch im Inventar). Rechts zeigt ein Balken die Position, unten/oben blättert ein kleiner Pfeil eine Seite weiter.
 
+## Zähler (0.9.3)
+App zum Zählen: Mit „+ Neue Zelle“ legst du beliebig viele Zellen an. Sie stehen untereinander und sind von 1 an
+durchnummeriert. Rechts vom Namen steht die Zahl (startet bei 0) mit − und +, mit gedrückter Umschalttaste in
+Zehnerschritten. Namen antippen zum Umbenennen – dort gibt es auch „auf 0“ und „Löschen“. Unten steht die Summe.
+
 ## Videos im Browser (0.9.2)
 Freies Chromium kann kein H.264/AAC – damit liefen z. B. TikTok-Videos nicht. Jetzt wandelt die HandyMod solche Videos
 automatisch um: Sie lädt die Videodatei (mit den Cookies der Seite), prüft die Codecs und macht mit **ffmpeg** ein

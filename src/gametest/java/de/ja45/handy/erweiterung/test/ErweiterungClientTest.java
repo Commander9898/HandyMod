@@ -132,6 +132,11 @@ public final class ErweiterungClientTest implements FabricClientGameTest {
             if (System.getenv("HANDY_NUR_MODELLE") != null) {
                 return;
             }
+            if (System.getenv("HANDY_NUR_ZAEHLER") != null) {
+                zaehlerTest(ctx);
+                bericht();
+                return;
+            }
             if (System.getenv("HANDY_NUR_POPUP") != null) {
                 popupTest(ctx);
                 bericht();
@@ -874,6 +879,9 @@ public final class ErweiterungClientTest implements FabricClientGameTest {
 
             // 5o2) Pop-up-Mitteilungen oben rechts, wenn das Handy zu ist
             popupTest(ctx);
+
+            // 5o3) Zähler
+            zaehlerTest(ctx);
 
             // 5p) Spaß-Apps
             spassTest(ctx, welt);
@@ -2221,5 +2229,45 @@ public final class ErweiterungClientTest implements FabricClientGameTest {
             HandyMod.anzeige().home();
         });
         ctx.waitTicks(5);
+    }
+
+    private void zaehlerTest(ClientGameTestContext ctx) {
+        ctx.runOnClient(mc -> {
+            ErweiterungsApps.installationen().sofortInstallieren("zaehler");
+            var zl = de.ja45.handy.erweiterung.werkzeuge.zaehler.Zaehler.zellen();
+            zl.clear();
+            var a = de.ja45.handy.erweiterung.werkzeuge.zaehler.Zaehler.neu();
+            var b = de.ja45.handy.erweiterung.werkzeuge.zaehler.Zaehler.neu();
+            de.ja45.handy.erweiterung.werkzeuge.zaehler.Zaehler.neu();
+            de.ja45.handy.erweiterung.werkzeuge.zaehler.Zaehler.aendern(b, 7);
+            var seite = new de.ja45.handy.erweiterung.werkzeuge.zaehler.ZaehlerSeite();
+            seite.testUmbenennen(a, "Diamanten");
+            HandyMod.anzeige().home();
+            HandyIntegration.oeffnen(seite);
+            HandyMod.einstellungen().bedienen = "umschalten";
+            mc.setScreen(new de.ja45.handy.mod.ui.BedienScreen(HandyMod.anzeige()));
+        });
+        ctx.waitTicks(15);
+        // + der ersten Zelle mit der echten Maus: runde 18er-Fläche ganz rechts, oberste Zeile darunter
+        List<float[]> f = flaechen(ctx);
+        float[] plus = f.stream().filter(t -> Math.abs(t[2] - t[3]) < 0.5f && t[2] < 40)
+                .min(java.util.Comparator.comparingDouble((float[] t) -> t[1]).thenComparingDouble(t -> -t[0])).orElse(null);
+        if (plus != null) {
+            mausKlick(ctx, plus);
+            mausKlick(ctx, plus);
+            mausKlick(ctx, plus);
+        }
+        ctx.waitTicks(5);
+        ctx.takeScreenshot("zaehler_01");
+        int erste = ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.werkzeuge.zaehler.Zaehler.zellen().get(0).wert);
+        pruefen("Zähler: + mit der Maus zählt hoch (3 Klicks → " + erste + ")", erste == 3);
+        pruefen("Zähler: Umbenennen", "Diamanten".equals(ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.werkzeuge.zaehler.Zaehler.zellen().get(0).name)));
+        pruefen("Zähler: drei Zellen, neue starten bei 0", ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.werkzeuge.zaehler.Zaehler.zellen().size() == 3
+                && de.ja45.handy.erweiterung.werkzeuge.zaehler.Zaehler.zellen().get(2).wert == 0));
+        ctx.runOnClient(mc -> {
+            mc.setScreen(null);
+            HandyMod.anzeige().home();
+        });
+        ctx.waitTicks(3);
     }
 }

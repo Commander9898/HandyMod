@@ -52,6 +52,7 @@ public final class HandyErweiterung implements ClientModInitializer {
         de.ja45.handy.erweiterung.werkzeuge.notizen.Notizen.initialisieren(ordner);
         de.ja45.handy.erweiterung.spass.Spass.initialisieren(ordner);
         de.ja45.handy.erweiterung.browser.Browser.initialisieren(ordner);
+        de.ja45.handy.erweiterung.werkzeuge.zaehler.Zaehler.initialisieren(ordner);
         de.ja45.handy.erweiterung.mitteilungen.HudPopups.registrieren();
         net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.JOIN.register((h, s, c) ->
                 de.ja45.handy.erweiterung.werkzeuge.serverinfo.ServerInfo.beigetreten());

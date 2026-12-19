@@ -236,3 +236,10 @@ Gesamt: **178 von 178** Prüfungen im Spieltest.
 | Seite sieht `canPlayType('video/mp4; avc1')` = `probably` | In-Game | ✅ |
 | Byte-Bereiche, Codec-Erkennung, Adressfilter (TikTok-CDN ja, Radio/WebM nein), ffmpeg-Paket je System | JUnit `VideoUmwandlerTest` | ✅ |
 | Download von ffmpeg | – | hier nicht ausführbar (wird im Spiel beim ersten Video gemacht) |
+
+## Zähler (0.9.3)
+
+| Prüfung | Wo | Ergebnis |
+|---|---|---|
+| Zellen anlegen (Name „Zelle N“, Start 0), zählen, nie unter 0, umbenennen, löschen, Summe | JUnit `ZaehlerTest` | ✅ |
+| 3× + mit der echten Maus → 3, Umbenennen, drei Zellen (`zaehler_01`) | In-Game | ✅ |
