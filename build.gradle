@@ -62,6 +62,15 @@ repositories {
     // Spiegel von Maven Central (hilft bei Rate-Limits); kann entfernt werden.
     maven { url = 'https://maven-central.storage-download.googleapis.com/maven2/' }
     maven { url = 'https://maven.terraformersmc.com/releases/' }
+    // MCEF Modern (Chromium für die Browser-App), LGPL-2.1
+    exclusiveContent {
+        forRepository { maven { url = 'https://maven.dimaskama.net/releases' } }
+        filter { includeGroup 'net.dimaskama' }
+    }
+}
+
+configurations {
+    mcefJar { transitive = false }
 }
 
 dependencies {
@@ -77,6 +86,15 @@ dependencies {
     compileOnly files("libs/kern-${handyVersion()}.jar", "libs/protokoll-${handyVersion()}.jar")
     // Nur für runClient/Tests: HandyMod-Basis plus ihre eingebetteten Bibliotheken.
     modLocalRuntime files(handyBasis(), "libs/kern-${handyVersion()}.jar", "libs/protokoll-${handyVersion()}.jar")
+
+    // Browser: MCEF Modern wird in die fertige HandyMod-JAR eingebettet (siehe handyModJar)
+    modCompileOnly "net.dimaskama:mcef-modern:${project.mcef_version}"
+    if (System.getenv('HANDY_MIT_MCEF') != null) {
+        modLocalRuntime "net.dimaskama:mcef-modern:${project.mcef_version}"
+    }
+    mcefJar "net.dimaskama:mcef-modern:${project.mcef_version}"
+    compileOnly "me.friwi:jcef-api:jcef-d3de827+cef-146.0.10+g8219561+chromium-146.0.7680.179"
+    compileOnly "me.friwi:jcefmaven:146.0.10"
 
     testImplementation platform('org.junit:junit-bom:5.11.4')
     testImplementation 'org.junit.jupiter:junit-jupiter'
@@ -138,12 +156,19 @@ tasks.register('handyModJar', Zip) {
     from(zipTree(tasks.remapJar.archiveFile)) {
         include 'de/ja45/handy/erweiterung/**', 'assets/**', 'handymod_erweiterung.mixins.json', 'handymod_update.properties'
     }
+    // 1b) MCEF Modern als eingebettete Mod (Jar-in-Jar) – eine einzige Datei für den Spieler
+    from(configurations.mcefJar) {
+        into 'META-INF/jars'
+        rename { 'mcef-modern.jar' }
+    }
+    from('LIZENZEN-DRITTE.md')
     // 2) Rest der HandyMod, ohne die alte Erweiterung
     from(zipTree(file(project.handymod_jar))) {
         exclude 'de/ja45/handy/erweiterung/**'
         filesMatching('fabric.mod.json') {
             filter { String zeile ->
                 zeile.replace('"version":"' + handyVersion() + '"', '"version":"' + project.handymod_neue_version + '"')
+                     .replace('"jars":[', '"jars":[{"file":"META-INF/jars/mcef-modern.jar"},')
                      .replace('AppStore und Family Link.', 'AppStore, Family Link und Spiele (Block Blast, Flatterhuhn, Memory, Minesweeper) sowie Karte, Rezepte, Wetter und Rechner.')
             }
         }

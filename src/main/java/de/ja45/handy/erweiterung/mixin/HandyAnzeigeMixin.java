@@ -28,10 +28,17 @@ public abstract class HandyAnzeigeMixin {
     /** Solange das Handy noch schräg in der Hand liegt, trifft ein Klick das sichtbare, gedrehte Bild. */
     @Inject(method = "klick", at = @At("HEAD"), cancellable = true)
     private void handyErweiterung$klickUmrechnen(double mx, double my, CallbackInfo ci) {
+        HandyAnzeigeZugriff z = (HandyAnzeigeZugriff) (Object) this;
         if (handyErweiterung$umgerechnet) {
+            de.ja45.handy.erweiterung.ui.KlickOrt.setzen((float) ((mx - z.handyErweiterung$ursprungX()) / z.handyErweiterung$faktor()),
+                    (float) ((my - z.handyErweiterung$ursprungY()) / z.handyErweiterung$faktor()));
             return;
         }
         double[] f = HandHalter.flachePosition(mx, my);
+        if (f == null) {
+            de.ja45.handy.erweiterung.ui.KlickOrt.setzen((float) ((mx - z.handyErweiterung$ursprungX()) / z.handyErweiterung$faktor()),
+                    (float) ((my - z.handyErweiterung$ursprungY()) / z.handyErweiterung$faktor()));
+        }
         if (f == null) {
             return;
         }

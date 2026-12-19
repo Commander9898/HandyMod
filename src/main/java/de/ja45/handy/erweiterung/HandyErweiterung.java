@@ -51,6 +51,7 @@ public final class HandyErweiterung implements ClientModInitializer {
         de.ja45.handy.erweiterung.werkzeuge.tod.Tode.initialisieren(ordner);
         de.ja45.handy.erweiterung.werkzeuge.notizen.Notizen.initialisieren(ordner);
         de.ja45.handy.erweiterung.spass.Spass.initialisieren(ordner);
+        de.ja45.handy.erweiterung.browser.Browser.initialisieren(ordner);
         net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.JOIN.register((h, s, c) ->
                 de.ja45.handy.erweiterung.werkzeuge.serverinfo.ServerInfo.beigetreten());
         net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register((h, c) ->
@@ -75,6 +76,7 @@ public final class HandyErweiterung implements ClientModInitializer {
             de.ja45.handy.erweiterung.werkzeuge.tod.Tode.tick();
             de.ja45.handy.erweiterung.werkzeuge.serverinfo.ServerInfo.tick();
             de.ja45.handy.erweiterung.spass.Spass.tick();
+            de.ja45.handy.erweiterung.browser.Browser.tick();
             nachrichtenVerbinden();
         });
         StatusAnzeige.registrieren();

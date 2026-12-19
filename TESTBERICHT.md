@@ -188,3 +188,19 @@ Neuer Test: Jede Tippfläche im Messenger (Kamera, Chats, Karte, Chat, Freunde, 
 | Kamera drehen (und andere kleine Knöpfe) trafen nicht, wenn man direkt nach dem Öffnen klickt | Das Handy dreht sich ~0,3 s lang aus der Hand flach; der Klick wurde auf die flache Lage gerechnet, sichtbar war aber das schräge Bild | Klicks werden jetzt über die 3D-Projektion auf das sichtbare Bild umgerechnet (`HandHalter.flachePosition`) ✅ |
 | Sprachnachrichten/Anrufe stumm auf Soundkarten ohne 16 kHz mono | Java Sound lieferte keine passende Leitung | Rückfall auf 48/44,1/32/22 kHz mono/stereo mit eigener Umrechnung (`Umrechnen`, JUnit) ✅ |
 | Restliche „ohne Wirkung“-Treffer | ausgewählter Tab, gewählter Filter, Textfelder (Fokus), Schalter – wirken, nur nicht im Fingerabdruck | – |
+
+## Browser (0.8.0)
+
+Echtes Chromium (MCEF Modern, eingebettet) im In-Game-Test – Chromium wurde dabei wirklich heruntergeladen und gestartet.
+
+| Prüfung | Ergebnis |
+|---|---|
+| Chromium lädt und startet | ✅ |
+| Lokale Testseite wird angezeigt | ✅ |
+| Antippen eines Links mit der Maus öffnet ihn | ✅ |
+| Eingabefeld antippen, „hallo“ tippen, Enter → Formular abgeschickt | ✅ |
+| Same-Origin-Schutz aktiv (fremde Seite kann andere Seite nicht auslesen) | ✅ |
+| Adressleiste antippen, Adresse tippen, Enter | ✅ |
+| Adress-/Suchlogik (JUnit `BrowserAdresseTest`) | ✅ |
+
+Gesamt: **167 von 167** Prüfungen im Spieltest (mit geladenem MCEF).

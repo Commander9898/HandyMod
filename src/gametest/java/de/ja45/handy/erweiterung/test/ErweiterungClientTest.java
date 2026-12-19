@@ -132,6 +132,11 @@ public final class ErweiterungClientTest implements FabricClientGameTest {
             if (System.getenv("HANDY_NUR_MODELLE") != null) {
                 return;
             }
+            if (System.getenv("HANDY_NUR_BROWSER") != null) {
+                browserTest(ctx);
+                bericht();
+                return;
+            }
 
             // 3) AppStore öffnen
             ctx.runOnClient(mc -> HandyIntegration.oeffnen(new AppStoreSeite()));
@@ -865,6 +870,9 @@ public final class ErweiterungClientTest implements FabricClientGameTest {
             // 5p) Spaß-Apps
             spassTest(ctx, welt);
 
+            // 5q) Browser
+            browserTest(ctx);
+
             // 5g) Handy im Inventar
             ctx.runOnClient(mc -> {
                 HandyMod.einstellungen().position = "links";
@@ -1106,6 +1114,10 @@ public final class ErweiterungClientTest implements FabricClientGameTest {
             pruefen("Neu installiert: Sperren wieder aktiv", !Durchsetzung.erlaubt(Berechtigung.ABBAUEN));
         }
 
+        bericht();
+    }
+
+    private void bericht() {
         StringBuilder sb = new StringBuilder("In-Game-Test HandyMod-Erweiterung\n\n");
         for (String s : ergebnisse) {
             sb.append(s).append('\n');
@@ -1919,5 +1931,146 @@ public final class ErweiterungClientTest implements FabricClientGameTest {
             de.ja45.handy.erweiterung.kamera.KameraLive.setzeSelfie(false);
             HandyMod.anzeige().home();
         });
+    }
+
+    // ------------------------------------------------------------------ Browser
+
+    private void browserTest(ClientGameTestContext ctx) {
+        ctx.runOnClient(mc -> {
+            ErweiterungsApps.installationen().sofortInstallieren("browser");
+            de.ja45.handy.erweiterung.browser.Browser.startseite();
+            HandyMod.anzeige().home();
+            HandyIntegration.oeffnen(new de.ja45.handy.erweiterung.browser.BrowserSeite());
+        });
+        ctx.waitTicks(10);
+        ctx.takeScreenshot("browser_01_start");
+        pruefen("Browser: App registriert und installiert", ErweiterungsApps.installationen().installiert("browser"));
+        boolean mcef = ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.browser.Browser.verfuegbar());
+        if (!mcef) {
+            ergebnisZeile("Browser: MCEF im Test nicht geladen – nur die Oberfläche geprüft (mit HANDY_MIT_MCEF=1 auch Chromium)");
+            return;
+        }
+        com.sun.net.httpserver.HttpServer server = null;
+        try {
+            server = com.sun.net.httpserver.HttpServer.create(new java.net.InetSocketAddress("127.0.0.1", 0), 0);
+            server.createContext("/", ex -> {
+                String pfad = ex.getRequestURI().toString();
+                String html;
+                if (pfad.startsWith("/geklickt")) {
+                    html = "<html><head><title>Geklickt</title></head><body style='background:#30d158;font:40px sans-serif'>"
+                            + "<form action='/gesucht'><input name='q' autofocus style='font-size:40px;width:90%'></form></body></html>";
+                } else if (pfad.startsWith("/fremd")) {
+                    // Seite von 127.0.0.1 versucht, eine Antwort von localhost (anderer Ursprung, ohne CORS) zu lesen
+                    int port = ((java.net.InetSocketAddress) ex.getLocalAddress()).getPort();
+                    html = "<html><body><script>fetch('http://localhost:" + port + "/geheim').then(r=>r.text())"
+                            + ".then(t=>location='/ergebnis?gelesen='+encodeURIComponent(t))"
+                            + ".catch(()=>location='/ergebnis?blockiert');</script></body></html>";
+                } else if (pfad.startsWith("/geheim")) {
+                    html = "GEHEIM";
+                } else if (pfad.startsWith("/ergebnis")) {
+                    html = "<html><body>" + pfad.replace("<", "") + "</body></html>";
+                } else if (pfad.startsWith("/gesucht")) {
+                    html = "<html><body style='background:#0a84ff;color:white;font:40px sans-serif'>Gesucht: "
+                            + pfad.replace("<", "") + "</body></html>";
+                } else {
+                    html = "<html><head><title>HandyMod Test</title></head><body style='margin:0'>"
+                            + "<a href='/geklickt' style='display:block;height:100vh;background:#ff375f;color:white;font:48px sans-serif;"
+                            + "text-align:center;padding-top:40vh'>Tipp mich</a></body></html>";
+                }
+                byte[] b = html.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+                ex.getResponseHeaders().add("Content-Type", "text/html; charset=utf-8");
+                ex.sendResponseHeaders(200, b.length);
+                ex.getResponseBody().write(b);
+                ex.close();
+            });
+            server.start();
+            String basis = "http://127.0.0.1:" + server.getAddress().getPort();
+            ctx.runOnClient(mc -> {
+                de.ja45.handy.erweiterung.browser.Browser.oeffnen(basis + "/");
+                HandyMod.einstellungen().bedienen = "umschalten";
+                mc.setScreen(new de.ja45.handy.mod.ui.BedienScreen(HandyMod.anzeige()));
+            });
+            // Chromium herunterladen und starten (beim ersten Mal kann das dauern)
+            long bis = System.currentTimeMillis() + 15 * 60_000L;
+            String stand = "";
+            while (System.currentTimeMillis() < bis) {
+                ctx.waitTicks(20);
+                stand = ctx.computeOnClient(mc -> String.valueOf(de.ja45.handy.erweiterung.browser.Browser.stand()));
+                if ("null".equals(stand) || ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.browser.Browser.fehlgeschlagen())) {
+                    break;
+                }
+            }
+            ctx.takeScreenshot("browser_02_einrichten");
+            boolean bereit = ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.browser.Browser.bereit());
+            ergebnisZeile("Browser: Chromium-Stand: " + stand);
+            pruefen("Browser: Chromium startet", bereit);
+            if (!bereit) {
+                return;
+            }
+            ctx.waitTicks(100);
+            ctx.takeScreenshot("browser_03_seite");
+            pruefen("Browser: lokale Seite geladen", ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.browser.Browser.adresse()).startsWith(basis));
+            // Tippen auf die Seite (Mitte des Inhalts)
+            // bildschirm() liegt schon in GUI-Koordinaten
+            float[] mitte = ctx.computeOnClient(mc -> {
+                var bild = HandyMod.anzeige().bildschirm();
+                return new float[] {bild.x() + bild.b() / 2f, bild.y() + bild.h() / 2f, 0, 0};
+            });
+            mausKlick(ctx, mitte);
+            ctx.waitTicks(60);
+            ctx.takeScreenshot("browser_04_geklickt");
+            String nachKlick = ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.browser.Browser.adresse());
+            pruefen("Browser: Tippen auf einen Link öffnet ihn (" + nachKlick + ")", nachKlick.endsWith("/geklickt"));
+            // Tippen ins Eingabefeld (oben auf der Seite) und Text schreiben
+            float[] feld = ctx.computeOnClient(mc -> {
+                var z = (de.ja45.handy.erweiterung.mixin.HandyAnzeigeZugriff) (Object) HandyMod.anzeige();
+                var bild = HandyMod.anzeige().bildschirm();
+                return new float[] {bild.x() + bild.b() / 3f, bild.y() + (16 + 9) * z.handyErweiterung$faktor(), 0, 0};
+            });
+            mausKlick(ctx, feld);
+            ctx.getInput().typeChars("hallo");
+            ctx.getInput().pressKey(org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER);
+            ctx.waitTicks(60);
+            ctx.takeScreenshot("browser_05_getippt");
+            String nachTippen = ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.browser.Browser.adresse());
+            pruefen("Browser: Tastatur schreibt in die Webseite (" + nachTippen + ")", nachTippen.contains("q=hallo"));
+            // Sicherheit: fremde Seiten dürfen keine Daten anderer Seiten lesen (Same-Origin bleibt an)
+            ctx.runOnClient(mc -> de.ja45.handy.erweiterung.browser.Browser.oeffnen(basis + "/fremd"));
+            ctx.waitTicks(80);
+            String sicher = ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.browser.Browser.adresse());
+            pruefen("Browser: Same-Origin-Schutz aktiv (" + sicher + ")", sicher.contains("blockiert"));
+            // Adressleiste unten antippen, Adresse tippen, Enter
+            float[] leiste = ctx.computeOnClient(mc -> {
+                var z = (de.ja45.handy.erweiterung.mixin.HandyAnzeigeZugriff) (Object) HandyMod.anzeige();
+                var bild = HandyMod.anzeige().bildschirm();
+                return new float[] {bild.x() + bild.b() / 2f, bild.y() + bild.h() - (44 - 11) * z.handyErweiterung$faktor(), 0, 0};
+            });
+            mausKlick(ctx, leiste);
+            ctx.waitTicks(3);
+            ctx.takeScreenshot("browser_06_adressleiste");
+            ctx.runOnClient(mc -> {
+                // vorhandenen Text löschen
+                for (int i = 0; i < 80; i++) {
+                    HandyMod.anzeige().taste(org.lwjgl.glfw.GLFW.GLFW_KEY_BACKSPACE, 0, true);
+                }
+            });
+            ctx.getInput().typeChars("127.0.0.1:" + server.getAddress().getPort() + "/geklickt");
+            ctx.getInput().pressKey(org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER);
+            ctx.waitTicks(60);
+            String perLeiste = ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.browser.Browser.adresse());
+            pruefen("Browser: Adressleiste öffnet eingetippte Adresse (" + perLeiste + ")", perLeiste.endsWith("/geklickt"));
+            ctx.takeScreenshot("browser_07_per_leiste");
+        } catch (Exception e) {
+            pruefen("Browser-Test ohne Ausnahme (" + e + ")", false);
+        } finally {
+            if (server != null) {
+                server.stop(0);
+            }
+            ctx.runOnClient(mc -> {
+                mc.setScreen(null);
+                de.ja45.handy.erweiterung.browser.Browser.startseite();
+                HandyMod.anzeige().home();
+            });
+        }
     }
 }

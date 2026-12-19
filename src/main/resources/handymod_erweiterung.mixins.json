@@ -11,6 +11,7 @@
     "GuiRendererMixin",
     "HandyAnzeigeMixin",
     "HandyAnzeigeZugriff",
+    "McefSicherheitMixin",
     "HandyStatusleisteMixin",
     "ItemInHandRendererMixin",
     "KameraMixin",

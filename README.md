@@ -85,6 +85,18 @@ Pushes ohne neue Version werden nur gebaut und getestet; die JAR liegt dann als 
 
 - Bei vielen Apps lässt sich der Startbildschirm mit dem Mausrad scrollen (auch im Inventar). Rechts zeigt ein Balken die Position, unten/oben blättert ein kleiner Pfeil eine Seite weiter.
 
+## Browser (0.8)
+Ein echter Webbrowser auf Chromium-Basis, direkt im Handy – **in der HandyMod-JAR ist alles drin, es ist keine zweite Mod nötig.**
+
+- Adressleiste mit Suche (DuckDuckGo), Zurück/Vor, Neu laden, Lesezeichen (☆), Startseite mit Favoriten und Verlauf.
+- Antippen klickt, Ziehen scrollt wie auf dem Handy, Mausrad scrollt. Nach dem Antippen der Seite geht die Tastatur an die Webseite, **Esc** gibt sie wieder frei.
+- „Mobil“/„PC“ rechts in der Adressleiste schaltet zwischen Handy- und Desktop-Ansicht.
+- Anmeldungen (z. B. TikTok, YouTube) bleiben gespeichert wie in Chrome – im Ordner `config/mcef-modern/cache`. Die HandyMod liest diese Daten nicht.
+- **Beim allerersten Öffnen** lädt der Browser einmalig Chromium herunter (einige hundert MB, plattformabhängig). Danach startet er sofort.
+- Läuft auf Windows, macOS und Linux (64 Bit), nicht auf Android/Pojav. Manche Virenscanner blockieren Chromium beim ersten Start.
+- Bekannte Grenzen: Manche Videos (H.264/AAC) spielen evtl. nicht, weil frei verteiltes Chromium diese Codecs oft nicht enthält. Links, die ein neues Fenster öffnen wollen, öffnen sich evtl. nicht. Google-Anmeldung lehnt eingebettete Browser oft ab.
+- Technik: MCEF Modern (LGPL-2.1) ist als Jar-in-Jar eingebettet, siehe `LIZENZEN-DRITTE.md`.
+
 ## Spaß-Apps (0.7)
 - **Soundboard:** 20 Minecraft-Geräusche auf Knopfdruck (Ziege, Creeper, Villager, Rülpser …), optional mit lustiger Tonhöhe. Nur du hörst sie.
 - **Würfel & Münze:** 1–3 Würfel mit Summe oder Kopf/Zahl, mit Animation.

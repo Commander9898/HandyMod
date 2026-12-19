@@ -149,6 +149,11 @@ public final class ErweiterungsApps {
                 "Uhrzeit und Tag der Welt, aktuelles Wetter, Mondphase und wann es Nacht wird. Sagt dir, ob du "
                         + "schlafen kannst und ob draußen Monster spawnen.", "0,7 MB", 1100),
                 de.ja45.handy.erweiterung.werkzeuge.zeit.WetterSeite::new);
+        app(werkzeug("browser", "Browser", "Echtes Internet im Handy (Chromium)",
+                "Ein richtiger Webbrowser auf Chromium-Basis: Adressleiste mit Suche, Zurück/Vor, Lesezeichen, Verlauf "
+                        + "und Handy- oder PC-Ansicht. Anmeldungen bleiben gespeichert wie in Chrome. Beim ersten Öffnen "
+                        + "lädt der Browser einmalig Chromium herunter (einige hundert MB). Nicht auf Android.", "0,3 MB", 1200),
+                de.ja45.handy.erweiterung.browser.BrowserSeite::new);
         app(werkzeug("rechner", "Rechner", "Taschenrechner mit Stack-Umrechnung",
                 "Rechnen mit Punkt-vor-Strich, Klammern und Prozent. Zeigt große Zahlen zusätzlich in Stacks, "
                         + "Shulkerkisten und Doppeltruhen. Auch mit der Tastatur bedienbar.", "0,5 MB", 900),
