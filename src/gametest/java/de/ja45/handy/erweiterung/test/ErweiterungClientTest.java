@@ -766,6 +766,41 @@ public final class ErweiterungClientTest implements FabricClientGameTest {
             });
             ctx.waitTicks(5);
 
+            // 5l) Mitteilungen: Banner oben und Sperrbildschirm wie beim iPhone
+            ctx.runOnClient(mc -> {
+                de.ja45.handy.erweiterung.mitteilungen.Mitteilungen.alleLoeschen();
+                HandyMod.anzeige().home();
+                de.ja45.handy.erweiterung.mitteilungen.Mitteilungen.hinzufuegen("Nachrichten", "app_nachrichten", "Philipp070",
+                        "Kommst du gleich zum Spawn?", null);
+            });
+            ctx.waitTicks(8);
+            ctx.takeScreenshot("banner_01_oben");
+            pruefen("Banner: erscheint bei neuer Mitteilung", ctx.computeOnClient(mc ->
+                    de.ja45.handy.erweiterung.mitteilungen.Mitteilungen.banner() != null));
+            ctx.waitTicks(110);
+            pruefen("Banner: verschwindet nach ein paar Sekunden", ctx.computeOnClient(mc ->
+                    de.ja45.handy.erweiterung.mitteilungen.Mitteilungen.banner() == null));
+            ctx.runOnClient(mc -> {
+                de.ja45.handy.erweiterung.mitteilungen.Mitteilungen.hinzufuegen("Family Link", "app_familylink", "Family Link",
+                        "Max ist jetzt mit dir verbunden.", null);
+                de.ja45.handy.erweiterung.mitteilungen.Mitteilungen.hinzufuegen("Uhr", "app_uhr", "Wecker 18:00", "Spielzeit 18:00", null);
+                for (int i = 1; i <= 4; i++) {
+                    de.ja45.handy.erweiterung.mitteilungen.Mitteilungen.hinzufuegen("Nachrichten", "app_nachrichten", "Lena",
+                            "Nachricht " + i, null);
+                }
+                HandyMod.anzeige().oeffnen(new de.ja45.handy.mod.ui.seiten.SperrSeite());
+            });
+            ctx.waitTicks(10);
+            ctx.takeScreenshot("sperr_01_mitteilungen");
+            pruefen("Sperrbildschirm: zeigt Mitteilungen", ctx.computeOnClient(mc ->
+                    HandyMod.anzeige().aktuelle() instanceof de.ja45.handy.mod.ui.seiten.SperrSeite
+                            && de.ja45.handy.erweiterung.mitteilungen.Mitteilungen.alle().size() == 7));
+            ctx.runOnClient(mc -> {
+                de.ja45.handy.erweiterung.mitteilungen.Mitteilungen.alleLoeschen();
+                HandyMod.anzeige().home();
+            });
+            ctx.waitTicks(5);
+
             // 5g) Handy im Inventar
             ctx.runOnClient(mc -> {
                 HandyMod.einstellungen().position = "links";

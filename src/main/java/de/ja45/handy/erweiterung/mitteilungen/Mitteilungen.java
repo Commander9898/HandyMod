@@ -13,12 +13,16 @@ public final class Mitteilungen {
     private static final List<Mitteilung> LISTE = new ArrayList<>();
     private static int ungelesen;
     private static boolean nichtStoeren;
+    /** Die zuletzt eingetroffene Mitteilung für das Banner oben (wie beim iPhone), {@code null} = keins. */
+    private static Mitteilung banner;
 
     private Mitteilungen() {
     }
 
     public static synchronized void hinzufuegen(String app, String symbol, String titel, String text, Runnable aktion) {
-        LISTE.add(0, new Mitteilung(app, symbol, titel, text, System.currentTimeMillis(), aktion));
+        Mitteilung m = new Mitteilung(app, symbol, titel, text, System.currentTimeMillis(), aktion);
+        LISTE.add(0, m);
+        banner = m;
         while (LISTE.size() > MAX) {
             LISTE.remove(LISTE.size() - 1);
         }
@@ -29,6 +33,20 @@ public final class Mitteilungen {
         return List.copyOf(LISTE);
     }
 
+    /** Banner, solange es frisch ist (4,5 s) und „Nicht stören“ aus ist. */
+    public static synchronized Mitteilung banner() {
+        if (banner != null && (nichtStoeren || System.currentTimeMillis() - banner.zeit() > BANNER_MS || !LISTE.contains(banner))) {
+            banner = null;
+        }
+        return banner;
+    }
+
+    public static synchronized void bannerWeg() {
+        banner = null;
+    }
+
+    public static final long BANNER_MS = 4500;
+
     public static synchronized void entfernen(Mitteilung m) {
         LISTE.remove(m);
     }
@@ -36,6 +54,7 @@ public final class Mitteilungen {
     public static synchronized void alleLoeschen() {
         LISTE.clear();
         ungelesen = 0;
+        banner = null;
     }
 
     public static synchronized int ungelesen() {

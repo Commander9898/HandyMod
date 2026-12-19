@@ -3,7 +3,7 @@
 Zwei Testebenen, beide grün:
 
 - **73 JUnit-Tests** (`./gradlew test`) für die gesamte Logik, darunter eine Simulation eines Servers mit mehreren Clients. Hier läuft echter Nachrichtenaustausch zwischen zwei bis drei Spielern.
-- **98 Prüfungen im In-Game-Test** (`./gradlew runClientGameTest`): echter Minecraft-1.21.11-Client mit HandyMod 0.3.0 und dieser Erweiterung, Testwelt, Screenshots in `screenshots/`.
+- **101 Prüfungen im In-Game-Test** (`./gradlew runClientGameTest`): echter Minecraft-1.21.11-Client mit HandyMod 0.3.0 und dieser Erweiterung, Testwelt, Screenshots in `screenshots/`.
 
 ## Abdeckung deiner Testliste
 
@@ -110,3 +110,10 @@ Siehe `kompiliert/ingame-testergebnis.txt`.
 | Prüfung | Wo | Ergebnis |
 |---|---|---|
 | Pausiertes Lied bleibt nach Pausenmenü pausiert (echter Tonkanal, OpenAL-Null-Gerät) | In-Game; ohne Fix schlägt die Prüfung fehl | ✅ |
+
+## Banner & Sperrbildschirm (0.4.0)
+
+| Prüfung | Wo | Ergebnis |
+|---|---|---|
+| Banner erscheint und verschwindet wieder | In-Game, `banner_01_oben` | ✅ |
+| Sperrbildschirm zeigt Mitteilungen | In-Game, `sperr_01_mitteilungen` | ✅ |

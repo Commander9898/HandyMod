@@ -53,7 +53,11 @@ public final class Zentrale {
     public static void zeichnen(Zeichner z, HandyAnzeige handy) {
         boolean sperre = handy.aktuelle() instanceof SperrSeite;
         if (sperre && ebene == Ebene.KEINE) {
+            sperrListe(z);
             sperrKnoepfe(z);
+        }
+        if (!sperre && ebene == Ebene.KEINE) {
+            banner(z);
         }
         float ziel = ebene == Ebene.KEINE ? 0f : 1f;
         float t = Bausteine.animiert("zentrale", ziel, 9f);
@@ -286,7 +290,76 @@ public final class Zentrale {
         }
     }
 
-    // ------------------------------------------------------------------ Sperrbildschirm
+    // ------------------------------------------------------------------ Banner & Sperrbildschirm
+
+    /** Banner oben, wenn eine Mitteilung eintrifft – gleitet herein und nach 4,5 s wieder hinaus. */
+    private static void banner(Zeichner z) {
+        Mitteilungen.Mitteilung m = Mitteilungen.banner();
+        if (m == null) {
+            return;
+        }
+        long alter = System.currentTimeMillis() - m.zeit();
+        long rest = Mitteilungen.BANNER_MS - alter;
+        float rein = Math.min(1f, alter / 250f);
+        float raus = Math.min(1f, rest / 250f);
+        float t = Math.max(0f, Math.min(rein, raus));
+        t = 1 - (1 - t) * (1 - t); // weich auslaufen
+        int x = z.x + 5;
+        int b = z.b - 10;
+        int h = 36;
+        int y = Math.round(z.y + LEISTE + 3 - (1 - t) * (h + LEISTE + 10));
+        z.rund(x, y + 1, b, h, 10f, 0x50000000);
+        z.rund(x, y, b, h, 10f, 0xF02C2C30);
+        Bausteine.icon(z, m.symbol(), x + 6, y + 6, 14);
+        z.text(z.gekuerzt(m.app().toUpperCase(Locale.GERMAN), b - 60), x + 24, y + 5, 0xB0FFFFFF);
+        z.textRechts("jetzt", x + b - 6, y + 5, 0x90FFFFFF);
+        z.text(z.gekuerzt(m.titel(), b - 30), x + 24, y + 15, Farben.WEISS);
+        z.text(z.gekuerzt(m.text(), b - 30), x + 24, y + 25, 0xD0FFFFFF);
+        if (t > 0.9f) {
+            z.klickbar(x, y, b, h, () -> {
+                Mitteilungen.bannerWeg();
+                Mitteilungen.entfernen(m);
+                if (m.aktion() != null) {
+                    m.aktion().run();
+                }
+            });
+        }
+    }
+
+    /** Mitteilungen auf dem Sperrbildschirm unter der Uhr, neueste oben, wie beim iPhone. */
+    private static void sperrListe(Zeichner z) {
+        int x = z.x + 6;
+        int b = z.b - 12;
+        int y = z.y + Math.round(z.h * 0.25f);
+        int unten = z.y + z.h - 52; // Platz für Taschenlampe/Kamera
+        if (Musik.aktuell() != null && y + 52 < unten) {
+            y = musikKarte(z, x, y, b) + 6;
+        }
+        List<Mitteilungen.Mitteilung> alle = Mitteilungen.alle();
+        int kh = 34;
+        int gezeigt = 0;
+        for (Mitteilungen.Mitteilung m : alle) {
+            int platzFuerStapel = alle.size() - gezeigt > 1 ? 6 : 0;
+            if (y + kh + platzFuerStapel > unten) {
+                break;
+            }
+            int neu = alle.size() - gezeigt - 1;
+            boolean letzte = y + 2 * kh + 4 + 6 > unten && neu > 0;
+            if (letzte) {
+                // gestapelt wie beim iPhone: angedeutete Karten dahinter
+                z.rund(x + 10, y + kh + 3, b - 20, 5, 4f, 0x803A3A44);
+                z.rund(x + 5, y + kh, b - 10, 5, 4f, 0xA03A3A44);
+            }
+            karte(z, m, x, y, b, kh);
+            gezeigt++;
+            y += kh + 4;
+            if (letzte) {
+                z.textMitte("+ " + neu + " weitere", z.x + z.b / 2, y + 4, 0xC0FFFFFF);
+                z.klickbar(x, y, b, 14, () -> oeffnen(Ebene.MITTEILUNGEN));
+                break;
+            }
+        }
+    }
 
     private static void sperrKnoepfe(Zeichner z) {
         int r = 12;

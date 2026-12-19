@@ -85,7 +85,11 @@ Pushes ohne neue Version werden nur gebaut und getestet; die JAR liegt dann als 
 
 - Bei vielen Apps lässt sich der Startbildschirm mit dem Mausrad scrollen (auch im Inventar). Rechts zeigt ein Balken die Position, unten/oben blättert ein kleiner Pfeil eine Seite weiter.
 
-## Uhr (neu)
+## Mitteilungen wie beim iPhone (neu)
+- **Banner:** Kommt eine Mitteilung, gleitet oben im Handy ein Banner herein und verschwindet nach gut 4 Sekunden. Antippen öffnet die App. Bei „Nicht stören“ bleibt es aus.
+- **Sperrbildschirm:** Unter der Uhr stehen die Mitteilungen, neueste oben, dazu „Jetzt läuft“ bei Musik. Passen nicht alle hin, sind die restlichen gestapelt („+ N weitere“ öffnet die Mitteilungszentrale).
+
+## Uhr
 - **Wecker**: zur Minecraft-Zeit (z. B. „Abend 18:00“ = Sonnenuntergang) oder zur echten Uhrzeit. Klingelt mit Glockenton, Hinweis oben rechts und Mitteilung, auch wenn das Handy zu ist. „Nicht stören“ schaltet den Ton ab. Bei Zeitsprüngen (Schlafen, `/time set`) klingelt er nicht.
 - **Stoppuhr** mit Runden, **Timer** mit Schnellwahl (1–30 Min.) und ±-Knöpfen.
 - Gespeichert in `uhr.json`.
