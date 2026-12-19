@@ -124,7 +124,7 @@ public final class SnapKamera {
                     net.minecraft.client.gui.render.TextureSetup.singleTexture(bild.getColorTextureView(),
                             com.mojang.blaze3d.systems.RenderSystem.getSamplerCache().getClampToEdge(com.mojang.blaze3d.textures.FilterMode.LINEAR)),
                     new org.joml.Matrix3x2f(z.g.pose()), sx, sy, sx + sb, sy + sh, spiegeln ? rechts : links, spiegeln ? links : rechts,
-                    oben, unten, Filter.vertexFarbe(System.currentTimeMillis()), z.g.scissorStack.peek()));
+                    oben, unten, filter.sucherFarbe(System.currentTimeMillis()), z.g.scissorStack.peek()));
         } else {
             z.rechteck(sx, sy, sb, sh, 0xFF111111);
             z.textMitte("Kamera startet …", sx + sb / 2, sy + sh / 2 - 4, 0xFF8E8E93);

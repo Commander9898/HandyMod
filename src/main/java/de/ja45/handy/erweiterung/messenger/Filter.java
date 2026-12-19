@@ -54,6 +54,15 @@ public enum Filter {
         }
     }
 
+    /**
+     * Vertexfarbe für den Sucher. Nur der eigene Shader liest daraus die Zeit (Rotkanal); die normale
+     * Minecraft-Pipeline multipliziert die Farbe aufs Bild – dort muss sie weiß sein, sonst wird das Bild
+     * im 4-Sekunden-Takt blau/türkis.
+     */
+    public int sucherFarbe(long ms) {
+        return this == NORMAL ? 0xFFFFFFFF : vertexFarbe(ms);
+    }
+
     /** Zeitwert 0..1 für animierte Filter, als Rot-Anteil der Vertexfarbe. */
     public static int vertexFarbe(long ms) {
         int phase = (int) ((ms % 4000) * 255 / 4000);

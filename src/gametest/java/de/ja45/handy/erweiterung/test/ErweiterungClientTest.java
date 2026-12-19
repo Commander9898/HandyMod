@@ -1696,6 +1696,47 @@ public final class ErweiterungClientTest implements FabricClientGameTest {
         ctx.waitTicks(15);
         pruefen("Anruf: aufgelegt", ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.messenger.Anrufe.zustand()
                 == de.ja45.handy.erweiterung.messenger.Anrufe.Zustand.KEINER));
+        // FaceTime: Max ruft per Video an
+        max.senden("{\"t\":\"anruf\",\"an\":\"" + ich + "\",\"id\":\"video123\",\"video\":true}");
+        ctx.waitTicks(15);
+        pruefen("FaceTime: Videoanruf klingelt", ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.messenger.Anrufe.video()
+                && de.ja45.handy.erweiterung.messenger.Anrufe.zustand() == de.ja45.handy.erweiterung.messenger.Anrufe.Zustand.KLINGELT));
+        ctx.runOnClient(mc -> HandyIntegration.oeffnen(new de.ja45.handy.erweiterung.messenger.AnrufSeite()));
+        ctx.waitTicks(5);
+        ctx.takeScreenshot("snap_18_facetime_klingelt");
+        ctx.runOnClient(mc -> de.ja45.handy.erweiterung.messenger.Anrufe.annehmen());
+        ctx.waitTicks(10);
+        String rot = de.ja45.handy.erweiterung.messenger.Video.testbild(0xFFE0302A);
+        // wie im echten Anruf: laufend Bilder, während das Spiel weiterläuft
+        for (int i = 0; i < 10; i++) {
+            max.senden("{\"t\":\"video\",\"id\":\"video123\",\"d\":\"" + rot + "\"}");
+            ctx.waitTicks(4);
+        }
+        ctx.takeScreenshot("snap_19_facetime_verbunden");
+        pruefen("FaceTime: Bild vom Freund kommt an (" + de.ja45.handy.erweiterung.messenger.Video.bilderEmpfangen() + ")",
+                de.ja45.handy.erweiterung.messenger.Video.bilderEmpfangen() >= 3);
+        var vonMirBild = max.warte("video");
+        int mitte = vonMirBild == null ? 0 : de.ja45.handy.erweiterung.messenger.Video.testMitte(vonMirBild.get("d").getAsString());
+        pruefen("FaceTime: eigenes Kamerabild geht als JPEG zum Freund (Mitte #" + Integer.toHexString(mitte) + ")",
+                vonMirBild != null && (mitte & 0xFFFFFF) != 0);
+        pruefen("FaceTime: eigenes Bild ist Selfie-Kamera", ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.kamera.KameraLive.selfie()));
+        ctx.runOnClient(mc -> de.ja45.handy.erweiterung.messenger.Anrufe.kameraUmschalten());
+        var status = max.warte("video_status");
+        pruefen("FaceTime: Kamera aus wird dem Freund gemeldet", status != null && !status.get("an").getAsBoolean());
+        max.senden("{\"t\":\"video_status\",\"id\":\"video123\",\"an\":false}");
+        ctx.waitTicks(15);
+        ctx.takeScreenshot("snap_20_facetime_kamera_aus");
+        pruefen("FaceTime: Kamera des Freundes aus wird angezeigt", ctx.computeOnClient(mc -> !de.ja45.handy.erweiterung.messenger.Anrufe.gegenueberKamera()));
+        ctx.runOnClient(mc -> de.ja45.handy.erweiterung.messenger.Anrufe.auflegen());
+        var ende = max.warte("anruf_ende");
+        pruefen("FaceTime: Auflegen", ende != null);
+        ctx.waitTicks(5);
+        pruefen("FaceTime: danach wieder normale Kamera (keine Selfie-Reste)", ctx.computeOnClient(mc ->
+                !de.ja45.handy.erweiterung.kamera.KameraLive.selfie()));
+        // Messenger-Leiste über dem Home-Balken
+        ctx.runOnClient(mc -> HandyIntegration.oeffnen(new de.ja45.handy.erweiterung.messenger.MessengerSeite(1)));
+        ctx.waitTicks(10);
+        ctx.takeScreenshot("snap_21_leiste_unten");
         de.ja45.handy.erweiterung.messenger.ton.Ton.testMikrofon = null;
         de.ja45.handy.erweiterung.messenger.ton.Ton.testLautsprecher = null;
         lena.ws.abort();

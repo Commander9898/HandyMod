@@ -30,7 +30,9 @@ import java.util.regex.Pattern;
  * Start: {@code java -jar handymod-relay.jar [--port 25580] [--daten ./relay-daten] [--offline]}
  */
 public final class RelayServer {
-    static final int PROTOKOLL = 2;
+    /** 3: Videoanrufe (FaceTime) mit Video-Bildern. */
+    static final int PROTOKOLL = 3;
+    static final int MAX_VIDEO_BILD = 90_000; // Base64-Zeichen eines JPEG-Bildes
     static final int MAX_TEXT = 1000;
     static final int MAX_BILD = 2_500_000; // Base64-Zeichen (~1,8 MB PNG)
     static final int MAX_AUDIO = 1_000_000; // Base64-Zeichen (~90 s Sprachnachricht)
@@ -194,6 +196,19 @@ public final class RelayServer {
         /** Laufender oder klingelnder Anruf dieser Sitzung (Id), sonst null. */
         volatile String anruf;
 
+        long videoFenster;
+        int videoAnzahl;
+
+        /** Video-Bilder: höchstens 15 pro Sekunde. */
+        boolean videoDrosseln() {
+            long jetzt = System.currentTimeMillis();
+            if (jetzt - videoFenster > 1000) {
+                videoFenster = jetzt;
+                videoAnzahl = 0;
+            }
+            return ++videoAnzahl > 15;
+        }
+
         boolean audioDrosseln() {
             long jetzt = System.currentTimeMillis();
             if (jetzt - audioFenster > 1000) {
@@ -247,8 +262,13 @@ public final class RelayServer {
                 } catch (Exception e) {
                     continue;
                 }
-                boolean audio = "audio".equals(str(o, "t"));
-                if (audio ? s.audioDrosseln() : s.drosseln()) {
+                String typ = str(o, "t");
+                boolean audio = "audio".equals(typ);
+                boolean video = "video".equals(typ);
+                if (video ? s.videoDrosseln() : audio ? s.audioDrosseln() : s.drosseln()) {
+                    if (video) {
+                        continue; // zu viele Bilder: still verwerfen statt Fehlermeldung
+                    }
                     fehler(s, "Zu viele Nachrichten – kurz warten.");
                     continue;
                 }
@@ -333,10 +353,12 @@ public final class RelayServer {
             case "gruppe_hinzufuegen" -> gruppeHinzufuegen(s, str(o, "id"), str(o, "name"));
             case "gruppe_verlassen" -> gruppeVerlassen(s, str(o, "id"));
             case "gruppe_umbenennen" -> gruppeUmbenennen(s, str(o, "id"), str(o, "name"));
-            case "anruf" -> anruf(s, str(o, "an"), str(o, "id"));
+            case "anruf" -> anruf(s, str(o, "an"), str(o, "id"), o.has("video") && o.get("video").getAsBoolean());
             case "anruf_annehmen" -> anrufAnnehmen(s, str(o, "id"));
             case "anruf_ablehnen", "anruf_ende" -> anrufEnde(str(o, "id"), t.equals("anruf_ablehnen") ? "abgelehnt" : "aufgelegt");
             case "audio" -> audio(s, o);
+            case "video" -> video(s, o);
+            case "video_status" -> videoStatus(s, o);
             case "beobachten" -> beobachten(s, o);
             default -> fehler(s, "Unbekannt: " + t);
         }
@@ -985,12 +1007,14 @@ public final class RelayServer {
         final Sitzung anrufer;
         final Sitzung angerufen;
         volatile boolean aktiv;
+        final boolean video;
         final long start = System.currentTimeMillis();
 
-        Anruf(String id, Sitzung anrufer, Sitzung angerufen) {
+        Anruf(String id, Sitzung anrufer, Sitzung angerufen, boolean video) {
             this.id = id;
             this.anrufer = anrufer;
             this.angerufen = angerufen;
+            this.video = video;
         }
 
         Sitzung anderer(Sitzung s) {
@@ -1000,7 +1024,7 @@ public final class RelayServer {
 
     private final Map<String, Anruf> anrufe = new ConcurrentHashMap<>();
 
-    private void anruf(Sitzung s, String an, String id) {
+    private void anruf(Sitzung s, String an, String id, boolean video) {
         if (id == null || !id.matches("[A-Za-z0-9_-]{4,64}") || anrufe.containsKey(id)) {
             return;
         }
@@ -1021,13 +1045,16 @@ public final class RelayServer {
             s.senden(e);
             return;
         }
-        Anruf a = new Anruf(id, s, zs);
+        Anruf a = new Anruf(id, s, zs, video);
         anrufe.put(id, a);
         s.anruf = id;
         zs.anruf = id;
         JsonObject k = obj("anruf");
         k.addProperty("id", id);
         k.addProperty("von", s.name);
+        if (video) {
+            k.addProperty("video", true);
+        }
         zs.senden(k);
         JsonObject kl = obj("anruf_klingelt");
         kl.addProperty("id", id);
@@ -1079,6 +1106,41 @@ public final class RelayServer {
         JsonObject f = obj("audio");
         f.addProperty("id", id);
         f.addProperty("d", d);
+        anderer.senden(f);
+    }
+
+    /** Ein Video-Bild (JPEG, Base64) im laufenden Videoanruf an den anderen weiterreichen. */
+    private void video(Sitzung s, JsonObject o) {
+        String id = str(o, "id");
+        String d = str(o, "d");
+        Anruf a = id == null ? null : anrufe.get(id);
+        if (a == null || !a.aktiv || !a.video || d == null || d.length() > MAX_VIDEO_BILD) {
+            return;
+        }
+        Sitzung anderer = a.anderer(s);
+        if (anderer == null) {
+            return;
+        }
+        JsonObject f = obj("video");
+        f.addProperty("id", id);
+        f.addProperty("d", d);
+        anderer.senden(f);
+    }
+
+    /** Kamera an/aus im Videoanruf. */
+    private void videoStatus(Sitzung s, JsonObject o) {
+        String id = str(o, "id");
+        Anruf a = id == null ? null : anrufe.get(id);
+        if (a == null || !a.video || !o.has("an")) {
+            return;
+        }
+        Sitzung anderer = a.anderer(s);
+        if (anderer == null) {
+            return;
+        }
+        JsonObject f = obj("video_status");
+        f.addProperty("id", id);
+        f.addProperty("an", o.get("an").getAsBoolean());
         anderer.senden(f);
     }
 

@@ -12,7 +12,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.sounds.SoundEvents;
 
-/** Sprachanrufe 1:1 über den Relay: Klingeln, Annehmen, Stumm, Auflegen. */
+/** Sprach- und Videoanrufe („FaceTime“) 1:1 über den Relay: Klingeln, Annehmen, Stumm, Kamera, Auflegen. */
 public final class Anrufe {
     public enum Zustand { KEINER, WAEHLT, KLINGELT, VERBUNDEN }
 
@@ -21,6 +21,10 @@ public final class Anrufe {
     private static volatile String mit;
     private static volatile long seit;
     private static volatile boolean stumm;
+    private static volatile boolean video;
+    private static volatile boolean eigeneKamera = true;
+    private static volatile boolean gegenueberKamera = true;
+    private static boolean selfieVorher;
     private static volatile String meldung;
     private static volatile float pegelIch;
     private static volatile float pegelAnderer;
@@ -51,6 +55,66 @@ public final class Anrufe {
         return stumm;
     }
 
+    /** Ist es ein Videoanruf? */
+    public static boolean video() {
+        return video;
+    }
+
+    /** Schicke ich gerade Bild? */
+    public static boolean eigeneKamera() {
+        return eigeneKamera;
+    }
+
+    /** Hat der andere seine Kamera an? */
+    public static boolean gegenueberKamera() {
+        return gegenueberKamera;
+    }
+
+    public static void kameraUmschalten() {
+        eigeneKamera = !eigeneKamera;
+        if (zustand == Zustand.VERBUNDEN && video) {
+            JsonObject o = Relay.obj("video_status");
+            o.addProperty("id", id);
+            o.addProperty("an", eigeneKamera);
+            Relay.senden(o);
+        }
+    }
+
+    /** Front- und Rückkamera wechseln. */
+    public static void kameraDrehen() {
+        de.ja45.handy.erweiterung.kamera.KameraLive.umschalten();
+    }
+
+    /** Jedes Bild, solange der Videoanruf zu sehen ist (eigenes Bild schicken). */
+    public static void videoTick() {
+        if (zustand != Zustand.VERBUNDEN || !video || !eigeneKamera) {
+            if (video && zustand != Zustand.KEINER) {
+                de.ja45.handy.erweiterung.kamera.KameraLive.sichtbar(Video.VERHAELTNIS); // Vorschau beim Wählen
+            }
+            return;
+        }
+        final String anrufId = id;
+        Video.aufnehmen(jpeg -> {
+            if (zustand != Zustand.VERBUNDEN || !anrufId.equals(id) || !eigeneKamera) {
+                return;
+            }
+            JsonObject o = Relay.obj("video");
+            o.addProperty("id", anrufId);
+            o.addProperty("d", jpeg);
+            bytesGesendet += jpeg.length() * 3L / 4;
+            Relay.sendenSofort(o);
+        });
+    }
+
+    /** Netzwerk-Thread: ein Videobild vom anderen. */
+    static void videoEmpfangen(String rid, String d) {
+        if (rid == null || !rid.equals(id) || zustand != Zustand.VERBUNDEN || !video || d == null || d.length() > 90_000) {
+            return;
+        }
+        bytesEmpfangen += d.length() * 3L / 4;
+        Video.empfangen(d);
+    }
+
     public static String meldung() {
         return meldung;
     }
@@ -74,6 +138,11 @@ public final class Anrufe {
     // ------------------------------------------------------------------ Bedienung
 
     public static void anrufen(String name) {
+        anrufen(name, false);
+    }
+
+    /** Ruft an; {@code mitVideo} = FaceTime-Videoanruf. */
+    public static void anrufen(String name, boolean mitVideo) {
         if (zustand != Zustand.KEINER || !Relay.angemeldet()) {
             meldung = !Relay.angemeldet() ? "Nicht mit dem Messenger-Server verbunden." : "Es läuft schon ein Anruf.";
             return;
@@ -82,13 +151,22 @@ public final class Anrufe {
             meldung = "Der Messenger-Server ist zu alt für Anrufe – bitte aktualisieren.";
             return;
         }
+        if (mitVideo && !Relay.serverVideo()) {
+            meldung = "Der Messenger-Server kann noch keine Videoanrufe – bitte den Relay aktualisieren.";
+            return;
+        }
         id = UUID.randomUUID().toString().replace("-", "").substring(0, 20);
         mit = name;
+        video = mitVideo;
+        videoStart();
         zustand = Zustand.WAEHLT;
         meldung = "Ruft an …";
         JsonObject o = Relay.obj("anruf");
         o.addProperty("an", name);
         o.addProperty("id", id);
+        if (mitVideo) {
+            o.addProperty("video", true);
+        }
         Relay.senden(o);
     }
 
@@ -133,10 +211,13 @@ public final class Anrufe {
                 }
                 id = rid;
                 mit = Relay.str(o, "von");
+                video = o.has("video") && o.get("video").getAsBoolean();
+                videoStart();
                 zustand = Zustand.KLINGELT;
                 meldung = "Eingehender Anruf";
                 klingelTakt = 0;
-                Mitteilungen.hinzufuegen("Messenger", "app_messenger", mit + " ruft an", "Tippe, um den Anruf anzunehmen.",
+                Mitteilungen.hinzufuegen("Messenger", "app_messenger", mit + (video ? " – FaceTime-Video" : " ruft an"),
+                        "Tippe, um den Anruf anzunehmen.",
                         () -> HandyIntegration.oeffnen(new AnrufSeite()));
                 if (HandyMod.anzeige() != null && HandyMod.anzeige().offen()) {
                     HandyIntegration.oeffnen(new AnrufSeite());
@@ -150,6 +231,11 @@ public final class Anrufe {
             case "anruf_verbunden" -> {
                 if (rid != null && rid.equals(id)) {
                     verbinden();
+                }
+            }
+            case "video_status" -> {
+                if (rid != null && rid.equals(id) && o.has("an")) {
+                    gegenueberKamera = o.get("an").getAsBoolean();
                 }
             }
             case "anruf_ende" -> {
@@ -220,9 +306,24 @@ public final class Anrufe {
         }
     }
 
+    /** Videoanruf vorbereiten: Selfie-Kamera an, Bilder zurücksetzen. */
+    private static void videoStart() {
+        eigeneKamera = true;
+        gegenueberKamera = true;
+        Video.zuruecksetzen();
+        if (video) {
+            selfieVorher = de.ja45.handy.erweiterung.kamera.KameraLive.selfie();
+            de.ja45.handy.erweiterung.kamera.KameraLive.setzeSelfie(true);
+        }
+    }
+
     private static void beenden(String grund) {
         zustand = Zustand.KEINER;
         meldung = grund;
+        if (video) {
+            de.ja45.handy.erweiterung.kamera.KameraLive.setzeSelfie(selfieVorher);
+            Video.zuruecksetzen();
+        }
         if (aufnahme != null) {
             aufnahme.stopp();
             aufnahme = null;

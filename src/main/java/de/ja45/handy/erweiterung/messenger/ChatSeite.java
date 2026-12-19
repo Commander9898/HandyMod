@@ -97,6 +97,15 @@ public final class ChatSeite implements Seite {
                 Anrufe.anrufen(schluessel);
                 HandyIntegration.oeffnen(new AnrufSeite());
             });
+            // FaceTime-Videoanruf
+            int vx = ax - 20;
+            z.kreis(vx + 8, y + 8, 8f, 0xFFF0F0F2);
+            z.rund(vx + 3, y + 5, 7, 6, 1.5f, 0xFF16191C);
+            de.ja45.handy.erweiterung.musik.Symbole.dreieck(z, vx + 12, y + 8, 4f, false, 0xFF16191C);
+            z.klickbar(vx - 1, y - 1, 18, 18, () -> {
+                Anrufe.anrufen(schluessel, true);
+                HandyIntegration.oeffnen(new AnrufSeite());
+            });
         }
         y += 22;
         z.rechteck(z.x, y, z.b, 1, 0xFFEDEDF0);

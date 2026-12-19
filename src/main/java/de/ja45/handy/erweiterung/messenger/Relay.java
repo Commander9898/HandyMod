@@ -184,6 +184,11 @@ public final class Relay {
         return null;
     }
 
+    /** Kann der verbundene Server Videoanrufe (Relay ab Protokoll 3)? */
+    public static boolean serverVideo() {
+        return serverProtokoll >= 3;
+    }
+
     /** Kann der verbundene Server schon Gruppen, Sprachnachrichten und Anrufe? */
     public static boolean serverAktuell() {
         return serverProtokoll >= 2;
@@ -399,6 +404,10 @@ public final class Relay {
             Anrufe.audioEmpfangen(str(o, "id"), str(o, "d"));
             return;
         }
+        if ("video".equals(t)) {
+            Anrufe.videoEmpfangen(str(o, "id"), str(o, "d"));
+            return;
+        }
         if ("story_bild".equals(t)) {
             bildSpeichern("stories", str(o, "id"), str(o, "bild"));
             return;
@@ -538,7 +547,7 @@ public final class Relay {
                             () -> HandyIntegration.oeffnen(new ChatSeite("#" + id)));
                 }
             }
-            case "anruf", "anruf_klingelt", "anruf_verbunden", "anruf_ende" -> Anrufe.nachricht(t, o);
+            case "anruf", "anruf_klingelt", "anruf_verbunden", "anruf_ende", "video_status" -> Anrufe.nachricht(t, o);
             case "standort" -> {
                 String n = str(o, "von");
                 Freund.Standort st = o.has("aus") ? null : standort(o.getAsJsonObject("standort"));

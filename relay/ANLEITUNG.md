@@ -46,14 +46,3 @@ und Storys; die Mod meldet dann „Server veraltet“. Ein Anruf braucht etwa 8 
 
 `java -jar handymod-relay.jar [--port 25580] [--daten ordner] [--offline]` – der Port lässt sich auch über die
 Umgebungsvariable `HANDY_RELAY_PORT` setzen.
-
-## Kostenlos bei Render.com (ohne eigenen Server)
-
-1. Auf render.com mit GitHub anmelden.
-2. **New → Blueprint** → dieses Repository wählen → **Apply**. Render baut den Relay aus `relay/Dockerfile.render`.
-3. Die Adresse oben auf der Seite des Dienstes kopieren, z. B. `https://handymod-relay.onrender.com`.
-4. In der Mod als Server eintragen: `wss://handymod-relay.onrender.com` (ohne Port).
-
-Grenzen des Gratis-Plans: Der Dienst schläft nach etwa 15 Minuten ohne Verbindung ein, das Aufwachen dauert
-rund eine Minute. Bei jedem Neustart gehen gespeicherte Daten (Freundschaften, ungelesene Nachrichten, Storys)
-verloren.

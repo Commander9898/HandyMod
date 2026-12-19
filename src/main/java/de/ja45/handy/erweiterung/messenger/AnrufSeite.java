@@ -17,6 +17,10 @@ public final class AnrufSeite implements Seite {
 
     @Override
     public void zeichnen(Zeichner z, HandyAnzeige anzeige) {
+        if (Anrufe.video() && Anrufe.zustand() != Anrufe.Zustand.KEINER) {
+            facetime(z);
+            return;
+        }
         // Hintergrund: dunkler Verlauf
         for (int i = 0; i < z.h; i += 4) {
             z.rechteck(z.x, z.y + i, z.b, Math.min(4, z.h - i), mischen(0xFF1E2A38, 0xFF0B0F14, i / (float) z.h));
@@ -39,7 +43,7 @@ public final class AnrufSeite implements Seite {
         z.textKleinMitte(mit == null ? "" : mit, mitte, ty, 1.5f, Farben.WEISS);
         ty += 18;
         String unter = switch (st) {
-            case KLINGELT -> "Messenger-Anruf …";
+            case KLINGELT -> Anrufe.video() ? "FaceTime-Video …" : "Messenger-Anruf …";
             case WAEHLT -> Anrufe.meldung() == null ? "Ruft an …" : Anrufe.meldung();
             case VERBUNDEN -> zeit(Anrufe.dauerMs());
             default -> Anrufe.meldung() == null ? "Anruf beendet" : Anrufe.meldung();
@@ -76,6 +80,164 @@ public final class AnrufSeite implements Seite {
                 }
             }
         }
+    }
+
+    // ------------------------------------------------------------------ FaceTime
+
+    private void facetime(Zeichner z) {
+        Anrufe.videoTick();
+        Anrufe.Zustand st = Anrufe.zustand();
+        String mit = Anrufe.mit();
+        Freund f = mit == null ? null : Relay.freund(mit);
+        z.rechteck(z.x, z.y, z.b, z.h, 0xFF000000);
+        boolean klingelt = st == Anrufe.Zustand.KLINGELT;
+        if (st == Anrufe.Zustand.VERBUNDEN) {
+            var tex = Video.gegenueberTextur();
+            if (tex != null && Video.gegenueberAktiv() && Anrufe.gegenueberKamera()) {
+                vollbild(z, tex, Video.texturBreite(), Video.texturHoehe(), z.x, z.y, z.b, z.h);
+            } else {
+                avatar(z, f, Anrufe.gegenueberKamera() ? "Verbinde Video …" : mit + " hat die Kamera aus");
+            }
+            // eigenes Bild klein oben rechts
+            int pb = Math.max(36, z.b / 4);
+            int ph = Math.round(pb / Video.VERHAELTNIS);
+            int px = z.x + z.b - pb - 8;
+            int py = z.y + 20;
+            z.rechteck(px - 1, py - 1, pb + 2, ph + 2, 0xC0FFFFFF);
+            if (Anrufe.eigeneKamera()) {
+                eigenesBild(z, px, py, pb, ph);
+            } else {
+                z.rechteck(px, py, pb, ph, 0xFF2C2C2E);
+                z.textKleinMitte("Kamera aus", px + pb / 2, py + ph / 2 - 2, 0.6f, 0xFFB0B8C4);
+            }
+            // Name und Zeit oben links
+            String kopf = (mit == null ? "" : mit) + " · " + zeit(Anrufe.dauerMs());
+            int kb = Math.min(z.b - pb - 24, z.font.width(kopf) + 12);
+            z.rund(z.x + 6, z.y + 20, kb, 13, 6.5f, 0x90000000);
+            z.text(z.gekuerzt(kopf, kb - 10), z.x + 12, z.y + 23, Farben.WEISS);
+            // Knöpfe unten
+            int by = z.y + z.h - 58;
+            z.rund(z.x + 4, by - 6, z.b - 8, 50, 14f, 0x90000000);
+            int w = (z.b - 8) / 4;
+            int x0 = z.x + 4 + w / 2;
+            kleinerKnopf(z, x0, by, Anrufe.stumm() ? 0xFFFFFFFF : 0x50FFFFFF, Anrufe.stumm() ? "Stumm an" : "Stumm", Anrufe::stummUmschalten);
+            kleinerKnopf(z, x0 + w, by, Anrufe.eigeneKamera() ? 0x50FFFFFF : 0xFFFFFFFF, Anrufe.eigeneKamera() ? "Kamera" : "Kamera aus",
+                    Anrufe::kameraUmschalten);
+            kleinerKnopf(z, x0 + 2 * w, by, 0x50FFFFFF, "Drehen", Anrufe::kameraDrehen);
+            kleinerKnopf(z, x0 + 3 * w, by, 0xFFFF3B30, "Auflegen", Anrufe::auflegen);
+            String fehler = Anrufe.tonFehler();
+            if (fehler != null) {
+                z.textMitte(z.gekuerzt(fehler, z.b - 12), z.x + z.b / 2, by - 18, 0xFFFF9F0A);
+            }
+            return;
+        }
+        // Wählen: eigenes Bild groß; Klingeln: Profil des Anrufers
+        if (klingelt) {
+            avatar(z, f, "FaceTime-Video …");
+        } else {
+            eigenesBild(z, z.x, z.y, z.b, z.h);
+            z.rechteck(z.x, z.y, z.b, 70, 0x60000000);
+            z.textKleinMitte(mit == null ? "" : mit, z.x + z.b / 2, z.y + 26, 1.5f, Farben.WEISS);
+            z.textMitte(Anrufe.meldung() == null ? "FaceTime …" : z.gekuerzt(Anrufe.meldung(), z.b - 10), z.x + z.b / 2, z.y + 46, 0xFFD0D6DE);
+        }
+        int by = z.y + z.h - 56;
+        if (klingelt) {
+            knopf(z, z.x + z.b / 4, by, 0xFFFF3B30, "Ablehnen", Anrufe::ablehnen);
+            knopf(z, z.x + 3 * z.b / 4, by, 0xFF30D158, "Annehmen", Anrufe::annehmen);
+        } else {
+            knopf(z, z.x + z.b / 2, by, 0xFFFF3B30, "Auflegen", Anrufe::auflegen);
+        }
+    }
+
+    private static void avatar(Zeichner z, Freund f, String text) {
+        for (int i = 0; i < z.h; i += 4) {
+            z.rechteck(z.x, z.y + i, z.b, Math.min(4, z.h - i), mischen(0xFF1E2A38, 0xFF0B0F14, i / (float) z.h));
+        }
+        int g = 56;
+        int mitte = z.x + z.b / 2;
+        int ky = z.y + z.h / 2 - 70;
+        Bitmoji.kopf(z, f == null ? null : f.uuid(), f == null ? null : f.skin(), mitte - g / 2, ky, g, 0xFF2C2C2E);
+        z.textKleinMitte(f == null ? Anrufe.mit() : f.name(), mitte, ky + g + 10, 1.4f, Farben.WEISS);
+        z.textMitte(z.gekuerzt(text, z.b - 10), mitte, ky + g + 28, 0xFFB0B8C4);
+    }
+
+    /** Bild so zeichnen, dass es die Fläche ganz füllt (Ränder werden abgeschnitten). */
+    private static void vollbild(Zeichner z, net.minecraft.resources.Identifier tex, int tb, int th, int x, int y, int b, int h) {
+        float zielV = b / (float) h;
+        float quelleV = tb / (float) th;
+        float u0 = 0;
+        float v0 = 0;
+        float ub = tb;
+        float vh = th;
+        if (quelleV > zielV) {
+            ub = th * zielV;
+            u0 = (tb - ub) / 2;
+        } else {
+            vh = tb / zielV;
+            v0 = (th - vh) / 2;
+        }
+        z.g.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, tex, x, y, u0, v0, b, h, Math.round(ub), Math.round(vh), tb, th);
+    }
+
+    /** Eigenes Kamerabild (Selfie gespiegelt, wie man es von Handys kennt). */
+    private static void eigenesBild(Zeichner z, int x, int y, int b, int h) {
+        de.ja45.handy.erweiterung.kamera.KameraLive.sichtbar(Video.VERHAELTNIS);
+        var bild = de.ja45.handy.erweiterung.kamera.KameraLive.sucherBild();
+        int[] a = de.ja45.handy.erweiterung.kamera.KameraLive.ausschnitt();
+        if (bild == null || a == null) {
+            z.rechteck(x, y, b, h, 0xFF1C1C1E);
+            z.textKleinMitte("Kamera …", x + b / 2, y + h / 2 - 2, 0.6f, 0xFF8E8E93);
+            return;
+        }
+        // Ausschnitt auf das Seitenverhältnis der Fläche zuschneiden
+        float zielV = b / (float) h;
+        float ax = a[0];
+        float ay = a[1];
+        float aw = a[2];
+        float ah = a[3];
+        if (aw / ah > zielV) {
+            float neu = ah * zielV;
+            ax += (aw - neu) / 2;
+            aw = neu;
+        } else {
+            float neu = aw / zielV;
+            ay += (ah - neu) / 2;
+            ah = neu;
+        }
+        boolean spiegeln = de.ja45.handy.erweiterung.kamera.KameraLive.selfie();
+        float links = ax / bild.width;
+        float rechts = (ax + aw) / bild.width;
+        float oben = 1f - ay / bild.height;
+        float unten = 1f - (ay + ah) / bild.height;
+        z.g.nextStratum();
+        z.g.guiRenderState.submitBlitToCurrentLayer(new net.minecraft.client.gui.render.state.BlitRenderState(
+                net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED,
+                net.minecraft.client.gui.render.TextureSetup.singleTexture(bild.getColorTextureView(),
+                        com.mojang.blaze3d.systems.RenderSystem.getSamplerCache().getClampToEdge(com.mojang.blaze3d.textures.FilterMode.LINEAR)),
+                new org.joml.Matrix3x2f(z.g.pose()), x, y, x + b, y + h, spiegeln ? rechts : links, spiegeln ? links : rechts, oben, unten,
+                0xFFFFFFFF, z.g.scissorStack.peek()));
+        z.g.nextStratum();
+    }
+
+    private static void kleinerKnopf(Zeichner z, int cx, int y, int farbe, String text, Runnable aktion) {
+        z.kreis(cx, y + 12, 12f, farbe);
+        int f = farbe == 0xFFFFFFFF ? 0xFF000000 : Farben.WEISS;
+        switch (text) {
+            case "Auflegen" -> z.rund(cx - 6, y + 10, 12, 4, 2f, f);
+            case "Drehen" -> de.ja45.handy.erweiterung.musik.Symbole.wiederholen(z, cx, y + 12, 11, f);
+            case "Kamera", "Kamera aus" -> {
+                z.rund(cx - 7, y + 8, 10, 8, 2f, f);
+                de.ja45.handy.erweiterung.musik.Symbole.dreieck(z, cx + 5, y + 12, 6f, false, f);
+                if (text.equals("Kamera aus")) {
+                    for (int i = -7; i <= 7; i++) {
+                        z.rechteck(cx + i, y + 12 + i, 2, 1, f);
+                    }
+                }
+            }
+            default -> de.ja45.handy.erweiterung.musik.Symbole.mikrofon(z, cx, y + 12, 13, f, text.equals("Stumm an"));
+        }
+        z.textKleinMitte(text, cx, y + 28, 0.65f, 0xFFD0D6DE);
+        z.klickbar(cx - 14, y - 2, 28, 28, aktion);
     }
 
     private static void knopf(Zeichner z, int cx, int y, int farbe, String text, Runnable aktion) {

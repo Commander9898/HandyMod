@@ -29,7 +29,8 @@ public final class MessengerSeite implements Seite {
     public static final int ROT = 0xFFF23C57;
     public static final int LILA = 0xFFA05DCD;
     public static final int GRUEN = 0xFF30D158;
-    static final int NAV = 28;
+    /** Höhe der Leiste unten; die unteren 10 Einheiten bleiben für den Home-Balken frei. */
+    static final int NAV = 36;
 
     public enum Werkzeug { KEINS, STICKER, TEXT, ZUBEHOER, INFO }
 
@@ -98,7 +99,10 @@ public final class MessengerSeite implements Seite {
             if (px + z.b <= z.x || px >= z.x + z.b) {
                 continue;
             }
-            Zeichner t = new Zeichner(z.g, px, z.y, z.b, inhaltH, z.mausX, z.mausY, z.faktor, z.ziele());
+            // Tippflächen der Seiten erst sammeln: sie lösen beim Loslassen aus, nicht schon beim Drücken –
+            // sonst öffnet ein Wischen, das auf einem Chat beginnt, sofort diesen Chat.
+            List<Zeichner.Ziel> eigene = new ArrayList<>();
+            Zeichner t = new Zeichner(z.g, px, z.y, z.b, inhaltH, z.mausX, z.mausY, z.faktor, eigene);
             z.schere(Math.max(z.x, px), z.y, Math.min(z.x + z.b, px + z.b), z.y + inhaltH);
             switch (i) {
                 case 0 -> chat(t);
@@ -106,37 +110,76 @@ public final class MessengerSeite implements Seite {
                 default -> karte(t);
             }
             z.schereAus();
+            boolean ganz = px == z.x;
+            for (Zeichner.Ziel flaeche : eigene) {
+                if (!ganz) {
+                    continue; // während der Animation nichts antippen
+                }
+                Runnable aktion = flaeche.aktion();
+                z.klickbar(flaeche.x(), flaeche.y(), flaeche.b(), flaeche.h(), () -> wartend = aktion);
+            }
         }
+        // Wartende Tippaktion ausführen, sobald losgelassen und nicht gewischt wurde
+        if (wartend != null && !mausUnten) {
+            Runnable a = wartend;
+            wartend = null;
+            if (!gewischt) {
+                a.run();
+            }
+        }
+        gewischt = false;
         leiste(z, inhaltH);
     }
 
     private float aktuell;
     private boolean erstes = true;
+    private Runnable wartend;
+    private boolean mausUnten;
+    private boolean gewischt;
+    private boolean zugAktiv;
+    private int zugStartY;
 
     /** Mit gedrückter Maustaste nach links/rechts ziehen wechselt die Seite. */
     private void wischen(Zeichner z) {
         long fenster = Minecraft.getInstance().getWindow().handle();
         boolean unten = GLFW.glfwGetMouseButton(fenster, GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS;
-        boolean drin = z.ueber(z.x, z.y + 30, z.b, z.h - NAV - 30);
-        if (unten && !gedrueckt && drin) {
+        mausUnten = unten;
+        boolean mausGueltig = z.mausX >= 0 && z.mausY >= 0;
+        boolean drin = mausGueltig && z.ueber(z.x, z.y + 30, z.b, z.h - NAV - 30);
+        if (unten && !gedrueckt) {
+            // Nur ein Druck, der im Inhalt beginnt, kann wischen
+            zugAktiv = drin;
             zugStartX = z.mausX;
+            zugStartY = z.mausY;
             ziehen = false;
         }
-        if (unten && gedrueckt && (ziehen || Math.abs(z.mausX - zugStartX) > 14)) {
-            ziehen = true;
-            versatz = z.mausX - zugStartX;
-            if ((seite == 0 && versatz > 0) || (seite == 2 && versatz < 0)) {
-                versatz *= 0.3f;
+        if (unten && gedrueckt && zugAktiv && mausGueltig) {
+            int dx = z.mausX - zugStartX;
+            int dy = z.mausY - zugStartY;
+            if (!ziehen && Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.3f) {
+                ziehen = true;
+                wartend = null; // es wird gewischt, nicht getippt
+            }
+            if (ziehen) {
+                versatz = dx;
+                if ((seite == 0 && versatz > 0) || (seite == 2 && versatz < 0)) {
+                    versatz *= 0.3f;
+                }
             }
         }
         if (!unten && gedrueckt && ziehen) {
-            if (versatz < -z.b / 5f) {
+            if (versatz < -z.b / 6f) {
                 seite(seite + 1);
-            } else if (versatz > z.b / 5f) {
+            } else if (versatz > z.b / 6f) {
                 seite(seite - 1);
             }
+            gewischt = true;
+            wartend = null;
+        }
+        if (!unten) {
             ziehen = false;
             versatz = 0;
+            zugAktiv = false;
         }
         gedrueckt = unten;
     }
@@ -148,7 +191,7 @@ public final class MessengerSeite implements Seite {
         int w = z.b / 3;
         for (int i = 0; i < 3; i++) {
             int cx = z.x + i * w + w / 2;
-            int cy = z.y + y + 10;
+            int cy = z.y + y + 9;
             int f = i == seite ? farbe[i] : 0xFF8E8E93;
             switch (i) {
                 case 0 -> {
@@ -172,9 +215,9 @@ public final class MessengerSeite implements Seite {
                     }
                 }
             }
-            z.textKleinMitte(name[i], cx, cy + 9, 0.7f, f);
+            z.textKleinMitte(name[i], cx, cy + 8, 0.7f, f);
             final int s = i;
-            z.klickbar(z.x + i * w, z.y + y, w, NAV, () -> seite(s));
+            z.klickbar(z.x + i * w, z.y + y, w, NAV - 8, () -> seite(s));
         }
     }
 

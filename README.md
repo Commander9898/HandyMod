@@ -85,6 +85,14 @@ Pushes ohne neue Version werden nur gebaut und getestet; die JAR liegt dann als 
 
 - Bei vielen Apps lässt sich der Startbildschirm mit dem Mausrad scrollen (auch im Inventar). Rechts zeigt ein Balken die Position, unten/oben blättert ein kleiner Pfeil eine Seite weiter.
 
+## FaceTime (0.9)
+Videoanrufe im Messenger: im Chat auf das Kamera-Symbol neben dem Telefon tippen.
+
+- Dein Bild ist die **Spielkamera des Handys** (Selfie = dein Minecraft-Charakter von vorn, „Drehen“ = Rückkamera) – keine echte Webcam.
+- Ca. 5 Bilder pro Sekunde als kleines JPEG über deinen Messenger-Server, Ton wie bei Sprachanrufen.
+- Knöpfe: Stumm, Kamera an/aus, Drehen, Auflegen; eigenes Bild klein oben rechts.
+- **Der Relay-Server muss auf 0.9.0 aktualisiert werden** (Protokoll 3). Mit einem älteren Server gehen normale Anrufe weiter, Videoanrufe zeigen einen Hinweis.
+
 ## Browser (0.8)
 Ein echter Webbrowser auf Chromium-Basis, direkt im Handy – **in der HandyMod-JAR ist alles drin, es ist keine zweite Mod nötig.**
 

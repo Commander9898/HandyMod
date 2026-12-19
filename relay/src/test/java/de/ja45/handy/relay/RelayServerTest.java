@@ -286,4 +286,38 @@ class RelayServerTest {
         b.senden("{\"t\":\"anruf_ende\",\"id\":\"call1\"}");
         assertEquals("aufgelegt", a.warte("anruf_ende").get("grund").getAsString());
     }
+
+    @Test
+    void videoanruf() throws Exception {
+        Client a = new Client("VA");
+        Client b = new Client("VB");
+        befreunden(a, "VB", b, "VA");
+        // Bilder in einem reinen Sprachanruf werden nicht weitergegeben
+        a.senden("{\"t\":\"anruf\",\"an\":\"VB\",\"id\":\"tel1\"}");
+        b.warte("anruf");
+        b.senden("{\"t\":\"anruf_annehmen\",\"id\":\"tel1\"}");
+        a.warte("anruf_verbunden");
+        a.senden("{\"t\":\"video\",\"id\":\"tel1\",\"d\":\"nichtweiter\"}");
+        b.senden("{\"t\":\"anruf_ende\",\"id\":\"tel1\"}");
+        a.warte("anruf_ende");
+        // Videoanruf: Flag kommt an, Bilder gehen hin und her
+        a.senden("{\"t\":\"anruf\",\"an\":\"VB\",\"id\":\"vid1\",\"video\":true}");
+        var k = b.warte("anruf");
+        assertEquals(true, k.get("video").getAsBoolean());
+        b.senden("{\"t\":\"anruf_annehmen\",\"id\":\"vid1\"}");
+        a.warte("anruf_verbunden");
+        b.warte("anruf_verbunden");
+        a.senden("{\"t\":\"video\",\"id\":\"vid1\",\"d\":\"bild1\"}");
+        assertEquals("bild1", b.warte("video").get("d").getAsString());
+        b.senden("{\"t\":\"video\",\"id\":\"vid1\",\"d\":\"bild2\"}");
+        assertEquals("bild2", a.warte("video").get("d").getAsString());
+        a.senden("{\"t\":\"video_status\",\"id\":\"vid1\",\"an\":false}");
+        assertEquals(false, b.warte("video_status").get("an").getAsBoolean());
+        // Mehr als 15 Bilder pro Sekunde werden still verworfen, ohne Fehlermeldung und ohne Trennung
+        for (int i = 0; i < 40; i++) {
+            a.senden("{\"t\":\"video\",\"id\":\"vid1\",\"d\":\"f" + i + "\"}");
+        }
+        a.senden("{\"t\":\"anruf_ende\",\"id\":\"vid1\"}");
+        assertEquals("aufgelegt", b.warte("anruf_ende").get("grund").getAsString());
+    }
 }

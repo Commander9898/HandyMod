@@ -204,3 +204,15 @@ Echtes Chromium (MCEF Modern, eingebettet) im In-Game-Test – Chromium wurde da
 | Adress-/Suchlogik (JUnit `BrowserAdresseTest`) | ✅ |
 
 Gesamt: **167 von 167** Prüfungen im Spieltest (mit geladenem MCEF).
+
+## FaceTime und Messenger-Fehler (0.9.0)
+
+| Prüfung | Wo | Ergebnis |
+|---|---|---|
+| Sucher im Filter „Normal“ nie getönt (vorher alle 4 s türkis/blau) | JUnit `FilterFarbeTest` | ✅ |
+| Leiste unten über dem Home-Balken | In-Game `snap_21` | ✅ |
+| Tippen im Messenger löst erst beim Loslassen aus, Wischen startet keine Chats mehr; Wischen nur waagerecht und nur, wenn der Druck im Inhalt begann | Knopf-Test mit Maus | ✅ |
+| Relay: Video-Flag, Bilder hin und zurück, nur im Videoanruf, Kamera-Status, Drossel 15/s | JUnit `RelayServerTest.videoanruf` | ✅ |
+| Videoanruf klingelt, annehmen, Bild vom Freund sichtbar, eigenes Selfie geht als JPEG raus, Kamera aus/an, Auflegen | In-Game `snap_18`–`snap_20` | ✅ |
+
+Gesamt: **175 von 175** Prüfungen im Spieltest.
