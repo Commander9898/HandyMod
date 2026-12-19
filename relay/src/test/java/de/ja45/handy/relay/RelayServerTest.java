@@ -203,4 +203,22 @@ class RelayServerTest {
         a.senden("{\"t\":\"nachricht\",\"an\":\"Klein\",\"id\":\"g\",\"bild\":\"" + bild + "\"}");
         assertEquals(bild.length(), b.warte("nachricht").get("bild").getAsString().length());
     }
+
+    @Test
+    void familyLinkOhneFreundschaftUndPraesenz() throws Exception {
+        Client papa = new Client("Papa2");
+        papa.senden("{\"t\":\"beobachten\",\"namen\":[\"Kind2\"]}");
+        assertFalse(papa.warte("praesenz").get("online").getAsBoolean());
+        papa.senden("{\"t\":\"fl\",\"an\":\"Kind2\",\"zeile\":\"x\"}");
+        assertEquals("unbekannt", papa.warte("fl_fehler").get("grund").getAsString());
+        Client kind = new Client("Kind2");
+        JsonObject p = papa.warte("praesenz");
+        assertTrue(p.get("online").getAsBoolean());
+        kind.senden("{\"t\":\"fl\",\"an\":\"Papa2\",\"zeile\":\"\u00a7fl1 j abc\"}");
+        JsonObject fl = papa.warte("fl");
+        assertEquals("Kind2", fl.get("von").getAsString());
+        assertTrue(fl.get("zeile").getAsString().endsWith("j abc"));
+        kind.zu();
+        assertFalse(papa.warte("praesenz").get("online").getAsBoolean());
+    }
 }

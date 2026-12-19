@@ -30,7 +30,8 @@ public final class FamilyLink {
     public static void initialisieren(Path ordner) {
         datei = new JsonDatei<>(ordner.resolve("familylink.json"), FamilyLinkDaten.class, FamilyLinkDaten::new);
         daten = datei.laden().pruefen();
-        MinecraftTransport transport = new MinecraftTransport(() -> daten.flusterBefehl);
+        // Family Link läuft über den Messenger-Server (HandyMod-Relay), nicht mehr über /msg
+        de.ja45.handy.erweiterung.networking.RelayTransport transport = new de.ja45.handy.erweiterung.networking.RelayTransport();
         dienst = new FamilyLinkDienst(transport, System::currentTimeMillis, daten, FamilyLink::speichern, FamilyLink::zeigen);
         // Bis der AppStore geladen ist, gilt: nicht installiert = nicht aktiv.
         dienst.setAktiv(false);

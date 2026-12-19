@@ -926,7 +926,9 @@ public final class ErweiterungClientTest implements FabricClientGameTest {
             ctx.waitTicks(5);
             pruefen("Hand: /handyhand an", ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.hand.HandHalter.an()));
 
-            // 6) Einladungscode per Befehl /fam
+            // 6) Family Link läuft über den Messenger-Server: Relay starten und verbinden
+            relayStarten(ctx);
+            // Einladungscode per Befehl /fam
             boolean vorherKeinCode = FamilyLink.dienst().aktuelleEinladung().isEmpty();
             ctx.runOnClient(mc -> mc.player.connection.sendCommand("fam"));
             ctx.waitTicks(10);
@@ -1216,15 +1218,36 @@ public final class ErweiterungClientTest implements FabricClientGameTest {
         return java.util.Base64.getEncoder().encodeToString(out.toByteArray());
     }
 
-    private void messengerTest(ClientGameTestContext ctx, TestSingleplayerContext welt,
-            String relayJar) {
-        Process relay = null;
+    private Process relayProzess;
+
+    /** Startet den Relay im Testmodus (falls HANDY_RELAY_JAR gesetzt) und verbindet das Handy. */
+    private void relayStarten(ClientGameTestContext ctx) {
+        String relayJar = System.getenv("HANDY_RELAY_JAR");
+        if (relayJar == null || relayProzess != null) {
+            return;
+        }
         try {
             java.nio.file.Path daten = java.nio.file.Files.createTempDirectory("relay");
-            relay = new ProcessBuilder(java.nio.file.Path.of(System.getProperty("java.home"), "bin", "java").toString(), "-jar", relayJar,
-                    "--offline", "--port", "25591", "--daten", daten.toString()).redirectErrorStream(true)
+            relayProzess = new ProcessBuilder(java.nio.file.Path.of(System.getProperty("java.home"), "bin", "java").toString(), "-jar",
+                    relayJar, "--offline", "--port", "25591", "--daten", daten.toString()).redirectErrorStream(true)
                     .redirectOutput(daten.resolve("log.txt").toFile()).start();
             Thread.sleep(2500);
+        } catch (Exception e) {
+            pruefen("Relay startet (" + e + ")", false);
+            return;
+        }
+        ctx.runOnClient(mc -> de.ja45.handy.erweiterung.messenger.Relay.serverSetzen("ws://127.0.0.1:25591"));
+        for (int i = 0; i < 40 && !ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.messenger.Relay.angemeldet()); i++) {
+            ctx.waitTicks(5);
+        }
+        pruefen("Relay verbunden (für Family Link)", ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.messenger.Relay.angemeldet()));
+    }
+
+    private void messengerTest(ClientGameTestContext ctx, TestSingleplayerContext welt,
+            String relayJar) {
+        relayStarten(ctx);
+        Process relay = relayProzess;
+        try {
             String adresse = "ws://127.0.0.1:25591";
             String ich = ctx.computeOnClient(mc -> mc.getUser().getName());
             ctx.runOnClient(mc -> {
@@ -1395,14 +1418,23 @@ public final class ErweiterungClientTest implements FabricClientGameTest {
             ctx.takeScreenshot("snap_12_startbildschirm");
             pruefen("Messenger: ersetzt die Nachrichten-App", ctx.computeOnClient(mc ->
                     de.ja45.handy.erweiterung.ui.NeueStartSeite.sortiert().stream().anyMatch(a -> a.symbol().equals("app_messenger"))));
-            ctx.runOnClient(mc -> de.ja45.handy.erweiterung.messenger.Relay.serverSetzen(""));
+            // Family Link geht über den Relay statt /msg
+            pruefen("Family Link: eigener Name kommt vom Messenger-Server", ich.equals(ctx.computeOnClient(mc ->
+                    new de.ja45.handy.erweiterung.networking.RelayTransport().meinName())));
+            ctx.runOnClient(mc -> new de.ja45.handy.erweiterung.networking.RelayTransport().senden("Max", "§fl-test"));
+            ctx.waitTicks(5);
+            var fl = max.warte("fl");
+            pruefen("Family Link: Protokollzeile kommt über den Relay an", fl != null && fl.get("zeile").getAsString().equals("§fl-test")
+                    && fl.get("von").getAsString().equals(ich));
             max.ws.abort();
         } catch (Exception e) {
             pruefen("Messenger-Test ohne Ausnahme (" + e + ")", false);
         } finally {
+            // Relay läuft weiter – Family Link braucht ihn danach noch; der Prozess endet mit dem Test
             if (relay != null) {
-                relay.destroy();
+                Runtime.getRuntime().addShutdownHook(new Thread(relay::destroy));
             }
+            ctx.runOnClient(mc -> de.ja45.handy.erweiterung.messenger.Relay.serverSetzen("ws://127.0.0.1:25591"));
         }
     }
 }

@@ -209,7 +209,7 @@ public final class FamilyLinkDienst {
             throw new IllegalStateException("Family Link ist nicht installiert.");
         }
         if (transport.meinName() == null) {
-            throw new IllegalStateException("Du musst auf einem Server sein, um einen Code zu erstellen.");
+            throw new IllegalStateException("Verbinde zuerst den Messenger-Server (Messenger → oben links auf dein Bitmoji).");
         }
         return einladungen.erstellen(uhr.getAsLong());
     }
@@ -225,7 +225,7 @@ public final class FamilyLinkDienst {
         }
         String ich = transport.meinName();
         if (ich == null) {
-            return "Du bist auf keinem Server.";
+            return "Nicht mit dem Messenger-Server verbunden.";
         }
         if (verwalterName == null || !Protokoll.gueltigerName(verwalterName.trim())) {
             return "Ungültiger Spielername.";

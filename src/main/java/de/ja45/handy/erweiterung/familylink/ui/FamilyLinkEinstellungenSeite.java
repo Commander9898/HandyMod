@@ -25,33 +25,12 @@ public final class FamilyLinkEinstellungenSeite implements Seite {
         int b = z.b - 2 * Bausteine.RAND;
         int y = scroll.beginnen(z, oben);
 
-        y = Bausteine.abschnitt(z, "Private Nachrichten", y + 2);
-        y = Bausteine.absatz(z, "Family Link schickt unsichtbare /msg-Nachrichten. Falls dein Server einen anderen "
-                + "Befehl nutzt, wähle ihn hier:", x + 4, y, b - 8, Farben.TEXT_GRAU) + 4;
-        int px = x;
-        for (String bef : BEFEHLE) {
-            String t = "/" + bef;
-            int w = Bausteine.pillenBreite(z, t);
-            if (px + w > x + b) {
-                px = x;
-                y += 18;
-            }
-            boolean aktiv = bef.equals(d.daten().flusterBefehl);
-            Bausteine.pille(z, px, y, t, aktiv ? Farben.BLAU : Farben.FLAECHE, aktiv ? Farben.WEISS : Farben.TEXT, null);
-            scroll.klickbar(z, px, y, w, 14, () -> d.flusterBefehlSetzen(bef));
-            px += w + 4;
-        }
-        y += 18;
-        boolean eigener = true;
-        for (String bef : BEFEHLE) {
-            if (bef.equals(d.daten().flusterBefehl)) {
-                eigener = false;
-            }
-        }
-        if (eigener) {
-            y = Bausteine.absatz(z, "Eigener Befehl: /" + d.daten().flusterBefehl, x + 4, y, b - 8, Farben.BLAU) + 2;
-        }
-        y = Bausteine.absatz(z, "Anderer Befehl: /fam befehl <name>", x + 4, y, b - 8, Farben.mitAlpha(Farben.TEXT_GRAU, 0xB0)) + 6;
+        y = Bausteine.abschnitt(z, "Übertragung", y + 2);
+        String server = de.ja45.handy.erweiterung.messenger.Relay.daten().server;
+        String info = de.ja45.handy.erweiterung.messenger.Relay.angemeldet()
+                ? "Family Link läuft über den Messenger-Server (" + server + "). Es werden keine /msg-Nachrichten verschickt."
+                : "Family Link braucht den Messenger-Server. Trag ihn im Messenger ein (oben links auf dein Bitmoji tippen).";
+        y = Bausteine.absatz(z, info, x + 4, y, b - 8, de.ja45.handy.erweiterung.messenger.Relay.angemeldet() ? Farben.TEXT_GRAU : Farben.ROT) + 6;
 
         y = Bausteine.abschnitt(z, "Verbindung", y);
         Bausteine.karte(z, x, y, b, 44);

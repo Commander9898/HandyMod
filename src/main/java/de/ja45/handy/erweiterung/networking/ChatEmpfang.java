@@ -1,6 +1,5 @@
 package de.ja45.handy.erweiterung.networking;
 
-import de.ja45.handy.erweiterung.familylink.FamilyLink;
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.PlayerChatMessage;
@@ -26,8 +25,8 @@ public final class ChatEmpfang {
             if (!Protokoll.siehtAusWieFamilyLink(text)) {
                 return true;
             }
-            String bestaetigt = sender != null ? sender.name() : null;
-            return !FamilyLink.verarbeiten(text, bestaetigt);
+            // Family Link läuft über den Messenger-Server. Alte /msg-Zeilen (z. B. von älteren Versionen) nur ausblenden.
+            return false;
         });
         ClientReceiveMessageEvents.ALLOW_GAME.register((message, overlay) -> {
             if (overlay) {
@@ -37,7 +36,7 @@ public final class ChatEmpfang {
             if (!Protokoll.siehtAusWieFamilyLink(text)) {
                 return true;
             }
-            return !FamilyLink.verarbeiten(text, null);
+            return false;
         });
     }
 

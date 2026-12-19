@@ -147,6 +147,8 @@ public final class RelayServer {
         final String serverId;
         String uuid;
         String name;
+        /** Namen (klein), deren Online-Status diese Sitzung wissen will (Family-Link-Verbindungen). */
+        final Set<String> beobachtet = ConcurrentHashMap.newKeySet();
         private final LinkedBlockingQueue<String> ausgang = new LinkedBlockingQueue<>(2000);
         private long fensterStart;
         private int fensterAnzahl;
@@ -258,6 +260,7 @@ public final class RelayServer {
             o.addProperty("name", s.name);
             o.addProperty("online", false);
             anFreunde(s.uuid, o);
+            praesenzMelden(s.name, false);
         }
     }
 
@@ -293,6 +296,8 @@ public final class RelayServer {
             case "story_holen" -> storyHolen(s, str(o, "id"));
             case "story_gesehen" -> storyGesehen(s, str(o, "id"));
             case "story_loeschen" -> storyLoeschen(s, str(o, "id"));
+            case "fl" -> familyLink(s, o);
+            case "beobachten" -> beobachten(s, o);
             default -> fehler(s, "Unbekannt: " + t);
         }
     }
@@ -349,6 +354,7 @@ public final class RelayServer {
         on.addProperty("name", s.name);
         on.addProperty("online", true);
         anFreunde(s.uuid, on);
+        praesenzMelden(s.name, true);
         // eigene, noch gemerkte Freigaben (Family Link) erneut prüfen
         pruefeAutomatisch(s.uuid);
     }
@@ -764,6 +770,71 @@ public final class RelayServer {
         o.addProperty("id", id);
         s.senden(o);
         anFreunde(s.uuid, o);
+    }
+
+    // ------------------------------------------------------------------ Family Link
+
+    /**
+     * Family-Link-Protokollzeilen (verschlüsselt/signiert von der Mod selbst). Gehen an jeden angemeldeten Spieler,
+     * auch ohne Freundschaft – sonst könnte man einem Code-Beitritt nie zustimmen. Absender ist von Mojang bestätigt.
+     */
+    private void familyLink(Sitzung s, JsonObject o) {
+        String an = str(o, "an");
+        String zeile = str(o, "zeile");
+        if (an == null || zeile == null || zeile.length() > 600) {
+            return;
+        }
+        Speicher.Benutzer ziel;
+        synchronized (this) {
+            ziel = speicher.perName(an);
+        }
+        Sitzung zs = ziel == null ? null : online.get(ziel.uuid);
+        if (zs == null) {
+            JsonObject f = obj("fl_fehler");
+            f.addProperty("an", an);
+            f.addProperty("grund", ziel == null ? "unbekannt" : "offline");
+            s.senden(f);
+            return;
+        }
+        JsonObject n = obj("fl");
+        n.addProperty("von", s.name);
+        n.addProperty("zeile", zeile);
+        zs.senden(n);
+    }
+
+    private void beobachten(Sitzung s, JsonObject o) {
+        s.beobachtet.clear();
+        if (!o.has("namen")) {
+            return;
+        }
+        int n = 0;
+        for (JsonElement e : o.getAsJsonArray("namen")) {
+            String name = e.getAsString();
+            if (!NAME.matcher(name).matches() || n++ >= 100) {
+                continue;
+            }
+            s.beobachtet.add(name.toLowerCase(java.util.Locale.ROOT));
+            Speicher.Benutzer b;
+            synchronized (this) {
+                b = speicher.perName(name);
+            }
+            JsonObject p = obj("praesenz");
+            p.addProperty("name", b != null && b.name != null ? b.name : name);
+            p.addProperty("online", b != null && online.containsKey(b.uuid));
+            s.senden(p);
+        }
+    }
+
+    private void praesenzMelden(String name, boolean on) {
+        String klein = name.toLowerCase(java.util.Locale.ROOT);
+        JsonObject p = obj("praesenz");
+        p.addProperty("name", name);
+        p.addProperty("online", on);
+        for (Sitzung x : online.values()) {
+            if (x.beobachtet.contains(klein)) {
+                x.senden(p);
+            }
+        }
     }
 
     // ------------------------------------------------------------------ Helfer

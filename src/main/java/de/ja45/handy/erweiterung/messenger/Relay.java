@@ -68,6 +68,7 @@ public final class Relay {
     private static List<String> gesendet = List.of();
     private static final Map<String, Story> STORYS = new LinkedHashMap<>();
     private static final Map<String, Long> TIPPT = new HashMap<>();
+    private static final Map<String, Boolean> PRAESENZ = new java.util.concurrent.ConcurrentHashMap<>();
     private static final Map<String, Long> ICH_TIPPE = new HashMap<>();
     /** Gerade offener Chat – dort gibt es keine Mitteilung, sondern gleich „gelesen“. */
     private static volatile String offenerChat;
@@ -157,6 +158,19 @@ public final class Relay {
     }
 
     /** Wird jedes Bild aufgerufen, solange ein Chat zu sehen ist. */
+    /** Online-Status eines beobachteten Spielers (Family Link) oder null, wenn unbekannt. */
+    public static Boolean praesenz(String name) {
+        return PRAESENZ.get(name.toLowerCase(Locale.ROOT));
+    }
+
+    /** Family-Link-Protokollzeile über den Relay schicken. */
+    public static void familyLinkSenden(String an, String zeile) {
+        JsonObject o = obj("fl");
+        o.addProperty("an", an);
+        o.addProperty("zeile", zeile);
+        senden(o);
+    }
+
     public static void offenerChat(String name) {
         offenerChat = name == null ? null : name.toLowerCase(Locale.ROOT);
         offenerBis = name == null ? 0 : System.currentTimeMillis() + 500;
@@ -369,6 +383,7 @@ public final class Relay {
         switch (t) {
             case "willkommen" -> {
                 ich = str(o, "name");
+                PRAESENZ.clear();
                 ichSkin = str(o, "skin");
                 zustand = Zustand.ANGEMELDET;
                 fehler = null;
@@ -435,6 +450,9 @@ public final class Relay {
                     STORYS.put(str(o, "id"), new Story(str(o, "id"), str(o, "von"), o.get("zeit").getAsLong(), str(o, "text"), g));
                 }
             }
+            case "fl" -> de.ja45.handy.erweiterung.familylink.FamilyLink.verarbeiten(str(o, "zeile"), str(o, "von"));
+            case "praesenz" -> PRAESENZ.put(str(o, "name").toLowerCase(Locale.ROOT), o.get("online").getAsBoolean());
+            case "fl_fehler" -> PRAESENZ.put(str(o, "an").toLowerCase(Locale.ROOT), false);
             case "story_weg" -> {
                 synchronized (Relay.class) {
                     STORYS.remove(str(o, "id"));
@@ -719,6 +737,9 @@ public final class Relay {
         namen.forEach(a::add);
         o.add("namen", a);
         senden(o);
+        JsonObject b = obj("beobachten");
+        b.add("namen", a.deepCopy());
+        senden(b);
     }
 
     static void senden(JsonObject o) {

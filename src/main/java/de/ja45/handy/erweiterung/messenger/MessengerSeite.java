@@ -231,11 +231,7 @@ public final class MessengerSeite implements Seite {
             }
             ry += h;
         }
-        // alter Server-Chat
         ry += 6;
-        z.text("Server-Chat (/msg) öffnen ›", x + 4, ry, BLAU);
-        chatRolle.klickbar(z, x, ry - 3, b, 14, () -> HandyIntegration.oeffnen(new de.ja45.handy.mod.ui.seiten.ChatListeSeite()));
-        ry += 16;
         chatRolle.beenden(z, ry);
     }
 

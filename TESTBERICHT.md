@@ -3,7 +3,7 @@
 Zwei Testebenen, beide grün:
 
 - **73 JUnit-Tests** (`./gradlew test`) für die gesamte Logik, darunter eine Simulation eines Servers mit mehreren Clients. Hier läuft echter Nachrichtenaustausch zwischen zwei bis drei Spielern.
-- **122 Prüfungen im In-Game-Test** (`./gradlew runClientGameTest`): echter Minecraft-1.21.11-Client mit HandyMod 0.3.0 und dieser Erweiterung, Testwelt, Screenshots in `screenshots/`.
+- **125 Prüfungen im In-Game-Test** (`./gradlew runClientGameTest`): echter Minecraft-1.21.11-Client mit HandyMod 0.3.0 und dieser Erweiterung, Testwelt, Screenshots in `screenshots/`.
 
 ## Abdeckung deiner Testliste
 
@@ -138,3 +138,10 @@ Siehe `kompiliert/ingame-testergebnis.txt`.
 | Filter im Sucher (Shader) und im gespeicherten Foto (CPU) gleich | In-Game: Nether-Foto ist rot | ✅ |
 | Selfie-Zubehör sitzt auf dem Kopf | Screenshots `snap_06`, `snap_07` | ✅ |
 | Echte Mojang-Anmeldung | nicht automatisch prüfbar (Testkonto ist offline) | ⚠️ |
+
+## Family Link über den Relay (0.5.1)
+
+| Prüfung | Wo | Ergebnis |
+|---|---|---|
+| Family-Link-Zeilen ohne Freundschaft zustellbar, Online-Status beobachten | JUnit `RelayServerTest.familyLinkOhneFreundschaftUndPraesenz` | ✅ |
+| Im Spiel: Name vom Relay, Zeile kommt beim anderen an, /fam-Code mit Relay | In-Game | ✅ |

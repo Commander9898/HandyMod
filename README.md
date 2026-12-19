@@ -94,6 +94,7 @@ Drei Seiten – wischen oder unten antippen: **Chat** links, **Kamera** in der M
 - **Kamera:** Farbfilter (S/W, Sepia, Warm, Kalt, Neon), Minecraft-Effekte (Unterwasser, Nether-Glut, Nachtsicht, Retro-Pixel), Selfie-Zubehör (Zylinder, Sonnenbrille, Krone), Sticker, Text und Uhrzeit/Koordinaten. Was im Sucher zu sehen ist, steht genau so im Foto. Fotos landen in der eigenen **Galerie** des Messengers.
 - **Karte:** Freunde, die ihren Standort teilen, mit Entfernung und Koordinaten. Teilen ist freiwillig und standardmäßig aus; im **Geistmodus** bist du unsichtbar.
 - Läuft über den eigenen **HandyMod-Relay** (siehe `relay/ANLEITUNG.md`). Anmeldung über das Minecraft-Konto wie bei einem Server.
+- **Alles läuft über den Relay – es werden keine /msg-Nachrichten mehr verschickt**, auch Family Link nicht. Family Link braucht deshalb den Messenger-Server.
 - Anrufe kommen in einem späteren Schritt.
 
 ## Spotify (neu)
