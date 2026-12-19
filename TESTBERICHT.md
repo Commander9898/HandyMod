@@ -3,7 +3,7 @@
 Zwei Testebenen, beide grün:
 
 - **73 JUnit-Tests** (`./gradlew test`) für die gesamte Logik, darunter eine Simulation eines Servers mit mehreren Clients. Hier läuft echter Nachrichtenaustausch zwischen zwei bis drei Spielern.
-- **106 Prüfungen im In-Game-Test** (`./gradlew runClientGameTest`): echter Minecraft-1.21.11-Client mit HandyMod 0.3.0 und dieser Erweiterung, Testwelt, Screenshots in `screenshots/`.
+- **122 Prüfungen im In-Game-Test** (`./gradlew runClientGameTest`): echter Minecraft-1.21.11-Client mit HandyMod 0.3.0 und dieser Erweiterung, Testwelt, Screenshots in `screenshots/`.
 
 ## Abdeckung deiner Testliste
 
@@ -125,3 +125,16 @@ Siehe `kompiliert/ingame-testergebnis.txt`.
 | Fenstertitel (Windows), playerctl-Zeile, dbus-send-Antwort auslesen | JUnit `SpotifyStandTest` | ✅ |
 | Lied, Cover, Weiter, Pause über einen nachgebauten Spotify-MPRIS-Dienst mit echtem playerctl | In-Game (`HANDY_MPRIS=1`), `spotify_01_app`, `spotify_02_sperrbildschirm`, `spotify_03_pause` | ✅ |
 | Windows-Fensterabfrage (JNA) | nur kompiliert – hier gibt es kein Windows | ⚠️ ungetestet |
+
+## Messenger und Relay (0.5.0)
+
+| Prüfung | Wo | Ergebnis |
+|---|---|---|
+| WebSocket-Handshake, große Nachrichten in mehreren Rahmen, Statusseite | JUnit `RelayServerTest` | ✅ |
+| Freundschaft nur mit Annahme, Family Link nur gegenseitig, Nachrichten nur an Freunde | JUnit `RelayServerTest` | ✅ |
+| Offline-Warteschlange, „Zugestellt“, „Geöffnet“, „tippt“, Neustart behält Daten | JUnit `RelayServerTest` | ✅ |
+| Standort nur an Freunde, Geistmodus, Storys mit Zuschauern | JUnit `RelayServerTest` | ✅ |
+| Im Spiel: Verbinden, Anfrage annehmen, Chat in beide Richtungen, Snap empfangen und senden, Story posten/ansehen | In-Game mit echtem Relay-Prozess und Test-Freund, `snap_00` … `snap_12` | ✅ |
+| Filter im Sucher (Shader) und im gespeicherten Foto (CPU) gleich | In-Game: Nether-Foto ist rot | ✅ |
+| Selfie-Zubehör sitzt auf dem Kopf | Screenshots `snap_06`, `snap_07` | ✅ |
+| Echte Mojang-Anmeldung | nicht automatisch prüfbar (Testkonto ist offline) | ⚠️ |

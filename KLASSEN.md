@@ -122,3 +122,25 @@ Alle Klassen liegen im Paket `de.ja45.handy.erweiterung` und gehören zur Erweit
 | `werkzeuge/uhr/UhrSeite.java` | 203 | Uhr-App mit den Reitern Wecker, Stoppuhr und Timer. |
 | `werkzeuge/uhr/Wecker.java` | 41 | Ein Wecker zur Spielzeit oder echten Zeit; Umrechnung in Minecraft-Ticks. |
 | `werkzeuge/uhr/WeckerSeite.java` | 123 | Wecker anlegen, ändern oder löschen. |
+
+## Messenger
+
+| Datei | Zeilen | Zweck |
+|---|---|---|
+| `messenger/Relay.java` | 755 | Verbindung zum Relay (WebSocket), Anmeldung über Mojang, Chats, Freunde, Storys, Standort. |
+| `messenger/MessengerSeite.java` | 760 | Messenger mit den drei Seiten Chat, Kamera und Karte (wischen). |
+| `messenger/ChatSeite.java` | 211 | Einzelner Chat mit Snaps, „Zugestellt/Geöffnet“ und „tippt …“. |
+| `messenger/SnapKamera.java` | 328 | Kamera mit Filtern, Zubehör, Stickern und Text; rechnet alles ins gespeicherte Foto ein. |
+| `messenger/Filter.java` | 160 | Kamerafilter: Shader-Pipelines für den Sucher und dieselbe Rechnung auf der CPU. |
+| `messenger/Bitmoji.java` | 101 | Kopf und ganze Figur aus dem Minecraft-Skin. |
+| `messenger/Bilder.java` | 114 | Fotos als Texturen, Sticker als Pixelfelder. |
+| `messenger/Pixelschrift.java` | 118 | Minecraft-Schrift auf Fotos schreiben. |
+| `messenger/FotoSeite.java` | 188 | Foto ansehen, an Freunde senden, als Story posten, löschen. |
+| `messenger/GalerieSeite.java` | 59 | Eigene Galerie des Messengers. |
+| `messenger/StorySeite.java` | 115 | Storys ansehen, eigene mit Zuschauern. |
+| `messenger/FreundeSeite.java` | 123 | Freunde hinzufügen, Anfragen annehmen/ablehnen, entfernen. |
+| `messenger/MessengerEinstellungenSeite.java` | 102 | Server-Adresse, Standort teilen, Geistmodus. |
+| `messenger/MessengerDaten.java` | 52 | messenger.json: Server, Freigaben, Chats. |
+| `messenger/Freund.java` | 13 | Freund mit Skin, Online-Status und geteiltem Standort. |
+
+Der Relay-Server liegt in `relay/` (eigenes Gradle-Projekt, `./gradlew -p relay build`).

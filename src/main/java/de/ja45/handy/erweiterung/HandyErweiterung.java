@@ -46,6 +46,7 @@ public final class HandyErweiterung implements ClientModInitializer {
         Bestwerte.initialisieren(ordner);
         de.ja45.handy.erweiterung.hand.HandHalter.initialisieren(ordner);
         de.ja45.handy.erweiterung.werkzeuge.uhr.Uhr.initialisieren(ordner);
+        de.ja45.handy.erweiterung.messenger.Relay.initialisieren(ordner);
         de.ja45.handy.erweiterung.spotify.Spotify.starten();
         de.ja45.handy.erweiterung.ui.NeueStartSeite.initialisieren(ordner);
         de.ja45.handy.erweiterung.werkzeuge.karte.Karte.initialisieren(ordner);
@@ -61,6 +62,7 @@ public final class HandyErweiterung implements ClientModInitializer {
             de.ja45.handy.erweiterung.musik.Musik.tick();
             de.ja45.handy.erweiterung.taschenlampe.Taschenlampe.tick();
             de.ja45.handy.erweiterung.werkzeuge.uhr.Uhr.tick();
+            de.ja45.handy.erweiterung.messenger.Relay.tick();
             nachrichtenVerbinden();
         });
         StatusAnzeige.registrieren();

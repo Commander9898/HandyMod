@@ -1,0 +1,755 @@
+package de.ja45.handy.erweiterung.messenger;
+
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import de.ja45.handy.erweiterung.HandyErweiterung;
+import de.ja45.handy.erweiterung.familylink.FamilyLink;
+import de.ja45.handy.erweiterung.familylink.Verbindung;
+import de.ja45.handy.erweiterung.integration.HandyIntegration;
+import de.ja45.handy.erweiterung.mitteilungen.Mitteilungen;
+import de.ja45.handy.erweiterung.storage.JsonDatei;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.WebSocket;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.Base64;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.CompletionStage;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
+import net.minecraft.client.Minecraft;
+
+/**
+ * Verbindung zum HandyMod-Relay. Anmeldung wie bei einem Minecraft-Server: Das Handy meldet sich mit deinem
+ * Minecraft-Konto bei Mojang an (dein Zugangsschlüssel geht nur an Mojang, nie an den Relay), der Relay prüft das.
+ */
+public final class Relay {
+    public enum Zustand { AUS, VERBINDET, ANGEMELDET, FEHLER }
+
+    public record Story(String id, String von, long zeit, String text, List<String> gesehen) {
+    }
+
+    private static final ScheduledExecutorService TAKT = Executors.newSingleThreadScheduledExecutor(r -> {
+        Thread t = new Thread(r, "HandyMod-Relay");
+        t.setDaemon(true);
+        return t;
+    });
+
+    private static JsonDatei<MessengerDaten> datei;
+    private static MessengerDaten daten = new MessengerDaten();
+    private static Path ordner;
+
+    private static volatile WebSocket ws;
+    private static volatile Zustand zustand = Zustand.AUS;
+    private static volatile String fehler;
+    private static volatile String ich;
+    private static int versuch;
+    private static long naechsterVersuch;
+    private static long letzterStandort;
+    private static long letzterPing;
+    private static String letzteAuto = "";
+    private static long letzteAutoPruefung;
+    private static volatile String ichSkin;
+
+    private static List<Freund> freunde = List.of();
+    private static List<Freund> anfragen = List.of();
+    private static List<String> gesendet = List.of();
+    private static final Map<String, Story> STORYS = new LinkedHashMap<>();
+    private static final Map<String, Long> TIPPT = new HashMap<>();
+    private static final Map<String, Long> ICH_TIPPE = new HashMap<>();
+    /** Gerade offener Chat – dort gibt es keine Mitteilung, sondern gleich „gelesen“. */
+    private static volatile String offenerChat;
+
+    private Relay() {
+    }
+
+    public static void initialisieren(Path basis) {
+        ordner = basis.resolve("messenger");
+        try {
+            Files.createDirectories(ordner.resolve("bilder"));
+            Files.createDirectories(ordner.resolve("galerie"));
+            Files.createDirectories(ordner.resolve("stories"));
+        } catch (Exception e) {
+            HandyErweiterung.LOG.warn("[HandyErweiterung] Messenger-Ordner fehlt", e);
+        }
+        datei = new JsonDatei<>(ordner.resolve("messenger.json"), MessengerDaten.class, MessengerDaten::new);
+        daten = datei.laden().pruefen();
+    }
+
+    public static Path ordner() {
+        return ordner;
+    }
+
+    public static MessengerDaten daten() {
+        return daten;
+    }
+
+    public static synchronized void speichern() {
+        if (datei != null) {
+            datei.speichern(daten);
+        }
+    }
+
+    // ------------------------------------------------------------------ Zustand
+
+    public static Zustand zustand() {
+        return zustand;
+    }
+
+    public static String fehler() {
+        return fehler;
+    }
+
+    public static String ich() {
+        return ich;
+    }
+
+    public static String ichSkin() {
+        return ichSkin;
+    }
+
+    public static boolean angemeldet() {
+        return zustand == Zustand.ANGEMELDET;
+    }
+
+    public static List<Freund> freunde() {
+        return freunde;
+    }
+
+    public static List<Freund> anfragen() {
+        return anfragen;
+    }
+
+    public static List<String> gesendeteAnfragen() {
+        return gesendet;
+    }
+
+    public static Freund freund(String name) {
+        for (Freund f : freunde) {
+            if (f.name().equalsIgnoreCase(name)) {
+                return f;
+            }
+        }
+        return null;
+    }
+
+    public static synchronized List<Story> storys() {
+        List<Story> l = new ArrayList<>(STORYS.values());
+        l.sort((a, b) -> Long.compare(b.zeit(), a.zeit()));
+        return l;
+    }
+
+    public static boolean tippt(String name) {
+        Long bis = TIPPT.get(name.toLowerCase(Locale.ROOT));
+        return bis != null && bis > System.currentTimeMillis();
+    }
+
+    /** Wird jedes Bild aufgerufen, solange ein Chat zu sehen ist. */
+    public static void offenerChat(String name) {
+        offenerChat = name == null ? null : name.toLowerCase(Locale.ROOT);
+        offenerBis = name == null ? 0 : System.currentTimeMillis() + 500;
+    }
+
+    private static volatile long offenerBis;
+
+    // ------------------------------------------------------------------ Verbinden
+
+    public static void serverSetzen(String adresse) {
+        daten.server = adresse == null ? "" : adresse.trim();
+        speichern();
+        trennen();
+        fehler = null;
+        versuch = 0;
+        naechsterVersuch = 0;
+    }
+
+    public static void trennen() {
+        WebSocket w = ws;
+        ws = null;
+        if (w != null) {
+            w.abort();
+        }
+        zustand = Zustand.AUS;
+    }
+
+    /** Jeden Client-Tick: (wieder) verbinden, Standort teilen, Ping. */
+    public static void tick() {
+        long jetzt = System.currentTimeMillis();
+        if (daten.server.isEmpty()) {
+            return;
+        }
+        if (ws == null && zustand != Zustand.VERBINDET && jetzt >= naechsterVersuch) {
+            verbinden();
+        }
+        if (zustand != Zustand.ANGEMELDET) {
+            return;
+        }
+        if (jetzt - letzterPing > 25_000) {
+            letzterPing = jetzt;
+            senden(obj("ping"));
+        }
+        Minecraft mc = Minecraft.getInstance();
+        if (daten.standortTeilen && !daten.geist && mc.player != null && jetzt - letzterStandort > 4000) {
+            letzterStandort = jetzt;
+            JsonObject o = obj("standort");
+            o.addProperty("x", Math.round(mc.player.getX() * 10) / 10.0);
+            o.addProperty("y", Math.round(mc.player.getY() * 10) / 10.0);
+            o.addProperty("z", Math.round(mc.player.getZ() * 10) / 10.0);
+            o.addProperty("dim", mc.player.level().dimension().identifier().toString());
+            o.addProperty("welt", welt());
+            senden(o);
+        }
+        if (jetzt - letzteAutoPruefung > 20_000) {
+            letzteAutoPruefung = jetzt;
+            automatischSchicken(false);
+        }
+    }
+
+    /** Kennung der Welt, damit Koordinaten nur verglichen werden, wenn ihr am selben Ort spielt. */
+    public static String welt() {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.getCurrentServer() != null) {
+            return mc.getCurrentServer().ip.toLowerCase(Locale.ROOT);
+        }
+        if (mc.getSingleplayerServer() != null) {
+            return "einzelspieler:" + mc.getSingleplayerServer().getWorldData().getLevelName();
+        }
+        return "";
+    }
+
+    private static void verbinden() {
+        String adresse = daten.server;
+        if (!adresse.contains("://")) {
+            adresse = "ws://" + adresse;
+        }
+        if (!adresse.matches("(?i)wss?://[^/\\s]+(:\\d+)?(/.*)?")) {
+            fehler = "Adresse muss so aussehen: ws://server:25580";
+            zustand = Zustand.FEHLER;
+            naechsterVersuch = Long.MAX_VALUE;
+            return;
+        }
+        zustand = Zustand.VERBINDET;
+        fehler = null;
+        URI uri = URI.create(adresse);
+        HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(6)).build().newWebSocketBuilder()
+                .connectTimeout(Duration.ofSeconds(6)).buildAsync(uri, new Hoerer())
+                .whenComplete((w, e) -> {
+                    if (e != null) {
+                        verloren("Server nicht erreichbar");
+                    } else {
+                        ws = w;
+                    }
+                });
+    }
+
+    private static void verloren(String grund) {
+        ws = null;
+        if (zustand == Zustand.ANGEMELDET || zustand == Zustand.VERBINDET) {
+            zustand = Zustand.FEHLER;
+        }
+        if (fehler == null) {
+            fehler = grund;
+        }
+        versuch = Math.min(versuch + 1, 6);
+        naechsterVersuch = System.currentTimeMillis() + Math.min(60_000, 2500L << versuch);
+    }
+
+    private static final class Hoerer implements WebSocket.Listener {
+        private final StringBuilder teil = new StringBuilder();
+
+        @Override
+        public CompletionStage<?> onText(WebSocket w, CharSequence data, boolean last) {
+            teil.append(data);
+            if (last) {
+                String text = teil.toString();
+                teil.setLength(0);
+                try {
+                    JsonObject o = JsonParser.parseString(text).getAsJsonObject();
+                    vorverarbeiten(w, o);
+                } catch (Exception e) {
+                    HandyErweiterung.LOG.warn("[HandyErweiterung] Relay: kaputte Nachricht", e);
+                }
+            }
+            w.request(1);
+            return null;
+        }
+
+        @Override
+        public CompletionStage<?> onClose(WebSocket w, int code, String reason) {
+            if (w == ws || ws == null) {
+                verloren("Verbindung getrennt");
+            }
+            return null;
+        }
+
+        @Override
+        public void onError(WebSocket w, Throwable error) {
+            if (w == ws || ws == null) {
+                verloren("Verbindung unterbrochen");
+            }
+        }
+    }
+
+    /** Läuft im Netzwerk-Thread: Anmeldung und Bilder; der Rest geht in den Spiel-Thread. */
+    private static void vorverarbeiten(WebSocket w, JsonObject o) {
+        String t = str(o, "t");
+        if ("hallo".equals(t)) {
+            boolean offline = o.has("offline") && o.get("offline").getAsBoolean();
+            anmelden(w, str(o, "serverId"), offline);
+            return;
+        }
+        if ("nachricht".equals(t) && o.has("bild")) {
+            String datei = bildSpeichern("bilder", str(o, "id"), str(o, "bild"));
+            o.remove("bild");
+            if (datei != null) {
+                o.addProperty("bilddatei", datei);
+            }
+        }
+        if ("story_bild".equals(t)) {
+            bildSpeichern("stories", str(o, "id"), str(o, "bild"));
+            return;
+        }
+        Minecraft.getInstance().execute(() -> verarbeiten(o));
+    }
+
+    private static void anmelden(WebSocket w, String serverId, boolean offlineServer) {
+        Minecraft mc = Minecraft.getInstance();
+        var user = mc.getUser();
+        try {
+            if (!offlineServer) {
+                mc.services().sessionService().joinServer(user.getProfileId(), user.getAccessToken(), serverId);
+            }
+        } catch (Exception e) {
+            fehler = "Mojang-Anmeldung fehlgeschlagen – ist dein Minecraft-Konto angemeldet?";
+            w.abort();
+            return;
+        }
+        JsonObject login = obj("login");
+        login.addProperty("name", user.getName());
+        login.addProperty("protokoll", 1);
+        w.sendText(login.toString(), true);
+    }
+
+    private static String bildSpeichern(String unterordner, String id, String base64) {
+        if (id == null || base64 == null || ordner == null) {
+            return null;
+        }
+        try {
+            String name = id.replaceAll("[^A-Za-z0-9_-]", "") + ".png";
+            byte[] bytes = Base64.getDecoder().decode(base64);
+            if (bytes.length < 8 || bytes[0] != (byte) 0x89 || bytes[1] != 'P') {
+                return null; // nur PNG
+            }
+            Files.write(ordner.resolve(unterordner).resolve(name), bytes);
+            return name;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    // ------------------------------------------------------------------ Eingang (Spiel-Thread)
+
+    static void verarbeiten(JsonObject o) {
+        String t = str(o, "t");
+        if (t == null) {
+            return;
+        }
+        switch (t) {
+            case "willkommen" -> {
+                ich = str(o, "name");
+                ichSkin = str(o, "skin");
+                zustand = Zustand.ANGEMELDET;
+                fehler = null;
+                versuch = 0;
+                letzteAuto = "";
+                automatischSchicken(true);
+                if (daten.geist || !daten.standortTeilen) {
+                    senden(obj("standort_aus"));
+                }
+                wartendeSenden();
+            }
+            case "fehler" -> {
+                fehler = str(o, "text");
+                Mitteilungen.hinzufuegen("Messenger", "app_messenger", "Messenger", fehler, null);
+            }
+            case "freunde" -> {
+                freunde = liste(o.getAsJsonArray("liste"));
+                anfragen = liste(o.getAsJsonArray("anfragen"));
+                List<String> g = new ArrayList<>();
+                for (Freund f : liste(o.getAsJsonArray("gesendet"))) {
+                    g.add(f.name());
+                }
+                gesendet = g;
+            }
+            case "status" -> {
+                String n = str(o, "name");
+                boolean on = o.get("online").getAsBoolean();
+                List<Freund> neu = new ArrayList<>();
+                for (Freund f : freunde) {
+                    neu.add(f.name().equalsIgnoreCase(n) ? f.mit(on, on ? f.standort() : null) : f);
+                }
+                freunde = neu;
+            }
+            case "anfrage" -> Mitteilungen.hinzufuegen("Messenger", "app_messenger", "Freundschaftsanfrage",
+                    str(o, "von") + " möchte mit dir befreundet sein.", () -> HandyIntegration.oeffnen(new FreundeSeite()));
+            case "neuer_freund" -> Mitteilungen.hinzufuegen("Messenger", "app_messenger", str(o, "name"),
+                    "Ihr seid jetzt Freunde.", () -> HandyIntegration.oeffnen(new ChatSeite(str(o, "name"))));
+            case "nachricht" -> eingang(o);
+            case "gesendet" -> statusSetzen(str(o, "id"), "gesendet");
+            case "zugestellt" -> statusSetzen(str(o, "id"), "zugestellt");
+            case "geoeffnet" -> {
+                if (o.has("ids")) {
+                    for (JsonElement e : o.getAsJsonArray("ids")) {
+                        statusSetzen(e.getAsString(), "geoeffnet");
+                    }
+                }
+            }
+            case "tippt" -> TIPPT.put(str(o, "von").toLowerCase(Locale.ROOT), System.currentTimeMillis() + 3500);
+            case "standort" -> {
+                String n = str(o, "von");
+                Freund.Standort st = o.has("aus") ? null : standort(o.getAsJsonObject("standort"));
+                List<Freund> neu = new ArrayList<>();
+                for (Freund f : freunde) {
+                    neu.add(f.name().equalsIgnoreCase(n) ? f.mit(f.online(), st) : f);
+                }
+                freunde = neu;
+            }
+            case "story" -> {
+                List<String> g = new ArrayList<>();
+                if (o.has("gesehen")) {
+                    o.getAsJsonArray("gesehen").forEach(e -> g.add(e.getAsString()));
+                }
+                synchronized (Relay.class) {
+                    STORYS.put(str(o, "id"), new Story(str(o, "id"), str(o, "von"), o.get("zeit").getAsLong(), str(o, "text"), g));
+                }
+            }
+            case "story_weg" -> {
+                synchronized (Relay.class) {
+                    STORYS.remove(str(o, "id"));
+                }
+            }
+            default -> {
+                // pong und Unbekanntes
+            }
+        }
+    }
+
+    private static List<Freund> liste(JsonArray a) {
+        if (a == null) {
+            return List.of();
+        }
+        List<Freund> l = new ArrayList<>();
+        for (JsonElement e : a) {
+            JsonObject f = e.getAsJsonObject();
+            UUID u;
+            try {
+                u = UUID.fromString(str(f, "uuid"));
+            } catch (Exception ex) {
+                u = new UUID(0, 0);
+            }
+            l.add(new Freund(str(f, "name"), u, str(f, "skin"), f.has("online") && f.get("online").getAsBoolean(),
+                    f.has("zuletzt") ? f.get("zuletzt").getAsLong() : 0, f.has("standort") ? standort(f.getAsJsonObject("standort")) : null));
+        }
+        l.sort((a1, b1) -> a1.name().compareToIgnoreCase(b1.name()));
+        return Collections.unmodifiableList(l);
+    }
+
+    private static Freund.Standort standort(JsonObject s) {
+        return new Freund.Standort(s.get("x").getAsDouble(), s.get("y").getAsDouble(), s.get("z").getAsDouble(), str(s, "dim"),
+                str(s, "welt"), s.get("zeit").getAsLong());
+    }
+
+    private static void eingang(JsonObject o) {
+        String von = str(o, "von");
+        MessengerDaten.Chat c = chat(von);
+        String id = str(o, "id");
+        for (MessengerDaten.Nachricht n : c.nachrichten) {
+            if (!n.vonMir && id.equals(n.id)) {
+                return; // doppelt
+            }
+        }
+        MessengerDaten.Nachricht n = new MessengerDaten.Nachricht();
+        n.id = id;
+        n.vonMir = false;
+        n.text = str(o, "text");
+        n.bild = str(o, "bilddatei");
+        n.zeit = o.has("zeit") ? o.get("zeit").getAsLong() : System.currentTimeMillis();
+        c.nachrichten.add(n);
+        c.zuletzt = n.zeit;
+        TIPPT.remove(von.toLowerCase(Locale.ROOT));
+        if (von.toLowerCase(Locale.ROOT).equals(offenerChat) && System.currentTimeMillis() < offenerBis) {
+            gelesenMelden(von);
+        } else {
+            c.ungelesen++;
+            Mitteilungen.hinzufuegen("Messenger", "app_messenger", von, n.bild != null && n.text == null ? "📷 hat dir einen Snap geschickt"
+                    : (n.bild != null ? "📷 " : "") + n.text, () -> HandyIntegration.oeffnen(new ChatSeite(von)));
+        }
+        while (c.nachrichten.size() > 500) {
+            c.nachrichten.remove(0);
+        }
+        speichern();
+    }
+
+    private static void statusSetzen(String id, String status) {
+        if (id == null) {
+            return;
+        }
+        List<String> rang = List.of("wartet", "gesendet", "zugestellt", "geoeffnet");
+        for (MessengerDaten.Chat c : daten.chats.values()) {
+            for (MessengerDaten.Nachricht n : c.nachrichten) {
+                if (n.vonMir && id.equals(n.id) && rang.indexOf(status) > rang.indexOf(n.status)) {
+                    n.status = status;
+                    speichern();
+                    return;
+                }
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ Ausgang
+
+    public static MessengerDaten.Chat chat(String name) {
+        return daten.chats.computeIfAbsent(name.toLowerCase(Locale.ROOT), k -> {
+            MessengerDaten.Chat c = new MessengerDaten.Chat();
+            c.name = name;
+            return c;
+        });
+    }
+
+    /** Text und/oder Bild (PNG-Datei) an einen Freund. */
+    public static void schreiben(String an, String text, Path bild) {
+        MessengerDaten.Nachricht n = new MessengerDaten.Nachricht();
+        n.id = UUID.randomUUID().toString().replace("-", "").substring(0, 16);
+        n.vonMir = true;
+        n.text = text == null || text.isBlank() ? null : text.strip();
+        n.zeit = System.currentTimeMillis();
+        if (bild != null) {
+            try {
+                Path ziel = ordner.resolve("bilder").resolve(n.id + ".png");
+                Files.copy(bild, ziel);
+                n.bild = ziel.getFileName().toString();
+            } catch (Exception e) {
+                HandyErweiterung.LOG.warn("[HandyErweiterung] Snap konnte nicht kopiert werden", e);
+            }
+        }
+        if (n.text == null && n.bild == null) {
+            return;
+        }
+        MessengerDaten.Chat c = chat(an);
+        c.nachrichten.add(n);
+        c.zuletzt = n.zeit;
+        speichern();
+        uebertragen(an, n);
+    }
+
+    private static void uebertragen(String an, MessengerDaten.Nachricht n) {
+        if (!angemeldet()) {
+            return; // bleibt „wartet“ und geht beim Anmelden raus
+        }
+        JsonObject o = obj("nachricht");
+        o.addProperty("an", an);
+        o.addProperty("id", n.id);
+        if (n.text != null) {
+            o.addProperty("text", n.text);
+        }
+        if (n.bild != null) {
+            try {
+                o.addProperty("bild", Base64.getEncoder().encodeToString(Files.readAllBytes(ordner.resolve("bilder").resolve(n.bild))));
+            } catch (Exception e) {
+                return;
+            }
+        }
+        senden(o);
+    }
+
+    private static void wartendeSenden() {
+        for (MessengerDaten.Chat c : daten.chats.values()) {
+            for (MessengerDaten.Nachricht n : c.nachrichten) {
+                if (n.vonMir && "wartet".equals(n.status)) {
+                    uebertragen(c.name, n);
+                }
+            }
+        }
+    }
+
+    /** Chat ist offen: alles als gelesen melden. */
+    public static void gelesenMelden(String von) {
+        MessengerDaten.Chat c = chat(von);
+        JsonArray ids = new JsonArray();
+        for (MessengerDaten.Nachricht n : c.nachrichten) {
+            if (!n.vonMir && !n.gesehen) {
+                n.gesehen = true;
+                ids.add(n.id);
+            }
+        }
+        c.ungelesen = 0;
+        if (!ids.isEmpty()) {
+            speichern();
+            JsonObject o = obj("gelesen");
+            o.addProperty("von", c.name);
+            o.add("ids", ids);
+            senden(o);
+        }
+    }
+
+    public static void tippe(String an) {
+        long jetzt = System.currentTimeMillis();
+        Long zuletzt = ICH_TIPPE.get(an);
+        if (zuletzt == null || jetzt - zuletzt > 2000) {
+            ICH_TIPPE.put(an, jetzt);
+            JsonObject o = obj("tippt");
+            o.addProperty("an", an);
+            senden(o);
+        }
+    }
+
+    public static void anfrageSenden(String name) {
+        JsonObject o = obj("anfrage");
+        o.addProperty("an", name.trim());
+        senden(o);
+    }
+
+    public static void annehmen(String name) {
+        JsonObject o = obj("annehmen");
+        o.addProperty("von", name);
+        senden(o);
+    }
+
+    public static void ablehnen(String name) {
+        JsonObject o = obj("ablehnen");
+        o.addProperty("von", name);
+        senden(o);
+    }
+
+    public static void entfernen(String name) {
+        JsonObject o = obj("entfernen");
+        o.addProperty("name", name);
+        senden(o);
+    }
+
+    public static void standortTeilen(boolean an) {
+        daten.standortTeilen = an;
+        speichern();
+        if (!an) {
+            senden(obj("standort_aus"));
+        }
+        letzterStandort = 0;
+    }
+
+    public static void geist(boolean an) {
+        daten.geist = an;
+        speichern();
+        if (an) {
+            senden(obj("standort_aus"));
+        }
+        letzterStandort = 0;
+    }
+
+    public static void storyPosten(Path bild, String text) {
+        try {
+            JsonObject o = obj("story");
+            o.addProperty("id", UUID.randomUUID().toString().replace("-", ""));
+            o.addProperty("bild", Base64.getEncoder().encodeToString(Files.readAllBytes(bild)));
+            if (text != null && !text.isBlank()) {
+                o.addProperty("text", text);
+            }
+            senden(o);
+        } catch (Exception e) {
+            fehler = "Story konnte nicht gelesen werden.";
+        }
+    }
+
+    public static void storyLoeschen(String id) {
+        JsonObject o = obj("story_loeschen");
+        o.addProperty("id", id);
+        senden(o);
+    }
+
+    /** Pfad zum Story-Bild; lädt es beim ersten Mal vom Server. */
+    public static Path storyBild(String id) {
+        Path p = ordner.resolve("stories").resolve(id.replaceAll("[^A-Za-z0-9_-]", "") + ".png");
+        if (!Files.exists(p) && !ANGEFORDERT.contains(id)) {
+            ANGEFORDERT.add(id);
+            JsonObject o = obj("story_holen");
+            o.addProperty("id", id);
+            senden(o);
+        }
+        return Files.exists(p) ? p : null;
+    }
+
+    private static final java.util.Set<String> ANGEFORDERT = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    public static void storyGesehen(String id) {
+        JsonObject o = obj("story_gesehen");
+        o.addProperty("id", id);
+        senden(o);
+    }
+
+    /** Family-Link-Personen automatisch als Freunde (nur wenn beide sich gegenseitig eingetragen haben). */
+    private static void automatischSchicken(boolean immer) {
+        if (!FamilyLink.bereit()) {
+            return;
+        }
+        List<String> namen = new ArrayList<>();
+        for (Verbindung v : FamilyLink.dienst().verbindungen()) {
+            if (v.name != null) {
+                namen.add(v.name);
+            }
+        }
+        Collections.sort(namen);
+        String schluessel = String.join(",", namen);
+        if (!immer && schluessel.equals(letzteAuto)) {
+            return;
+        }
+        letzteAuto = schluessel;
+        JsonObject o = obj("automatisch");
+        JsonArray a = new JsonArray();
+        namen.forEach(a::add);
+        o.add("namen", a);
+        senden(o);
+    }
+
+    static void senden(JsonObject o) {
+        WebSocket w = ws;
+        if (w == null) {
+            return;
+        }
+        String text = o.toString();
+        // WebSocket erlaubt nur einen ausstehenden Sendevorgang – deshalb nacheinander
+        TAKT.execute(() -> {
+            try {
+                w.sendText(text, true).get(20, TimeUnit.SECONDS);
+            } catch (Exception e) {
+                verloren("Senden fehlgeschlagen");
+            }
+        });
+    }
+
+    static JsonObject obj(String t) {
+        JsonObject o = new JsonObject();
+        o.addProperty("t", t);
+        return o;
+    }
+
+    static String str(JsonObject o, String k) {
+        JsonElement e = o.get(k);
+        return e == null || e.isJsonNull() ? null : e.getAsString();
+    }
+
+    /** Für Tests. */
+    public static Map<String, Long> tipptListe() {
+        return TIPPT;
+    }
+}

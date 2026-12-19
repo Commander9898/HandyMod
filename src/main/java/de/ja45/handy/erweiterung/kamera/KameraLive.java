@@ -39,6 +39,8 @@ public final class KameraLive {
     private static boolean selfieGueltig;
     private static CameraType gemerkt;
     private static long blitz;
+    /** Abstand der Selfie-Kamera zum Kopf (für Hut, Brille usw. im Messenger). */
+    public static volatile float selfieAbstand = 4f;
 
     private static int[] rueckAusschnitt;
     private static int[] frontAusschnitt;
@@ -151,6 +153,9 @@ public final class KameraLive {
             enc.copyTextureToTexture(haupt.getColorTexture(), front.getColorTexture(), 0, 0, 0, 0, 0, w, h);
             frontAusschnitt = new int[] {cx, cy, cw, ch};
             selfieGueltig = true;
+            if (mc.player != null) {
+                selfieAbstand = (float) mc.gameRenderer.getMainCamera().position().distanceTo(mc.player.getEyePosition());
+            }
             // Auf dem Bildschirm das letzte normale Bild zeigen
             enc.copyTextureToTexture(normal.getColorTexture(), haupt.getColorTexture(), 0, 0, 0, 0, 0, w, h);
             selfieBild = false;

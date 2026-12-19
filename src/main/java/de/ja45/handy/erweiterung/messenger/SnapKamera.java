@@ -1,0 +1,328 @@
+package de.ja45.handy.erweiterung.messenger;
+
+import com.mojang.blaze3d.pipeline.TextureTarget;
+import com.mojang.blaze3d.platform.NativeImage;
+import de.ja45.handy.erweiterung.HandyErweiterung;
+import de.ja45.handy.erweiterung.kamera.KameraLive;
+import de.ja45.handy.mod.ui.Zeichner;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.renderer.RenderPipelines;
+
+/**
+ * Kamera des Messengers: Filter, Selfie-Zubehör, Sticker, Text und Infos. Alles, was im Sucher zu sehen ist,
+ * landet genauso im gespeicherten Foto. Positionen sind relativ zum Sucher (0..1).
+ */
+public final class SnapKamera {
+    public enum Art { STICKER, TEXT }
+
+    public record Element(Art art, String inhalt, float x, float y) {
+    }
+
+    public static final String[] STICKER = {"st_herz", "st_stern", "st_feuer", "st_blitz", "st_diamant", "st_smiley", "st_lol"};
+    public static final String[] ZUBEHOER = {"zub_hut", "zub_brille", "zub_krone"};
+    public static final String[] ZUBEHOER_NAMEN = {"Zylinder", "Sonnenbrille", "Krone"};
+    static final float STICKER_H = 0.16f;
+    private static final DateTimeFormatter DATEI = DateTimeFormatter.ofPattern("'snap_'yyyyMMdd_HHmmss");
+
+    public static Filter filter = Filter.NORMAL;
+    public static String zubehoer;
+    public static String beschriftung = "";
+    public static boolean uhrzeit;
+    public static boolean koordinaten;
+    public static final List<Element> ELEMENTE = new ArrayList<>();
+
+    private SnapKamera() {
+    }
+
+    public static void zuruecksetzen() {
+        filter = Filter.NORMAL;
+        zubehoer = null;
+        beschriftung = "";
+        uhrzeit = false;
+        koordinaten = false;
+        ELEMENTE.clear();
+    }
+
+    // ------------------------------------------------------------------ Geometrie
+
+    /** Kopfhöhe im Selfie als Anteil der Sucherhöhe (der Kopf ist bei der Frontkamera genau in der Mitte). */
+    static float kopfHoehe() {
+        Minecraft mc = Minecraft.getInstance();
+        double fov = Math.toRadians(mc.options.fov().get());
+        float d = Math.max(0.6f, KameraLive.selfieAbstand);
+        return (float) (0.47 / (2 * d * Math.tan(fov / 2)) / 0.92);
+    }
+
+    /** {mitteX, mitteY, breite, höhe} relativ zum Sucher für das gewählte Zubehör, oder null. */
+    static float[] zubehoerRahmen(float verhaeltnis, int spriteB, int spriteH) {
+        if (zubehoer == null || !KameraLive.selfie()) {
+            return null;
+        }
+        float k = kopfHoehe();
+        float oben = 0.5f - k * 0.5f;
+        float w;
+        float cy;
+        switch (zubehoer) {
+            case "zub_hut" -> {
+                w = 1.25f * k;
+                cy = oben - w * spriteH / spriteB * 0.3f;
+            }
+            case "zub_krone" -> {
+                w = 0.95f * k;
+                cy = oben - w * spriteH / spriteB * 0.35f;
+            }
+            default -> {
+                w = 1.05f * k;
+                cy = 0.5f + k * 0.05f;
+            }
+        }
+        float h = w * spriteH / spriteB;
+        return new float[] {0.5f, cy, w / verhaeltnis, h};
+    }
+
+    static String uhrzeitText() {
+        LocalTime t = LocalTime.now();
+        return String.format("%d:%02d", t.getHour(), t.getMinute());
+    }
+
+    static String koordinatenText() {
+        var p = Minecraft.getInstance().player;
+        return p == null ? "" : "X " + p.getBlockX() + "  Y " + p.getBlockY() + "  Z " + p.getBlockZ();
+    }
+
+    // ------------------------------------------------------------------ Sucher
+
+    /** Zeichnet den gefilterten Sucher und alle Ebenen darüber. */
+    public static void sucher(Zeichner z, int sx, int sy, int sb, int sh) {
+        KameraLive.sichtbar(sb / (float) sh);
+        TextureTarget bild = KameraLive.sucherBild();
+        int[] a = KameraLive.ausschnitt();
+        // Eigene Ebene, damit der Sucher sicher über dem Hintergrund und unter den Stickern liegt
+        // (innerhalb einer Ebene sortiert Minecraft nach Pipeline, nicht nach Reihenfolge)
+        z.g.nextStratum();
+        if (bild != null && a != null) {
+            boolean spiegeln = KameraLive.selfie();
+            float links = a[0] / (float) bild.width;
+            float rechts = (a[0] + a[2]) / (float) bild.width;
+            float oben = 1f - a[1] / (float) bild.height;
+            float unten = 1f - (a[1] + a[3]) / (float) bild.height;
+            z.g.guiRenderState.submitBlitToCurrentLayer(new net.minecraft.client.gui.render.state.BlitRenderState(filter.pipeline(),
+                    net.minecraft.client.gui.render.TextureSetup.singleTexture(bild.getColorTextureView(),
+                            com.mojang.blaze3d.systems.RenderSystem.getSamplerCache().getClampToEdge(com.mojang.blaze3d.textures.FilterMode.LINEAR)),
+                    new org.joml.Matrix3x2f(z.g.pose()), sx, sy, sx + sb, sy + sh, spiegeln ? rechts : links, spiegeln ? links : rechts,
+                    oben, unten, Filter.vertexFarbe(System.currentTimeMillis()), z.g.scissorStack.peek()));
+        } else {
+            z.rechteck(sx, sy, sb, sh, 0xFF111111);
+            z.textMitte("Kamera startet …", sx + sb / 2, sy + sh / 2 - 4, 0xFF8E8E93);
+        }
+        z.g.nextStratum();
+        ebenen(z, sx, sy, sb, sh);
+    }
+
+    static void ebenen(Zeichner z, int sx, int sy, int sb, int sh) {
+        float verh = sb / (float) sh;
+        if (zubehoer != null) {
+            Bilder.Pixel p = Bilder.sprite(zubehoer);
+            float[] r = zubehoerRahmen(verh, p.breite(), p.hoehe());
+            if (r != null) {
+                sprite(z, zubehoer, p, sx + r[0] * sb, sy + r[1] * sh, r[2] * sb, r[3] * sh);
+            }
+        }
+        for (Element e : ELEMENTE) {
+            if (e.art() == Art.STICKER) {
+                Bilder.Pixel p = Bilder.sprite(e.inhalt());
+                float h = STICKER_H * sh;
+                float w = h * p.breite() / p.hoehe();
+                sprite(z, e.inhalt(), p, sx + e.x() * sb, sy + e.y() * sh, w, h);
+            }
+        }
+        if (uhrzeit) {
+            float h = 0.09f * sh;
+            textGui(z, uhrzeitText(), sx + Math.round(0.05f * sb), sy + Math.round(0.05f * sh), h / 8f, 0xFFFFFFFF);
+        }
+        if (koordinaten) {
+            float h = 0.04f * sh;
+            textGui(z, koordinatenText(), sx + Math.round(0.05f * sb), sy + Math.round((uhrzeit ? 0.16f : 0.05f) * sh), h / 8f, 0xFFFFFFFF);
+        }
+        if (!beschriftung.isEmpty()) {
+            int bh = Math.round(0.085f * sh);
+            int by = sy + Math.round(0.72f * sh) - bh / 2;
+            z.rechteck(sx, by, sb, bh, 0x99000000);
+            float sk = Math.min(bh * 0.6f / 8f, (sb - 8) / (float) Math.max(1, z.font.width(beschriftung)));
+            int tb = Math.round(z.font.width(beschriftung) * sk);
+            textGui(z, beschriftung, sx + (sb - tb) / 2, by + Math.round((bh - 8 * sk) / 2), sk, 0xFFFFFFFF);
+        }
+    }
+
+    private static void sprite(Zeichner z, String name, Bilder.Pixel p, float cx, float cy, float w, float h) {
+        int x0 = Math.round(cx - w / 2);
+        int y0 = Math.round(cy - h / 2);
+        z.g.blit(RenderPipelines.GUI_TEXTURED, Bilder.spriteId(name), x0, y0, 0f, 0f, Math.round(w), Math.round(h), p.breite(), p.hoehe(),
+                p.breite(), p.hoehe());
+    }
+
+    private static void textGui(Zeichner z, String t, int x, int y, float skala, int farbe) {
+        z.g.pose().pushMatrix();
+        z.g.pose().translate(x, y);
+        z.g.pose().scale(skala, skala);
+        z.g.drawString(z.font, t, 0, 0, farbe, true);
+        z.g.pose().popMatrix();
+    }
+
+    // ------------------------------------------------------------------ Auslösen
+
+    /** Foto aufnehmen, alles einrechnen, in der Galerie speichern; {@code fertig} läuft im Spiel-Thread. */
+    public static boolean ausloesen(Consumer<Path> fertig) {
+        TextureTarget bild = KameraLive.sucherBild();
+        int[] a = KameraLive.ausschnitt();
+        if (bild == null || a == null) {
+            return false;
+        }
+        Filter f = filter;
+        boolean spiegeln = KameraLive.selfie();
+        float zeit = ((System.currentTimeMillis() % 4000) / 4000f);
+        String zub = zubehoer;
+        float[] zubRahmen = null;
+        if (zub != null) {
+            Bilder.Pixel p = Bilder.sprite(zub);
+            zubRahmen = zubehoerRahmen(a[2] / (float) a[3], p.breite(), p.hoehe());
+        }
+        final float[] zr = zubRahmen;
+        List<Element> elemente = new ArrayList<>(ELEMENTE);
+        String text = beschriftung;
+        String uhr = uhrzeit ? uhrzeitText() : null;
+        String koord = koordinaten ? koordinatenText() : null;
+        // Sprites vorher im Spiel-Thread laden
+        if (zub != null) {
+            Bilder.sprite(zub);
+        }
+        elemente.forEach(e -> Bilder.sprite(e.inhalt()));
+        Path ordner = Relay.ordner().resolve("galerie");
+        Screenshot.takeScreenshot(bild, voll -> java.util.concurrent.CompletableFuture.runAsync(() -> {
+            try (voll) {
+                int vw = voll.getWidth();
+                int vh = voll.getHeight();
+                int[] px = new int[vw * vh];
+                for (int y = 0; y < vh; y++) {
+                    for (int x = 0; x < vw; x++) {
+                        px[y * vw + x] = voll.getPixel(x, y) | 0xFF000000;
+                    }
+                }
+                int[] gefiltert = f == Filter.NORMAL ? px : f.anwenden(px, vw, vh, zeit);
+                int w = a[2];
+                int h = a[3];
+                int[] aus = new int[w * h];
+                for (int y = 0; y < h; y++) {
+                    for (int x = 0; x < w; x++) {
+                        int qx = Math.min(vw - 1, a[0] + (spiegeln ? w - 1 - x : x));
+                        int qy = Math.min(vh - 1, a[1] + y);
+                        aus[y * w + x] = gefiltert[qy * vw + qx];
+                    }
+                }
+                if (zr != null) {
+                    einfuegen(aus, w, h, Bilder.sprite(zub), zr[0] * w, zr[1] * h, zr[2] * w, zr[3] * h);
+                }
+                for (Element e : elemente) {
+                    Bilder.Pixel p = Bilder.sprite(e.inhalt());
+                    float sh = STICKER_H * h;
+                    einfuegen(aus, w, h, p, e.x() * w, e.y() * h, sh * p.breite() / p.hoehe(), sh);
+                }
+                if (uhr != null) {
+                    Pixelschrift.schreiben(aus, w, h, uhr, Math.round(0.05f * w), Math.round(0.05f * h), Math.max(1, Math.round(0.09f * h / 8f)), 0xFFFFFFFF);
+                }
+                if (koord != null) {
+                    Pixelschrift.schreiben(aus, w, h, koord, Math.round(0.05f * w), Math.round((uhr != null ? 0.16f : 0.05f) * h),
+                            Math.max(1, Math.round(0.04f * h / 8f)), 0xFFFFFFFF);
+                }
+                if (!text.isEmpty()) {
+                    int bh = Math.round(0.085f * h);
+                    int by = Math.round(0.72f * h) - bh / 2;
+                    for (int y = Math.max(0, by); y < Math.min(h, by + bh); y++) {
+                        for (int x = 0; x < w; x++) {
+                            aus[y * w + x] = mischen(aus[y * w + x], 0xFF000000, 0.6f);
+                        }
+                    }
+                    int sk = Math.max(1, Math.round(bh * 0.6f / 8f));
+                    while (sk > 1 && Pixelschrift.breite(text, sk) > w - 8) {
+                        sk--;
+                    }
+                    int tb = Pixelschrift.breite(text, sk);
+                    Pixelschrift.schreiben(aus, w, h, text, (w - tb) / 2, by + (bh - 8 * sk) / 2, sk, 0xFFFFFFFF);
+                }
+                Path ziel = ordner.resolve(LocalDateTime.now().format(DATEI) + ".png");
+                for (int i = 2; Files.exists(ziel); i++) {
+                    ziel = ordner.resolve(LocalDateTime.now().format(DATEI) + "_" + i + ".png");
+                }
+                try (NativeImage img = new NativeImage(w, h, false)) {
+                    for (int y = 0; y < h; y++) {
+                        for (int x = 0; x < w; x++) {
+                            img.setPixel(x, y, aus[y * w + x]);
+                        }
+                    }
+                    img.writeToFile(ziel);
+                }
+                Path fertigPfad = ziel;
+                Minecraft.getInstance().execute(() -> fertig.accept(fertigPfad));
+            } catch (Exception e) {
+                HandyErweiterung.LOG.warn("[HandyErweiterung] Snap konnte nicht gespeichert werden", e);
+            }
+        }));
+        return true;
+    }
+
+    /** Sprite mittig bei (cx, cy) mit Größe w×h einfügen (nächster Nachbar, mit Transparenz). */
+    static void einfuegen(int[] bild, int bb, int bh, Bilder.Pixel p, float cx, float cy, float w, float h) {
+        int x0 = Math.round(cx - w / 2);
+        int y0 = Math.round(cy - h / 2);
+        int iw = Math.max(1, Math.round(w));
+        int ih = Math.max(1, Math.round(h));
+        for (int y = 0; y < ih; y++) {
+            int zy = y0 + y;
+            if (zy < 0 || zy >= bh) {
+                continue;
+            }
+            int sy = Math.min(p.hoehe() - 1, y * p.hoehe() / ih);
+            for (int x = 0; x < iw; x++) {
+                int zx = x0 + x;
+                if (zx < 0 || zx >= bb) {
+                    continue;
+                }
+                int sx = Math.min(p.breite() - 1, x * p.breite() / iw);
+                int q = p.argb()[sy * p.breite() + sx];
+                int alpha = q >>> 24;
+                if (alpha == 0) {
+                    continue;
+                }
+                bild[zy * bb + zx] = alpha == 255 ? q | 0xFF000000 : mischen(bild[zy * bb + zx], q | 0xFF000000, alpha / 255f);
+            }
+        }
+    }
+
+    static int mischen(int a, int b, float t) {
+        int r = Math.round(((a >> 16) & 255) * (1 - t) + ((b >> 16) & 255) * t);
+        int g = Math.round(((a >> 8) & 255) * (1 - t) + ((b >> 8) & 255) * t);
+        int bl = Math.round((a & 255) * (1 - t) + (b & 255) * t);
+        return 0xFF000000 | (r << 16) | (g << 8) | bl;
+    }
+
+    /** Alle Fotos der Messenger-Galerie, neueste zuerst. */
+    public static List<Path> galerie() {
+        List<Path> l = new ArrayList<>();
+        try (var s = Files.list(Relay.ordner().resolve("galerie"))) {
+            s.filter(p -> p.getFileName().toString().endsWith(".png")).forEach(l::add);
+        } catch (Exception ignored) {
+            // leer
+        }
+        l.sort((x, y) -> y.getFileName().toString().compareTo(x.getFileName().toString()));
+        return l;
+    }
+}

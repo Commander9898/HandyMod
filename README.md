@@ -85,6 +85,17 @@ Pushes ohne neue Version werden nur gebaut und getestet; die JAR liegt dann als 
 
 - Bei vielen Apps lässt sich der Startbildschirm mit dem Mausrad scrollen (auch im Inventar). Rechts zeigt ein Balken die Position, unten/oben blättert ein kleiner Pfeil eine Seite weiter.
 
+## Messenger im Snapchat-Stil (neu, ersetzt „Nachrichten“)
+Drei Seiten – wischen oder unten antippen: **Chat** links, **Kamera** in der Mitte, **Karte** rechts.
+- **Bitmojis** sind die echten Skins der Spieler: Kopf als Profilbild, ganze Figur auf der Karte.
+- **Chat:** „Neuer Snap“/„Neuer Chat“, „Zugestellt“, „Geöffnet“, „tippt …“, Snaps als Bild. Der alte /msg-Chat ist unten in der Liste weiter erreichbar.
+- **Freunde:** per Name hinzufügen, der andere nimmt an. Family-Link-Personen werden automatisch Freunde, wenn ihr euch gegenseitig in Family Link habt.
+- **Storys:** Fotos für alle Freunde, 24 Stunden sichtbar, mit „Gesehen von“.
+- **Kamera:** Farbfilter (S/W, Sepia, Warm, Kalt, Neon), Minecraft-Effekte (Unterwasser, Nether-Glut, Nachtsicht, Retro-Pixel), Selfie-Zubehör (Zylinder, Sonnenbrille, Krone), Sticker, Text und Uhrzeit/Koordinaten. Was im Sucher zu sehen ist, steht genau so im Foto. Fotos landen in der eigenen **Galerie** des Messengers.
+- **Karte:** Freunde, die ihren Standort teilen, mit Entfernung und Koordinaten. Teilen ist freiwillig und standardmäßig aus; im **Geistmodus** bist du unsichtbar.
+- Läuft über den eigenen **HandyMod-Relay** (siehe `relay/ANLEITUNG.md`). Anmeldung über das Minecraft-Konto wie bei einem Server.
+- Anrufe kommen in einem späteren Schritt.
+
 ## Spotify (neu)
 Zeigt, was die **Spotify-App auf diesem Computer** gerade spielt – in der App „Spotify“, auf dem Sperrbildschirm, in der Mitteilungszentrale und als Widget. Mit Zurück, Pause/Abspielen und Weiter.
 - **Linux (z. B. Omarchy):** über MPRIS mit `playerctl` (ersatzweise `dbus-send`) – mit Cover, Album und Fortschritt.

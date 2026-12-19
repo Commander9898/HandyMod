@@ -1,0 +1,19 @@
+# systemd-Dienst für Linux (VPS oder Omarchy):
+#   sudo useradd -r -m -d /opt/handymod-relay handyrelay
+#   sudo cp handymod-relay-*.jar /opt/handymod-relay/handymod-relay.jar
+#   sudo cp handymod-relay.service /etc/systemd/system/
+#   sudo systemctl enable --now handymod-relay
+[Unit]
+Description=HandyMod-Relay (Messenger für die HandyMod)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=handyrelay
+WorkingDirectory=/opt/handymod-relay
+ExecStart=/usr/bin/java -Xmx256m -jar /opt/handymod-relay/handymod-relay.jar --port 25580 --daten /opt/handymod-relay/daten
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

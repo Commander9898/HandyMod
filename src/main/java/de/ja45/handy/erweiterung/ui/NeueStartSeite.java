@@ -46,8 +46,17 @@ public final class NeueStartSeite {
 
     /** Apps in der gespeicherten Reihenfolge; neue Apps kommen hinten dazu. */
     public static List<StartSeite.App> sortiert() {
-        List<StartSeite.App> alle = new java.util.ArrayList<>(StartSeite.apps());
-        List<String> ordnung = daten.reihenfolge;
+        List<StartSeite.App> alle = new java.util.ArrayList<>();
+        for (StartSeite.App a : StartSeite.apps()) {
+            // Die Nachrichten-App wird durch den neuen Messenger ersetzt (der alte /msg-Chat ist darin erreichbar)
+            alle.add("app_nachrichten".equals(a.symbol())
+                    ? new StartSeite.App("Messenger", "app_messenger", de.ja45.handy.erweiterung.messenger.MessengerSeite::new) : a);
+        }
+        List<String> ordnung = new java.util.ArrayList<>(daten.reihenfolge);
+        int alt = ordnung.indexOf("app_nachrichten");
+        if (alt >= 0 && !ordnung.contains("app_messenger")) {
+            ordnung.set(alt, "app_messenger");
+        }
         alle.sort(java.util.Comparator.comparingInt(a -> {
             int i = ordnung.indexOf(a.symbol());
             return i < 0 ? Integer.MAX_VALUE : i;
@@ -161,8 +170,8 @@ public final class NeueStartSeite {
             }
             float skala = Math.max(0.68f, Math.min(0.8f, (zelle + LUECKE - 2) / (float) Math.max(1, z.font.width(app.name()))));
             z.textKleinMitte(z.gekuerzt(app.name(), Math.round((zelle + LUECKE) / skala)), ax + zelle / 2, ay + zelle + 3, skala, Farben.WEISS);
-            if ("app_nachrichten".equals(app.symbol())) {
-                int n = HandyMod.zustand().ungelesenGesamt();
+            if ("app_messenger".equals(app.symbol()) || "app_nachrichten".equals(app.symbol())) {
+                int n = HandyMod.zustand().ungelesenGesamt() + de.ja45.handy.erweiterung.messenger.MessengerSeite.ungelesenGesamt();
                 if (n > 0) {
                     String t = n > 99 ? "99+" : String.valueOf(n);
                     float r = Math.max(5, z.font.width(t) / 2f + 2);

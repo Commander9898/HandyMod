@@ -19,6 +19,7 @@ public final class Rollbereich {
     private int unten;
     private int inhaltStart;
     private int maxScroll;
+    private boolean ansEnde;
 
     public int beginnen(Zeichner z, int oben) {
         this.oben = oben;
@@ -38,6 +39,11 @@ public final class Rollbereich {
         int inhalt = yEnde + Math.round(aktuell) - inhaltStart;
         int sichtbar = unten - oben - 4;
         maxScroll = Math.max(0, inhalt - sichtbar + 6);
+        if (ansEnde) {
+            ansEnde = false;
+            ziel = maxScroll;
+            aktuell = maxScroll;
+        }
         ziel = Math.max(0, Math.min(maxScroll, ziel));
         if (maxScroll > 0) {
             int leiste = Math.max(12, (int) ((float) sichtbar * sichtbar / (inhalt + 6)));
@@ -69,6 +75,16 @@ public final class Rollbereich {
         }
         ziel = (float) Math.max(0, Math.min(maxScroll, ziel - delta * 18));
         return true;
+    }
+
+    /** Beim nächsten Bild ganz nach unten springen (z. B. Chat mit neuer Nachricht). */
+    public void nachUnten() {
+        ansEnde = true;
+    }
+
+    /** Steht die Ansicht (fast) ganz unten? */
+    public boolean unten() {
+        return ziel >= maxScroll - 4;
     }
 
     public void nachOben() {

@@ -66,12 +66,16 @@ jobs:
       - name: Bauen und testen
         run: ./gradlew --no-daemon build -Phandymod_neue_version=${{ steps.v.outputs.version }} -Pupdate_repo=${{ github.repository }}
 
+      - name: Relay-Server bauen und testen
+        run: ./gradlew --no-daemon -p relay build
+
       - uses: actions/upload-artifact@v4
         with:
           name: handymod-${{ steps.v.outputs.version }}
           path: |
             build/libs/handymod-${{ steps.v.outputs.version }}.jar
             build/libs/handymod-${{ steps.v.outputs.version }}.jar.sha256
+            relay/build/relay/handymod-relay-*.jar
 
       - name: Release veröffentlichen
         if: steps.v.outputs.veroeffentlichen == 'true'
@@ -81,10 +85,11 @@ jobs:
           V=${{ steps.v.outputs.version }}
           TAG=${{ steps.v.outputs.tag }}
           JAR=build/libs/handymod-$V.jar
-          test -f "$JAR" && test -f "$JAR.sha256"
+          RELAY=$(ls relay/build/relay/handymod-relay-*.jar | head -1)
+          test -f "$JAR" && test -f "$JAR.sha256" && test -f "$RELAY"
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" "$JAR" "$JAR.sha256" --clobber
+            gh release upload "$TAG" "$JAR" "$JAR.sha256" "$RELAY" --clobber
           else
-            gh release create "$TAG" "$JAR" "$JAR.sha256" --target "${{ github.sha }}" \
+            gh release create "$TAG" "$JAR" "$JAR.sha256" "$RELAY" --target "${{ github.sha }}" \
               --title "HandyMod $V" --generate-notes
           fi

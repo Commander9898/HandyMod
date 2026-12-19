@@ -1,0 +1,5 @@
+# Optional: verschlüsselte Verbindung (wss://) mit Caddy – Caddy holt das Zertifikat selbst.
+# In der Mod dann eintragen: wss://relay.deine-domain.de
+relay.deine-domain.de {
+    reverse_proxy 127.0.0.1:25580
+}

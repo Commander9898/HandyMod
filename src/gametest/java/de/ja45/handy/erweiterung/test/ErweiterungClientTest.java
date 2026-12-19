@@ -841,6 +841,14 @@ public final class ErweiterungClientTest implements FabricClientGameTest {
             ctx.runOnClient(mc -> HandyMod.anzeige().home());
             ctx.waitTicks(5);
 
+            // 5n) Messenger (Snapchat-Stil) mit echtem Relay-Server und einem Test-Freund „Max“
+            String relayJar = System.getenv("HANDY_RELAY_JAR");
+            if (relayJar != null) {
+                messengerTest(ctx, welt, relayJar);
+            } else {
+                ergebnisse.add("INFO    Messenger-Test übersprungen (HANDY_RELAY_JAR fehlt)");
+            }
+
             // 5g) Handy im Inventar
             ctx.runOnClient(mc -> {
                 HandyMod.einstellungen().position = "links";
@@ -1151,6 +1159,250 @@ public final class ErweiterungClientTest implements FabricClientGameTest {
             return r > 90 && r > bl * 1.6 && g > bl * 1.4; // Gold, auch im Regen etwas dunkler
         } catch (Exception e) {
             return false;
+        }
+    }
+
+    /** Kleiner Test-Freund, der sich wie ein zweites Handy beim Relay anmeldet. */
+    private static final class TestFreund implements java.net.http.WebSocket.Listener {
+        final java.util.concurrent.LinkedBlockingQueue<com.google.gson.JsonObject> ein = new java.util.concurrent.LinkedBlockingQueue<>();
+        private final StringBuilder teil = new StringBuilder();
+        java.net.http.WebSocket ws;
+
+        TestFreund(String adresse, String name) throws Exception {
+            ws = java.net.http.HttpClient.newHttpClient().newWebSocketBuilder().buildAsync(java.net.URI.create(adresse), this)
+                    .get(10, java.util.concurrent.TimeUnit.SECONDS);
+            warte("hallo");
+            senden("{\"t\":\"login\",\"name\":\"" + name + "\",\"protokoll\":1}");
+            warte("willkommen");
+        }
+
+        @Override
+        public java.util.concurrent.CompletionStage<?> onText(java.net.http.WebSocket w, CharSequence data, boolean last) {
+            teil.append(data);
+            if (last) {
+                ein.add(com.google.gson.JsonParser.parseString(teil.toString()).getAsJsonObject());
+                teil.setLength(0);
+            }
+            w.request(1);
+            return null;
+        }
+
+        void senden(String json) {
+            ws.sendText(json, true).join();
+        }
+
+        com.google.gson.JsonObject warte(String typ) throws InterruptedException {
+            long ende = System.currentTimeMillis() + 15000;
+            while (System.currentTimeMillis() < ende) {
+                com.google.gson.JsonObject o = ein.poll(ende - System.currentTimeMillis(), java.util.concurrent.TimeUnit.MILLISECONDS);
+                if (o != null && typ.equals(o.get("t").getAsString())) {
+                    return o;
+                }
+            }
+            return null;
+        }
+    }
+
+    private static String testPng(int farbe) throws Exception {
+        java.awt.image.BufferedImage b = new java.awt.image.BufferedImage(90, 160, java.awt.image.BufferedImage.TYPE_INT_RGB);
+        var g = b.createGraphics();
+        g.setColor(new java.awt.Color(farbe));
+        g.fillRect(0, 0, 90, 160);
+        g.setColor(java.awt.Color.WHITE);
+        g.fillOval(20, 50, 50, 50);
+        g.dispose();
+        var out = new java.io.ByteArrayOutputStream();
+        javax.imageio.ImageIO.write(b, "png", out);
+        return java.util.Base64.getEncoder().encodeToString(out.toByteArray());
+    }
+
+    private void messengerTest(ClientGameTestContext ctx, TestSingleplayerContext welt,
+            String relayJar) {
+        Process relay = null;
+        try {
+            java.nio.file.Path daten = java.nio.file.Files.createTempDirectory("relay");
+            relay = new ProcessBuilder(java.nio.file.Path.of(System.getProperty("java.home"), "bin", "java").toString(), "-jar", relayJar,
+                    "--offline", "--port", "25591", "--daten", daten.toString()).redirectErrorStream(true)
+                    .redirectOutput(daten.resolve("log.txt").toFile()).start();
+            Thread.sleep(2500);
+            String adresse = "ws://127.0.0.1:25591";
+            String ich = ctx.computeOnClient(mc -> mc.getUser().getName());
+            ctx.runOnClient(mc -> {
+                HandyMod.anzeige().home();
+                HandyIntegration.oeffnen(new de.ja45.handy.erweiterung.messenger.MessengerEinstellungenSeite());
+            });
+            ctx.waitTicks(5);
+            ctx.runOnClient(mc -> ((de.ja45.handy.erweiterung.messenger.MessengerEinstellungenSeite) HandyMod.anzeige().aktuelle())
+                    .testVerbinden(adresse));
+            for (int i = 0; i < 40 && !ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.messenger.Relay.angemeldet()); i++) {
+                ctx.waitTicks(5);
+            }
+            pruefen("Messenger: mit Relay verbunden", ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.messenger.Relay.angemeldet()));
+            ctx.takeScreenshot("snap_00_einstellungen");
+            TestFreund max = new TestFreund(adresse, "Max");
+            max.senden("{\"t\":\"anfrage\",\"an\":\"" + ich + "\"}");
+            ctx.waitTicks(20);
+            pruefen("Messenger: Freundschaftsanfrage kommt an", ctx.computeOnClient(mc ->
+                    de.ja45.handy.erweiterung.messenger.Relay.anfragen().stream().anyMatch(f -> f.name().equals("Max"))));
+            ctx.runOnClient(mc -> HandyIntegration.oeffnen(new de.ja45.handy.erweiterung.messenger.FreundeSeite()));
+            ctx.waitTicks(5);
+            ctx.takeScreenshot("snap_01_anfrage");
+            ctx.runOnClient(mc -> de.ja45.handy.erweiterung.messenger.Relay.annehmen("Max"));
+            pruefen("Messenger: Freundschaft beim Test-Freund bestätigt", max.warte("neuer_freund") != null);
+            ctx.waitTicks(10);
+            String meineWelt = ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.messenger.Relay.welt());
+            double[] pos = ctx.computeOnClient(mc -> new double[] {mc.player.getX(), mc.player.getY(), mc.player.getZ()});
+            max.senden("{\"t\":\"standort\",\"x\":" + (pos[0] + 14) + ",\"y\":" + pos[1] + ",\"z\":" + (pos[2] - 10)
+                    + ",\"dim\":\"minecraft:overworld\",\"welt\":\"" + meineWelt + "\"}");
+            max.senden("{\"t\":\"story\",\"id\":\"story0001\",\"bild\":\"" + testPng(0x2E7D32) + "\",\"text\":\"Meine neue Basis!\"}");
+            max.senden("{\"t\":\"nachricht\",\"an\":\"" + ich + "\",\"id\":\"m1\",\"text\":\"Hey! Kommst du zum Spawn?\"}");
+            max.senden("{\"t\":\"nachricht\",\"an\":\"" + ich + "\",\"id\":\"m2\",\"bild\":\"" + testPng(0x1565C0) + "\"}");
+            ctx.waitTicks(30);
+            ctx.runOnClient(mc -> {
+                HandyMod.anzeige().home();
+                HandyIntegration.oeffnen(new de.ja45.handy.erweiterung.messenger.MessengerSeite(0));
+            });
+            ctx.waitTicks(20);
+            ctx.takeScreenshot("snap_02_chatliste");
+            pruefen("Messenger: Nachricht und Snap empfangen", ctx.computeOnClient(mc ->
+                    de.ja45.handy.erweiterung.messenger.Relay.chat("Max").nachrichten.size() == 2
+                            && de.ja45.handy.erweiterung.messenger.Relay.chat("Max").nachrichten.get(1).bild != null));
+            pruefen("Messenger: Story von Max sichtbar", ctx.computeOnClient(mc ->
+                    de.ja45.handy.erweiterung.messenger.Relay.storys().stream().anyMatch(st -> st.von().equals("Max"))));
+            ctx.runOnClient(mc -> HandyIntegration.oeffnen(new de.ja45.handy.erweiterung.messenger.ChatSeite("Max")));
+            ctx.waitTicks(10);
+            var geoeffnet = max.warte("geoeffnet");
+            pruefen("Messenger: „Geöffnet“ geht an den Absender", geoeffnet != null && geoeffnet.getAsJsonArray("ids").size() == 2);
+            ctx.runOnClient(mc -> ((de.ja45.handy.erweiterung.messenger.ChatSeite) HandyMod.anzeige().aktuelle()).testSenden("Bin gleich da! 🙂"));
+            var bei = max.warte("nachricht");
+            pruefen("Messenger: eigene Nachricht kommt beim Freund an", bei != null && bei.get("text").getAsString().startsWith("Bin gleich da"));
+            if (bei != null) {
+                max.senden("{\"t\":\"gelesen\",\"von\":\"" + ich + "\",\"ids\":[\"" + bei.get("id").getAsString() + "\"]}");
+            }
+            max.senden("{\"t\":\"tippt\",\"an\":\"" + ich + "\"}");
+            ctx.waitTicks(15);
+            ctx.takeScreenshot("snap_03_chat");
+            pruefen("Messenger: „tippt …“ und „Geöffnet“", ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.messenger.Relay.tippt("Max")
+                    && "geoeffnet".equals(de.ja45.handy.erweiterung.messenger.Relay.chat("Max").nachrichten.get(2).status)));
+            // Kamera mit Filter, Sticker, Text, Uhrzeit
+            ctx.runOnClient(mc -> {
+                mc.player.setYRot(20);
+                mc.player.setXRot(5);
+                de.ja45.handy.erweiterung.messenger.SnapKamera.zuruecksetzen();
+                de.ja45.handy.erweiterung.messenger.SnapKamera.filter = de.ja45.handy.erweiterung.messenger.Filter.NETHER;
+                de.ja45.handy.erweiterung.messenger.SnapKamera.beschriftung = "Grüße aus der Welt";
+                de.ja45.handy.erweiterung.messenger.SnapKamera.uhrzeit = true;
+                de.ja45.handy.erweiterung.messenger.SnapKamera.koordinaten = true;
+                HandyMod.anzeige().home();
+                HandyIntegration.oeffnen(new de.ja45.handy.erweiterung.messenger.MessengerSeite(1));
+            });
+            ctx.waitTicks(10);
+            ctx.runOnClient(mc -> ((de.ja45.handy.erweiterung.messenger.MessengerSeite) HandyMod.anzeige().aktuelle())
+                    .testSticker("st_herz", 0.3f, 0.45f));
+            ctx.waitTicks(15);
+            ctx.takeScreenshot("snap_04_kamera_filter");
+            int vorher = ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.messenger.SnapKamera.galerie().size());
+            ctx.runOnClient(mc -> ((de.ja45.handy.erweiterung.messenger.MessengerSeite) HandyMod.anzeige().aktuelle()).testAusloesen());
+            ctx.waitTicks(40);
+            pruefen("Messenger: Snap in der Galerie gespeichert", ctx.computeOnClient(mc ->
+                    de.ja45.handy.erweiterung.messenger.SnapKamera.galerie().size() == vorher + 1));
+            pruefen("Messenger: Vorschau nach dem Auslösen", ctx.computeOnClient(mc ->
+                    HandyMod.anzeige().aktuelle() instanceof de.ja45.handy.erweiterung.messenger.FotoSeite));
+            ctx.takeScreenshot("snap_05_vorschau");
+            java.nio.file.Path snap = ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.messenger.SnapKamera.galerie().get(0));
+            ctx.runOnClient(mc -> {
+                if (HandyMod.anzeige().aktuelle() instanceof de.ja45.handy.erweiterung.messenger.FotoSeite f) {
+                    f.testSenden("Max", true);
+                }
+            });
+            var snapBeiMax = max.warte("nachricht");
+            pruefen("Messenger: Snap kommt beim Freund an", snapBeiMax != null && snapBeiMax.has("bild"));
+            pruefen("Messenger: eigene Story gepostet", max.warte("story") != null);
+            try {
+                var img = javax.imageio.ImageIO.read(snap.toFile());
+                int p = img.getRGB(img.getWidth() / 2, img.getHeight() / 4);
+                int r = (p >> 16) & 255;
+                int b = p & 255;
+                ergebnisse.add("INFO    Snap " + img.getWidth() + "×" + img.getHeight() + ", Pixel rot " + r + " blau " + b);
+                pruefen("Messenger: Nether-Filter steckt im gespeicherten Foto (rot > blau)", r > b);
+            } catch (Exception e) {
+                pruefen("Messenger: Snap lesbar", false);
+            }
+            // Selfie mit Zubehör
+            ctx.runOnClient(mc -> {
+                de.ja45.handy.erweiterung.messenger.SnapKamera.zuruecksetzen();
+                de.ja45.handy.erweiterung.messenger.SnapKamera.filter = de.ja45.handy.erweiterung.messenger.Filter.UNTERWASSER;
+                if (!de.ja45.handy.erweiterung.kamera.KameraLive.selfie()) {
+                    de.ja45.handy.erweiterung.kamera.KameraLive.umschalten();
+                }
+                de.ja45.handy.erweiterung.messenger.SnapKamera.zubehoer = "zub_krone";
+                HandyMod.anzeige().home();
+                HandyIntegration.oeffnen(new de.ja45.handy.erweiterung.messenger.MessengerSeite(1));
+            });
+            ctx.waitTicks(30);
+            ctx.takeScreenshot("snap_06_selfie_krone");
+            ctx.runOnClient(mc -> {
+                de.ja45.handy.erweiterung.messenger.SnapKamera.zubehoer = "zub_brille";
+                de.ja45.handy.erweiterung.messenger.SnapKamera.filter = de.ja45.handy.erweiterung.messenger.Filter.SW;
+            });
+            ctx.waitTicks(10);
+            ctx.takeScreenshot("snap_07_selfie_brille");
+            ctx.runOnClient(mc -> {
+                de.ja45.handy.erweiterung.kamera.KameraLive.umschalten();
+                de.ja45.handy.erweiterung.messenger.SnapKamera.zuruecksetzen();
+                de.ja45.handy.erweiterung.messenger.SnapKamera.filter = de.ja45.handy.erweiterung.messenger.Filter.RETRO;
+            });
+            ctx.waitTicks(10);
+            ctx.takeScreenshot("snap_08_retro");
+            // Karte mit Max
+            ctx.runOnClient(mc -> {
+                de.ja45.handy.erweiterung.messenger.SnapKamera.zuruecksetzen();
+                HandyMod.anzeige().home();
+                HandyIntegration.oeffnen(new de.ja45.handy.erweiterung.messenger.MessengerSeite(2));
+            });
+            ctx.waitTicks(30);
+            ctx.takeScreenshot("snap_09_karte");
+            pruefen("Messenger: Max auf der Karte", ctx.computeOnClient(mc -> {
+                var f = de.ja45.handy.erweiterung.messenger.Relay.freund("Max");
+                return f != null && f.standort() != null;
+            }));
+            // eigener Standort geht nur nach Freigabe raus
+            ctx.runOnClient(mc -> de.ja45.handy.erweiterung.messenger.Relay.standortTeilen(true));
+            ctx.waitTicks(10); // Standort geht im nächsten Spieltick raus
+            var st = max.warte("standort");
+            pruefen("Messenger: eigener Standort nach Freigabe beim Freund", st != null && !st.has("aus"));
+            ctx.runOnClient(mc -> de.ja45.handy.erweiterung.messenger.Relay.geist(true));
+            var aus = max.warte("standort");
+            pruefen("Messenger: Geistmodus versteckt den Standort", aus != null && aus.has("aus"));
+            ctx.runOnClient(mc -> {
+                de.ja45.handy.erweiterung.messenger.Relay.geist(false);
+                de.ja45.handy.erweiterung.messenger.Relay.standortTeilen(false);
+            });
+            // Story ansehen
+            ctx.runOnClient(mc -> HandyIntegration.oeffnen(new de.ja45.handy.erweiterung.messenger.StorySeite("Max")));
+            ctx.waitTicks(30);
+            ctx.takeScreenshot("snap_10_story");
+            var gesehen = max.warte("story");
+            pruefen("Messenger: Story-Zuschauer gemeldet", gesehen != null && gesehen.getAsJsonArray("gesehen").size() == 1);
+            ctx.runOnClient(mc -> {
+                HandyMod.anzeige().home();
+                HandyIntegration.oeffnen(new de.ja45.handy.erweiterung.messenger.GalerieSeite());
+            });
+            ctx.waitTicks(10);
+            ctx.takeScreenshot("snap_11_galerie");
+            ctx.runOnClient(mc -> HandyMod.anzeige().home());
+            ctx.waitTicks(5);
+            ctx.takeScreenshot("snap_12_startbildschirm");
+            pruefen("Messenger: ersetzt die Nachrichten-App", ctx.computeOnClient(mc ->
+                    de.ja45.handy.erweiterung.ui.NeueStartSeite.sortiert().stream().anyMatch(a -> a.symbol().equals("app_messenger"))));
+            ctx.runOnClient(mc -> de.ja45.handy.erweiterung.messenger.Relay.serverSetzen(""));
+            max.ws.abort();
+        } catch (Exception e) {
+            pruefen("Messenger-Test ohne Ausnahme (" + e + ")", false);
+        } finally {
+            if (relay != null) {
+                relay.destroy();
+            }
         }
     }
 }
