@@ -85,6 +85,15 @@ Pushes ohne neue Version werden nur gebaut und getestet; die JAR liegt dann als 
 
 - Bei vielen Apps lässt sich der Startbildschirm mit dem Mausrad scrollen (auch im Inventar). Rechts zeigt ein Balken die Position, unten/oben blättert ein kleiner Pfeil eine Seite weiter.
 
+## Spaß-Apps (0.7)
+- **Soundboard:** 20 Minecraft-Geräusche auf Knopfdruck (Ziege, Creeper, Villager, Rülpser …), optional mit lustiger Tonhöhe. Nur du hörst sie.
+- **Würfel & Münze:** 1–3 Würfel mit Summe oder Kopf/Zahl, mit Animation.
+- **Orakel:** die magische Kugel beantwortet Ja/Nein-Fragen.
+- **Haustier:** ein Pixel-Axolotl zum Füttern und Streicheln; Hunger und Laune sinken mit der Zeit, es meldet sich bei Hunger.
+- **Keks-Klicker:** Keks antippen, Cursor/Omas/Farmen/Minen/Fabriken kaufen, die weiterbacken.
+- **Mob-Radar:** Lebewesen in der Nähe als Radar (feindlich rot, friedlich grün, Spieler blau), oben = Blickrichtung.
+- **Schrittzähler:** gelaufene Blöcke heute (nur zu Fuß am Boden), Tagesziel, Wochenverlauf.
+
 ## Neue Werkzeuge (0.6)
 - **Bauliste:** Projekte mit Items und Mengen; was im Inventar ist, wird automatisch abgehakt (mit Stacks/Shulker-Anzeige).
 - **Farm-Rechner:** Ertrag messen (Inventar oder offene Truhe), Zuckerrohr/Kaktus/Bambus/Seetang aus dem Random Tick berechnen, eigene Farm durchrechnen.

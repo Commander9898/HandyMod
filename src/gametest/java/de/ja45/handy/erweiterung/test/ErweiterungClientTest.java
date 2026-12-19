@@ -852,6 +852,9 @@ public final class ErweiterungClientTest implements FabricClientGameTest {
             // 5o) Neue Werkzeuge: Bauliste, Farm-Rechner, Todes-App, Notizen, Server-Info
             werkzeugeTest(ctx, welt);
 
+            // 5p) Spaß-Apps
+            spassTest(ctx, welt);
+
             // 5g) Handy im Inventar
             ctx.runOnClient(mc -> {
                 HandyMod.einstellungen().position = "links";
@@ -1673,5 +1676,74 @@ public final class ErweiterungClientTest implements FabricClientGameTest {
         de.ja45.handy.erweiterung.messenger.ton.Ton.testMikrofon = null;
         de.ja45.handy.erweiterung.messenger.ton.Ton.testLautsprecher = null;
         lena.ws.abort();
+    }
+
+    private void spassTest(ClientGameTestContext ctx, TestSingleplayerContext welt) {
+        String[] ids = {"soundboard", "wuerfel", "orakel", "haustier", "keks", "radar", "schritte"};
+        ctx.runOnClient(mc -> {
+            for (String a : ids) {
+                de.ja45.handy.erweiterung.integration.ErweiterungsApps.installationen().sofortInstallieren(a);
+            }
+            HandyMod.anzeige().home();
+            HandyIntegration.oeffnen(new de.ja45.handy.erweiterung.spass.SoundboardSeite());
+        });
+        ctx.waitTicks(5);
+        ctx.takeScreenshot("spass_01_soundboard");
+        int[] w = ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.spass.WuerfelSeite.testWerfen(false).clone());
+        pruefen("Würfel: Werte 1 bis 6", w[0] >= 1 && w[0] <= 6 && w[1] >= 1 && w[1] <= 6);
+        ctx.runOnClient(mc -> HandyIntegration.oeffnen(new de.ja45.handy.erweiterung.spass.WuerfelSeite()));
+        ctx.waitTicks(20);
+        ctx.takeScreenshot("spass_02_wuerfel");
+        String antwort = ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.spass.OrakelSeite.testFragen());
+        pruefen("Orakel: antwortet", antwort != null && !antwort.isEmpty());
+        ctx.runOnClient(mc -> HandyIntegration.oeffnen(new de.ja45.handy.erweiterung.spass.OrakelSeite()));
+        ctx.waitTicks(25);
+        ctx.takeScreenshot("spass_03_orakel");
+        double vorher = ctx.computeOnClient(mc -> {
+            de.ja45.handy.erweiterung.spass.Spass.daten().hunger = 30;
+            return de.ja45.handy.erweiterung.spass.Spass.daten().hunger;
+        });
+        ctx.runOnClient(mc -> {
+            de.ja45.handy.erweiterung.spass.Haustier.fuettern();
+            HandyIntegration.oeffnen(new de.ja45.handy.erweiterung.spass.Haustier());
+        });
+        ctx.waitTicks(10);
+        ctx.runOnClient(mc -> de.ja45.handy.erweiterung.spass.Haustier.streicheln(mc.getWindow().getGuiScaledWidth() / 4f, 120));
+        ctx.waitTicks(6);
+        ctx.takeScreenshot("spass_04_haustier");
+        pruefen("Haustier: Füttern macht satt", ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.spass.Spass.daten().hunger) > vorher + 20);
+        ctx.runOnClient(mc -> {
+            de.ja45.handy.erweiterung.spass.Spass.daten().kekse = 200;
+            for (int i = 0; i < 5; i++) {
+                de.ja45.handy.erweiterung.spass.KeksKlicker.klicken(100, 100);
+            }
+            de.ja45.handy.erweiterung.spass.KeksKlicker.kaufen(1);
+            HandyIntegration.oeffnen(new de.ja45.handy.erweiterung.spass.KeksKlicker());
+        });
+        ctx.waitTicks(40);
+        ctx.takeScreenshot("spass_05_keks");
+        pruefen("Keks-Klicker: Oma gekauft, backt", ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.spass.Spass.daten().gebaeude[1] == 1
+                && de.ja45.handy.erweiterung.spass.Spass.daten().kekse > 105));
+        welt.getServer().runCommand("summon minecraft:zombie ~6 ~ ~3 {NoAI:1b,PersistenceRequired:1b}");
+        welt.getServer().runCommand("summon minecraft:pig ~-5 ~ ~-4 {NoAI:1b}");
+        ctx.waitTicks(20);
+        ctx.runOnClient(mc -> HandyIntegration.oeffnen(new de.ja45.handy.erweiterung.spass.MobRadar()));
+        ctx.waitTicks(10);
+        ctx.takeScreenshot("spass_06_radar");
+        pruefen("Mob-Radar: Zombie und Schwein gefunden", ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.spass.MobRadar.testAnzahl(32)) >= 2);
+        welt.getServer().runCommand("kill @e[type=minecraft:zombie]");
+        welt.getServer().runCommand("kill @e[type=minecraft:pig]");
+        double vorSchritte = ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.spass.Schrittzaehler.testHeute());
+        for (int i = 0; i < 20; i++) {
+            ctx.runOnClient(mc -> mc.player.setPos(mc.player.getX() + 0.3, mc.player.getY(), mc.player.getZ()));
+            ctx.waitTick();
+        }
+        ctx.runOnClient(mc -> HandyIntegration.oeffnen(new de.ja45.handy.erweiterung.spass.Schrittzaehler()));
+        ctx.waitTicks(5);
+        ctx.takeScreenshot("spass_07_schritte");
+        double nachSchritte = ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.spass.Schrittzaehler.testHeute());
+        pruefen("Schrittzähler: zählt gelaufene Blöcke (+" + String.format("%.1f", nachSchritte - vorSchritte) + ")", nachSchritte - vorSchritte > 4);
+        ctx.runOnClient(mc -> HandyMod.anzeige().home());
+        ctx.waitTicks(5);
     }
 }

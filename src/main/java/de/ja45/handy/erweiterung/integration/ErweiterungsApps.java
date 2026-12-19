@@ -89,6 +89,28 @@ public final class ErweiterungsApps {
                         + "Titel und Künstler. Spotify auf dem echten Handy oder einem anderen Gerät ist von hier aus nicht sichtbar.",
                 "app_spotify", HandyErweiterung.version(), "0,8 MB", "Unterhaltung", 1200, () -> oeffnen("spotify")),
                 de.ja45.handy.erweiterung.spotify.SpotifySeite::new);
+        app(spass("soundboard", "Soundboard", "Ziegen-Schrei, Creeper, Rülpser & Co.",
+                "20 Minecraft-Geräusche auf Knopfdruck – mit lustiger Tonhöhe, wenn du willst. Nur du hörst sie.", "1,1 MB", 900),
+                de.ja45.handy.erweiterung.spass.SoundboardSeite::new);
+        app(spass("wuerfel", "Würfel & Münze", "Würfeln oder eine Münze werfen",
+                "Bis zu drei Würfel mit Summe oder eine Münze: Kopf oder Zahl? Für Entscheidungen und Brettspiel-Abende im Spiel.", "0,2 MB", 600),
+                de.ja45.handy.erweiterung.spass.WuerfelSeite::new);
+        app(spass("orakel", "Orakel", "Die magische Kugel weiß alles",
+                "Stell eine Ja/Nein-Frage, schüttle die Kugel und lies die Antwort. Garantiert ohne Gewähr.", "0,3 MB", 600),
+                de.ja45.handy.erweiterung.spass.OrakelSeite::new);
+        app(spass("haustier", "Haustier", "Dein Axolotl im Handy",
+                "Ein kleines Axolotl, das gefüttert und gestreichelt werden will. Hunger und Laune sinken mit der Zeit – es meldet sich, "
+                        + "wenn es Hunger hat.", "1,4 MB", 1000),
+                de.ja45.handy.erweiterung.spass.Haustier::new);
+        app(spass("keks", "Keks-Klicker", "Klicken, backen, reich werden",
+                "Tippe auf den Keks, kaufe Omas, Farmen und Fabriken, die von selbst weiterbacken – auch während du spielst.", "0,9 MB", 900),
+                de.ja45.handy.erweiterung.spass.KeksKlicker::new);
+        app(spass("radar", "Mob-Radar", "Mobs in deiner Nähe als Punkte",
+                "Zeigt Lebewesen in der Nähe, die dein Spiel ohnehin kennt, als Radar – feindliche rot, friedliche grün, Spieler blau.", "0,6 MB",
+                800), de.ja45.handy.erweiterung.spass.MobRadar::new);
+        app(spass("schritte", "Schrittzähler", "Wie weit du heute gelaufen bist",
+                "Zählt die Blöcke, die du zu Fuß läufst, mit Tagesziel und Wochenverlauf.", "0,4 MB", 700),
+                de.ja45.handy.erweiterung.spass.Schrittzaehler::new);
         app(werkzeug("bauliste", "Bauliste", "Was du für dein Bauprojekt noch brauchst",
                 "Lege Projekte an und trag Items mit Menge ein. Was schon im Inventar ist, wird automatisch abgehakt – mit "
                         + "Anzeige in Stacks und Shulkerkisten.", "0,6 MB", 900),
@@ -136,6 +158,12 @@ public final class ErweiterungsApps {
     /** Ein Werkzeug in der Kategorie "Werkzeuge"; das Icon heißt app_<id>.png. */
     private static HandyApp werkzeug(String id, String name, String kurz, String lang, String groesse, long downloadMs) {
         return new EinfacheApp(id, name, kurz, lang, "app_" + id, HandyErweiterung.version(), groesse, "Werkzeuge",
+                downloadMs, () -> oeffnen(id));
+    }
+
+    /** Eine Spaß-App in der Kategorie "Spaß"; das Icon heißt app_<id>.png. */
+    private static HandyApp spass(String id, String name, String kurz, String lang, String groesse, long downloadMs) {
+        return new EinfacheApp(id, name, kurz, lang, "app_" + id, HandyErweiterung.version(), groesse, "Spaß",
                 downloadMs, () -> oeffnen(id));
     }
 

@@ -3,7 +3,7 @@
 Zwei Testebenen, beide grün:
 
 - **73 JUnit-Tests** (`./gradlew test`) für die gesamte Logik, darunter eine Simulation eines Servers mit mehreren Clients. Hier läuft echter Nachrichtenaustausch zwischen zwei bis drei Spielern.
-- **143 Prüfungen im In-Game-Test** (`./gradlew runClientGameTest`): echter Minecraft-1.21.11-Client mit HandyMod 0.3.0 und dieser Erweiterung, Testwelt, Screenshots in `screenshots/`.
+- **149 Prüfungen im In-Game-Test** (`./gradlew runClientGameTest`): echter Minecraft-1.21.11-Client mit HandyMod 0.3.0 und dieser Erweiterung, Testwelt, Screenshots in `screenshots/`.
 
 ## Abdeckung deiner Testliste
 
@@ -161,3 +161,13 @@ Siehe `kompiliert/ingame-testergebnis.txt`.
 | Sprachnachricht empfangen, abspielen (Test-Lautsprecher), senden | In-Game `snap_14` | ✅ |
 | Anruf: klingelt, annehmen, Ton in beide Richtungen, auflegen | In-Game `snap_15`–`snap_17` (künstliches Mikrofon) | ✅ |
 | Echtes Mikrofon/Lautsprecher (javax.sound) | hier kein Audiogerät | ⚠️ ungetestet |
+
+## Spaß-Apps (0.7.0)
+
+| Prüfung | Wo | Ergebnis |
+|---|---|---|
+| Würfel 1–6, Orakel antwortet | In-Game `spass_02`, `spass_03` | ✅ |
+| Haustier: Füttern erhöht Hunger-Wert | In-Game `spass_04` | ✅ |
+| Keks-Klicker: Klicks, Kauf, Oma backt | In-Game `spass_05` | ✅ |
+| Mob-Radar findet Zombie (rot) und Schwein (grün) | In-Game `spass_06` | ✅ |
+| Schrittzähler zählt gelaufene Blöcke | In-Game `spass_07` | ✅ |
