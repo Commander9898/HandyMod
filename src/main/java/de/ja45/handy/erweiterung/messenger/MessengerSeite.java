@@ -531,6 +531,11 @@ public final class MessengerSeite implements Seite {
     }
 
     /** Für Tests. */
+    public Werkzeug testWerkzeug() {
+        return werkzeug;
+    }
+
+    /** Für Tests. */
     public void testAusloesen() {
         ausloesen();
     }

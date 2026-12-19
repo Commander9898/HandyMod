@@ -43,6 +43,11 @@ public final class SnapKamera {
     private SnapKamera() {
     }
 
+    /** Für Tests: alles, was man im Sucher ändern kann, als Text. */
+    public static String zustandsText() {
+        return zubehoer + "/" + beschriftung + "/" + uhrzeit + "/" + koordinaten + "/" + ELEMENTE.size();
+    }
+
     public static void zuruecksetzen() {
         filter = Filter.NORMAL;
         zubehoer = null;

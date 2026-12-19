@@ -73,6 +73,13 @@ public final class KameraLive {
         normalGueltig = false;
     }
 
+    /** Für Tests und zum Zurücksetzen. */
+    public static void setzeSelfie(boolean an) {
+        if (selfie != an) {
+            umschalten();
+        }
+    }
+
     public static int zoomStufe() {
         return zoomStufe;
     }

@@ -178,3 +178,13 @@ Siehe `kompiliert/ingame-testergebnis.txt`.
 |---|---|---|
 | Bildschirm-Gitter liegt komplett im abgerundeten Gehäuse | JUnit `HandyUmrissTest` | ✅ |
 | Alle 5 Modelle (Insel, Notch, Klassisch, Groß, Mini) schräg in der Hand ohne überstehende Ecken | In-Game `modell_*` | ✅ |
+
+## Messenger-Knöpfe mit echter Maus (0.7.2)
+
+Neuer Test: Jede Tippfläche im Messenger (Kamera, Chats, Karte, Chat, Freunde, Einstellungen, Galerie) wird mit der simulierten Maus angeklickt; geprüft wird, ob sich danach etwas ändert.
+
+| Befund | Ursache | Behoben |
+|---|---|---|
+| Kamera drehen (und andere kleine Knöpfe) trafen nicht, wenn man direkt nach dem Öffnen klickt | Das Handy dreht sich ~0,3 s lang aus der Hand flach; der Klick wurde auf die flache Lage gerechnet, sichtbar war aber das schräge Bild | Klicks werden jetzt über die 3D-Projektion auf das sichtbare Bild umgerechnet (`HandHalter.flachePosition`) ✅ |
+| Sprachnachrichten/Anrufe stumm auf Soundkarten ohne 16 kHz mono | Java Sound lieferte keine passende Leitung | Rückfall auf 48/44,1/32/22 kHz mono/stereo mit eigener Umrechnung (`Umrechnen`, JUnit) ✅ |
+| Restliche „ohne Wirkung“-Treffer | ausgewählter Tab, gewählter Filter, Textfelder (Fokus), Schalter – wirken, nur nicht im Fingerabdruck | – |

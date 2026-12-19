@@ -65,6 +65,10 @@ public final class ErweiterungClientTest implements FabricClientGameTest {
     private final List<String> fehler = new ArrayList<>();
     private final List<String> angezeigt = Collections.synchronizedList(new ArrayList<>());
 
+    private void ergebnisZeile(String text) {
+        ergebnisse.add("INFO    " + text);
+    }
+
     private void pruefen(String name, boolean ok) {
         ergebnisse.add((ok ? "OK    " : "FEHLER") + "  " + name);
         if (!ok) {
@@ -1458,6 +1462,7 @@ public final class ErweiterungClientTest implements FabricClientGameTest {
             var fl = max.warte("fl");
             pruefen("Family Link: Protokollzeile kommt über den Relay an", fl != null && fl.get("zeile").getAsString().equals("§fl-test")
                     && fl.get("von").getAsString().equals(ich));
+            messengerKnoepfe(ctx);
             max.ws.abort();
         } catch (Exception e) {
             pruefen("Messenger-Test ohne Ausnahme (" + e + ")", false);
@@ -1768,5 +1773,151 @@ public final class ErweiterungClientTest implements FabricClientGameTest {
         }
         ctx.runOnClient(mc -> HandyMod.einstellungen().modell = altModell);
         ctx.waitTicks(5);
+    }
+
+    // ------------------------------------------------------------------ Knöpfe mit echter Maus prüfen
+
+    /** Alle Tippflächen der aktuellen Seite in GUI-Koordinaten {x, y, b, h}. */
+    private static List<float[]> flaechen(ClientGameTestContext ctx) {
+        return ctx.computeOnClient(mc -> {
+            var z = (de.ja45.handy.erweiterung.mixin.HandyAnzeigeZugriff) (Object) HandyMod.anzeige();
+            float ux = z.handyErweiterung$ursprungX();
+            float uy = z.handyErweiterung$ursprungY();
+            float f = z.handyErweiterung$faktor();
+            List<float[]> l = new java.util.ArrayList<>();
+            for (var t : z.handyErweiterung$ziele()) {
+                l.add(new float[] {ux + t.x() * f, uy + t.y() * f, t.b() * f, t.h() * f});
+            }
+            return l;
+        });
+    }
+
+    /** Ein Fingerabdruck des sichtbaren Zustands: Seite, Kamera, Tippflächen. */
+    private static String zustand(ClientGameTestContext ctx) {
+        return ctx.computeOnClient(mc -> {
+            var a = HandyMod.anzeige();
+            StringBuilder sb = new StringBuilder(a.aktuelle() == null ? "-" : a.aktuelle().getClass().getSimpleName());
+            sb.append('|').append(de.ja45.handy.erweiterung.kamera.KameraLive.selfie());
+            sb.append('|').append(de.ja45.handy.erweiterung.messenger.MessengerSeite.aktuelleSeite());
+            sb.append('|').append(de.ja45.handy.erweiterung.messenger.SnapKamera.filter);
+            sb.append('|').append(de.ja45.handy.erweiterung.messenger.SnapKamera.zustandsText());
+            if (a.aktuelle() instanceof de.ja45.handy.erweiterung.messenger.MessengerSeite m) {
+                sb.append('|').append(m.testWerkzeug());
+            }
+            var z = (de.ja45.handy.erweiterung.mixin.HandyAnzeigeZugriff) (Object) a;
+            for (var t : z.handyErweiterung$ziele()) {
+                sb.append(';').append(t.x()).append(',').append(t.y()).append(',').append(t.b());
+            }
+            return sb.toString();
+        });
+    }
+
+    /** Klickt mit der echten (simulierten) Maus in der Mitte der Fläche. */
+    private static void mausKlick(ClientGameTestContext ctx, float[] f) {
+        double skala = ctx.computeOnClient(mc -> mc.getWindow().getGuiScale());
+        ctx.getInput().setCursorPos((f[0] + f[2] / 2.0) * skala, (f[1] + f[3] / 2.0) * skala);
+        ctx.waitTick();
+        ctx.getInput().pressMouse(org.lwjgl.glfw.GLFW.GLFW_MOUSE_BUTTON_LEFT);
+        ctx.waitTicks(4);
+    }
+
+    private void seitenKnoepfe(ClientGameTestContext ctx, String name, java.util.function.Supplier<de.ja45.handy.mod.ui.Seite> neu) {
+        Runnable oeffnen = () -> ctx.runOnClient(mc -> {
+            de.ja45.handy.erweiterung.kamera.KameraLive.setzeSelfie(false);
+            de.ja45.handy.erweiterung.messenger.SnapKamera.zuruecksetzen();
+            de.ja45.handy.erweiterung.mitteilungen.Zentrale.schliessen();
+            HandyMod.anzeige().home();
+            HandyIntegration.oeffnen(neu.get());
+            if (!(mc.screen instanceof de.ja45.handy.mod.ui.BedienScreen)) {
+                mc.setScreen(new de.ja45.handy.mod.ui.BedienScreen(HandyMod.anzeige()));
+            }
+        });
+        oeffnen.run();
+        ctx.waitTicks(15);
+        List<float[]> alle = flaechen(ctx);
+        int tot = 0;
+        StringBuilder tote = new StringBuilder();
+        for (int i = 0; i < alle.size(); i++) {
+            oeffnen.run();
+            ctx.waitTicks(8);
+            List<float[]> jetzt = flaechen(ctx);
+            if (i >= jetzt.size()) {
+                break;
+            }
+            float[] f = jetzt.get(i);
+            String vorher = zustand(ctx);
+            mausKlick(ctx, f);
+            String nachher = zustand(ctx);
+            if (vorher.equals(nachher)) {
+                tot++;
+                tote.append(String.format(" #%d(%.0f,%.0f %.0fx%.0f)", i, f[0], f[1], f[2], f[3]));
+                ctx.takeScreenshot("knopf_tot_" + name + "_" + i);
+            }
+        }
+        ergebnisZeile("Knöpfe " + name + ": " + alle.size() + " Flächen, ohne Wirkung:" + (tot == 0 ? " keine" : tote.toString()));
+        ctx.runOnClient(mc -> mc.setScreen(null));
+    }
+
+    private void messengerKnoepfe(ClientGameTestContext ctx) {
+        String altBed = ctx.computeOnClient(mc -> HandyMod.einstellungen().bedienen);
+        ctx.runOnClient(mc -> HandyMod.einstellungen().bedienen = "umschalten");
+        // gezielt: Kamera drehen mit der Maus
+        ctx.runOnClient(mc -> {
+            de.ja45.handy.erweiterung.kamera.KameraLive.setzeSelfie(false);
+            HandyMod.anzeige().home();
+            HandyIntegration.oeffnen(new de.ja45.handy.erweiterung.messenger.MessengerSeite(1));
+            mc.setScreen(new de.ja45.handy.mod.ui.BedienScreen(HandyMod.anzeige()));
+        });
+        ctx.waitTicks(15);
+        float[] dreh = flaechen(ctx).stream().filter(f -> Math.abs(f[2] - f[3]) < 0.5f)
+                .max(java.util.Comparator.comparingDouble((float[] f) -> f[0]).thenComparingDouble(f -> -f[1])).orElse(null);
+        if (dreh != null) {
+            mausKlick(ctx, dreh);
+            ctx.waitTicks(10);
+            ctx.takeScreenshot("knopf_kamera_gedreht");
+            pruefen("Messenger: Kamera drehen per Mausklick", ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.kamera.KameraLive.selfie()));
+            mausKlick(ctx, dreh);
+            pruefen("Messenger: Kamera zurückdrehen per Mausklick", !ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.kamera.KameraLive.selfie()));
+        } else {
+            pruefen("Messenger: Kamera-drehen-Knopf gefunden", false);
+        }
+        ctx.runOnClient(mc -> mc.setScreen(null));
+        // sofort nach dem Öffnen klicken, solange das Handy noch schräg in der Hand liegt
+        if (dreh != null) {
+            ctx.runOnClient(mc -> {
+                de.ja45.handy.erweiterung.kamera.KameraLive.setzeSelfie(false);
+                HandyMod.einstellungen().position = "links";
+                mc.player.setYRot(30);
+            });
+            ctx.waitTicks(20);
+            ctx.runOnClient(mc -> mc.setScreen(new de.ja45.handy.mod.ui.BedienScreen(HandyMod.anzeige())));
+            ctx.waitTick();
+            float schraeg = ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.hand.HandHalter.lage().schraeg());
+            double[] sicht = ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.hand.HandHalter.sichtbarePosition(dreh[0] + dreh[2] / 2.0, dreh[1] + dreh[3] / 2.0));
+            ctx.takeScreenshot("knopf_kamera_schraeg");
+            double skalaS = ctx.computeOnClient(mc -> mc.getWindow().getGuiScale());
+            ctx.getInput().setCursorPos(sicht[0] * skalaS, sicht[1] * skalaS);
+            ctx.getInput().pressMouse(org.lwjgl.glfw.GLFW.GLFW_MOUSE_BUTTON_LEFT);
+            ctx.waitTicks(4);
+            pruefen("Messenger: Kamera drehen trifft auch, solange das Handy noch schräg liegt (schräg " + String.format("%.2f", schraeg) + ")",
+                    ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.kamera.KameraLive.selfie()));
+            ctx.runOnClient(mc -> {
+                mc.setScreen(null);
+                de.ja45.handy.erweiterung.kamera.KameraLive.setzeSelfie(false);
+            });
+            ctx.waitTicks(5);
+        }
+        seitenKnoepfe(ctx, "kamera", () -> new de.ja45.handy.erweiterung.messenger.MessengerSeite(1));
+        seitenKnoepfe(ctx, "chats", () -> new de.ja45.handy.erweiterung.messenger.MessengerSeite(0));
+        seitenKnoepfe(ctx, "karte", () -> new de.ja45.handy.erweiterung.messenger.MessengerSeite(2));
+        seitenKnoepfe(ctx, "chat_max", () -> new de.ja45.handy.erweiterung.messenger.ChatSeite("Max"));
+        seitenKnoepfe(ctx, "freunde", de.ja45.handy.erweiterung.messenger.FreundeSeite::new);
+        seitenKnoepfe(ctx, "einstellungen", de.ja45.handy.erweiterung.messenger.MessengerEinstellungenSeite::new);
+        seitenKnoepfe(ctx, "galerie", de.ja45.handy.erweiterung.messenger.GalerieSeite::new);
+        ctx.runOnClient(mc -> {
+            HandyMod.einstellungen().bedienen = altBed;
+            de.ja45.handy.erweiterung.kamera.KameraLive.setzeSelfie(false);
+            HandyMod.anzeige().home();
+        });
     }
 }

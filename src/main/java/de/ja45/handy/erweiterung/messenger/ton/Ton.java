@@ -19,6 +19,19 @@ public final class Ton {
     public static final int RATE = 16000;
     public static final int BLOCK = 960;
     private static final AudioFormat FORMAT = new AudioFormat(RATE, 16, 1, true, false);
+    /**
+     * Nicht jede Soundkarte kann 16 kHz mono direkt. Dann nehmen wir das nächste Format, das sie kann,
+     * und rechnen selbst um (Sprachnachrichten und Anrufe bleiben intern 16 kHz mono).
+     */
+    private static final AudioFormat[] FORMATE = {
+        FORMAT,
+        new AudioFormat(48000, 16, 1, true, false),
+        new AudioFormat(48000, 16, 2, true, false),
+        new AudioFormat(44100, 16, 1, true, false),
+        new AudioFormat(44100, 16, 2, true, false),
+        new AudioFormat(32000, 16, 1, true, false),
+        new AudioFormat(22050, 16, 1, true, false),
+    };
 
     /** Test-Ersatz: liefert statt des Mikrofons diese Quelle (ein Block pro Aufruf). */
     public static volatile java.util.function.Supplier<short[]> testMikrofon;
@@ -70,11 +83,26 @@ public final class Ton {
                     }
                     return;
                 }
-                TargetDataLine l = (TargetDataLine) AudioSystem.getLine(new DataLine.Info(TargetDataLine.class, FORMAT));
+                AudioFormat fmt = null;
+                TargetDataLine l = null;
+                Exception letzter = null;
+                for (AudioFormat f : FORMATE) {
+                    try {
+                        l = (TargetDataLine) AudioSystem.getLine(new DataLine.Info(TargetDataLine.class, f));
+                        l.open(f, Umrechnen.bytesProBlock(f) * 4);
+                        fmt = f;
+                        break;
+                    } catch (Exception e) {
+                        letzter = e;
+                        l = null;
+                    }
+                }
+                if (l == null) {
+                    throw letzter != null ? letzter : new IllegalStateException("kein Format");
+                }
                 a.leitung = l;
-                l.open(FORMAT, BLOCK * 2 * 4);
                 l.start();
-                byte[] puffer = new byte[BLOCK * 2];
+                byte[] puffer = new byte[Umrechnen.bytesProBlock(fmt)];
                 while (a.laeuft) {
                     int n = 0;
                     while (n < puffer.length && a.laeuft) {
@@ -87,11 +115,7 @@ public final class Ton {
                     if (n < puffer.length) {
                         break;
                     }
-                    short[] s = new short[BLOCK];
-                    for (int i = 0; i < BLOCK; i++) {
-                        s[i] = (short) ((puffer[2 * i] & 0xFF) | (puffer[2 * i + 1] << 8));
-                    }
-                    block.accept(s);
+                    block.accept(Umrechnen.zuBlock(puffer, Math.round(fmt.getSampleRate()), fmt.getChannels()));
                 }
             } catch (Exception e) {
                 a.fehler = "Kein Mikrofon gefunden oder Zugriff verweigert.";
@@ -158,13 +182,28 @@ public final class Ton {
         Thread t = new Thread(() -> {
             SourceDataLine l = null;
             try {
+                AudioFormat fmt = FORMAT;
                 if (testLautsprecher == null) {
-                    l = (SourceDataLine) AudioSystem.getLine(new DataLine.Info(SourceDataLine.class, FORMAT));
-                    l.open(FORMAT, BLOCK * 2 * 6);
+                    Exception letzter = null;
+                    for (AudioFormat f : FORMATE) {
+                        try {
+                            l = (SourceDataLine) AudioSystem.getLine(new DataLine.Info(SourceDataLine.class, f));
+                            l.open(f, Umrechnen.bytesProBlock(f) * 6);
+                            fmt = f;
+                            break;
+                        } catch (Exception e) {
+                            letzter = e;
+                            l = null;
+                        }
+                    }
+                    if (l == null) {
+                        throw letzter != null ? letzter : new IllegalStateException("kein Format");
+                    }
                     l.start();
                 }
+                final int zielRate = Math.round(fmt.getSampleRate());
+                final int kanaele = fmt.getChannels();
                 boolean gestartet = !puffern;
-                byte[] bytes = new byte[BLOCK * 2];
                 while (w.laeuft) {
                     if (!gestartet) {
                         if (w.puffer() < 3) {
@@ -192,13 +231,8 @@ public final class Ton {
                         Thread.sleep(60);
                         continue;
                     }
-                    for (int i = 0; i < s.length; i++) {
-                        int v = Math.round(s[i] * lautstaerke);
-                        v = Math.max(-32768, Math.min(32767, v));
-                        bytes[2 * i] = (byte) v;
-                        bytes[2 * i + 1] = (byte) (v >> 8);
-                    }
-                    l.write(bytes, 0, s.length * 2);
+                    byte[] aus = Umrechnen.vonBlock(s, lautstaerke, zielRate, kanaele);
+                    l.write(aus, 0, aus.length);
                 }
                 if (l != null) {
                     l.drain();

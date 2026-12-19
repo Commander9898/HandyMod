@@ -28,6 +28,12 @@ public final class HandHalter {
     private static boolean fehlerGemeldet;
     private static long sichtbarBis;
     private static boolean linksGehalten;
+    /** Lage des zuletzt schräg gezeichneten Handys, damit Klicks auf das sichtbare (gedrehte) Bild treffen. */
+    private static HandyLage.Projektion klickLage;
+    private static float klickX;
+    private static float klickY;
+    private static float klickB;
+    private static float klickH;
 
     /** Hält gerade eine Hand das Handy (im Spiel sichtbar)? {@code links}: welche Hand gefragt ist. */
     public static boolean haeltHandy(boolean links) {
@@ -68,6 +74,7 @@ public final class HandHalter {
         if (mc.screen instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?>) {
             return; // im Inventar zeichnet InventarHandy das Handy flach neben das Inventar
         }
+        klickLage = null;
         if (!daten.an || p == null) {
             handy.zeichnen(g, e, x, y, b, mausX, mausY);
             return;
@@ -106,8 +113,70 @@ public final class HandHalter {
         ((HandyAnzeigeZugriff) (Object) handy).handyErweiterung$setUrsprungX(x);
         ((HandyAnzeigeZugriff) (Object) handy).handyErweiterung$setUrsprungY(y);
 
+        klickLage = pr;
+        klickX = x;
+        klickY = y;
+        klickB = b;
+        klickH = h;
         gehaeuse(g, e, pr, b, h);
         bildschirm(g, pr, b, h, b * ("klassisch".equals(e.modell) ? 0.12f : 0.15f));
+    }
+
+    /**
+     * Rechnet einen Mausklick auf das gerade schräg gezeichnete Handy in die flache Lage um, in der die
+     * Tippflächen liegen. {@code null}, wenn das Handy flach liegt (dann stimmt der Klick schon).
+     */
+    public static double[] flachePosition(double mx, double my) {
+        HandyLage.Projektion pr = klickLage;
+        if (pr == null) {
+            return null;
+        }
+        float[] l = umkehren(pr, (float) mx, (float) my);
+        if (l == null) {
+            return null;
+        }
+        return new double[] {klickX + l[0] + klickB / 2, klickY + l[1] + klickH / 2};
+    }
+
+    /** Für Tests: wo ein Punkt der flachen Lage gerade auf dem Bildschirm zu sehen ist. */
+    public static double[] sichtbarePosition(double fx, double fy) {
+        HandyLage.Projektion pr = klickLage;
+        if (pr == null) {
+            return new double[] {fx, fy};
+        }
+        float[] p = pr.punkt((float) (fx - klickX - klickB / 2), (float) (fy - klickY - klickH / 2), 0);
+        return new double[] {p[0], p[1]};
+    }
+
+    /** Sucht den lokalen Punkt (Mitte = 0) auf der Bildschirmfläche, der auf (mx, my) abgebildet wird (Newton-Verfahren). */
+    static float[] umkehren(HandyLage.Projektion pr, float mx, float my) {
+        float lx = 0;
+        float ly = 0;
+        float eps = 0.5f;
+        for (int i = 0; i < 30; i++) {
+            float[] p = pr.punkt(lx, ly, 0);
+            float ex = p[0] - mx;
+            float ey = p[1] - my;
+            if (Math.abs(ex) < 0.01f && Math.abs(ey) < 0.01f) {
+                break;
+            }
+            float[] px = pr.punkt(lx + eps, ly, 0);
+            float[] py = pr.punkt(lx, ly + eps, 0);
+            float a = (px[0] - p[0]) / eps;
+            float c = (px[1] - p[1]) / eps;
+            float bb = (py[0] - p[0]) / eps;
+            float d = (py[1] - p[1]) / eps;
+            float det = a * d - bb * c;
+            if (Math.abs(det) < 1e-6f) {
+                return null;
+            }
+            lx -= (d * ex - bb * ey) / det;
+            ly -= (-c * ex + a * ey) / det;
+            if (!Float.isFinite(lx) || !Float.isFinite(ly)) {
+                return null;
+            }
+        }
+        return new float[] {lx, ly};
     }
 
     // ------------------------------------------------------------------ 3D-Gehäuse
