@@ -3,7 +3,7 @@
 Zwei Testebenen, beide grün:
 
 - **73 JUnit-Tests** (`./gradlew test`) für die gesamte Logik, darunter eine Simulation eines Servers mit mehreren Clients. Hier läuft echter Nachrichtenaustausch zwischen zwei bis drei Spielern.
-- **125 Prüfungen im In-Game-Test** (`./gradlew runClientGameTest`): echter Minecraft-1.21.11-Client mit HandyMod 0.3.0 und dieser Erweiterung, Testwelt, Screenshots in `screenshots/`.
+- **143 Prüfungen im In-Game-Test** (`./gradlew runClientGameTest`): echter Minecraft-1.21.11-Client mit HandyMod 0.3.0 und dieser Erweiterung, Testwelt, Screenshots in `screenshots/`.
 
 ## Abdeckung deiner Testliste
 
@@ -145,3 +145,19 @@ Siehe `kompiliert/ingame-testergebnis.txt`.
 |---|---|---|
 | Family-Link-Zeilen ohne Freundschaft zustellbar, Online-Status beobachten | JUnit `RelayServerTest.familyLinkOhneFreundschaftUndPraesenz` | ✅ |
 | Im Spiel: Name vom Relay, Zeile kommt beim anderen an, /fam-Code mit Relay | In-Game | ✅ |
+
+## Version 0.6: Werkzeuge, Gruppen, Sprachnachrichten, Anrufe
+
+| Prüfung | Wo | Ergebnis |
+|---|---|---|
+| Farm-Formeln (Random Tick), Messung | JUnit `FarmRechnungTest`, In-Game (5 in 1 Min ≈ 300/h) | ✅ |
+| IMA-ADPCM verlustarm (SNR > 20 dB) | JUnit `AdpcmTest` | ✅ |
+| Bauliste hakt Inventar automatisch ab | In-Game `werkzeug_01` | ✅ |
+| Todes-App: Speichern, Timer nur bei geladenem Bereich, Ziel | In-Game `werkzeug_04` | ✅ |
+| Notizen: Buch-Import, Speichern | In-Game `werkzeug_05` | ✅ |
+| Server-Info: TPS aus Zeitpaketen | In-Game `werkzeug_06` | ✅ |
+| Relay: Gruppen, Sprachnachrichten, Anrufe mit Audio, besetzt, Klingel-Timeout | JUnit `RelayServerTest` (12 Tests) | ✅ |
+| Gruppe anlegen, Nachrichten von zwei Test-Freunden, tippt | In-Game `snap_13` | ✅ |
+| Sprachnachricht empfangen, abspielen (Test-Lautsprecher), senden | In-Game `snap_14` | ✅ |
+| Anruf: klingelt, annehmen, Ton in beide Richtungen, auflegen | In-Game `snap_15`–`snap_17` (künstliches Mikrofon) | ✅ |
+| Echtes Mikrofon/Lautsprecher (javax.sound) | hier kein Audiogerät | ⚠️ ungetestet |

@@ -63,4 +63,32 @@ public final class Symbole {
         }
         dreieck(z, cx + r * 0.3f, cy - r * 0.65f, g * 0.3f, true, farbe);
     }
+
+    /** Telefonhörer (schräg), Größe g. */
+    public static void telefon(Zeichner z, float cx, float cy, float g, int farbe) {
+        z.g.pose().pushMatrix();
+        z.g.pose().translate(cx, cy);
+        z.g.pose().rotate((float) Math.toRadians(-35));
+        z.rund(-g * 0.55f, -g * 0.12f, g * 1.1f, g * 0.24f, g * 0.12f, farbe);
+        z.rund(-g * 0.6f, -g * 0.12f, g * 0.3f, g * 0.45f, g * 0.1f, farbe);
+        z.rund(g * 0.3f, -g * 0.12f, g * 0.3f, g * 0.45f, g * 0.1f, farbe);
+        z.g.pose().popMatrix();
+    }
+
+    /** Mikrofon, Größe g; {@code durchgestrichen} für „stumm“. */
+    public static void mikrofon(Zeichner z, float cx, float cy, float g, int farbe, boolean durchgestrichen) {
+        z.rund(cx - g * 0.22f, cy - g * 0.5f, g * 0.44f, g * 0.66f, g * 0.22f, farbe);
+        z.rund(cx - g * 0.36f, cy - g * 0.05f, g * 0.08f, g * 0.25f, 0f, farbe);
+        z.rund(cx + g * 0.28f, cy - g * 0.05f, g * 0.08f, g * 0.25f, 0f, farbe);
+        z.rund(cx - g * 0.36f, cy + g * 0.18f, g * 0.72f, g * 0.08f, g * 0.04f, farbe);
+        z.rund(cx - g * 0.04f, cy + g * 0.22f, g * 0.08f, g * 0.2f, 0f, farbe);
+        z.rund(cx - g * 0.2f, cy + g * 0.4f, g * 0.4f, g * 0.08f, 0f, farbe);
+        if (durchgestrichen) {
+            z.g.pose().pushMatrix();
+            z.g.pose().translate(cx, cy);
+            z.g.pose().rotate((float) Math.toRadians(45));
+            z.rund(-g * 0.6f, -g * 0.05f, g * 1.2f, g * 0.1f, g * 0.05f, farbe);
+            z.g.pose().popMatrix();
+        }
+    }
 }

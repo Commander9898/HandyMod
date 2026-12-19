@@ -3,11 +3,11 @@ package de.ja45.handy.erweiterung.werkzeuge.karte;
 import de.ja45.handy.mod.ui.Zeichner;
 
 /** Zeichnet einen gedrehten Pfeil (0° = nach oben, positiv = im Uhrzeigersinn). */
-final class Pfeil {
+public final class Pfeil {
     private Pfeil() {
     }
 
-    static void zeichnen(Zeichner z, float cx, float cy, float groesse, float grad, int farbe) {
+    public static void zeichnen(Zeichner z, float cx, float cy, float groesse, float grad, int farbe) {
         z.g.pose().pushMatrix();
         z.g.pose().translate(cx, cy);
         z.g.pose().rotate((float) Math.toRadians(grad));

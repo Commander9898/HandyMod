@@ -41,6 +41,14 @@ public final class Relay {
     public record Story(String id, String von, long zeit, String text, List<String> gesehen) {
     }
 
+    public record Gruppe(String id, String name, List<Freund> mitglieder) {
+    }
+
+    public static final int PROTOKOLL = 2;
+    private static volatile int serverProtokoll = 1;
+    private static List<Gruppe> gruppen = List.of();
+    private static final Map<String, String> TIPPT_GRUPPE = new HashMap<>();
+
     private static final ScheduledExecutorService TAKT = Executors.newSingleThreadScheduledExecutor(r -> {
         Thread t = new Thread(r, "HandyMod-Relay");
         t.setDaemon(true);
@@ -82,6 +90,7 @@ public final class Relay {
             Files.createDirectories(ordner.resolve("bilder"));
             Files.createDirectories(ordner.resolve("galerie"));
             Files.createDirectories(ordner.resolve("stories"));
+            Files.createDirectories(ordner.resolve("audio"));
         } catch (Exception e) {
             HandyErweiterung.LOG.warn("[HandyErweiterung] Messenger-Ordner fehlt", e);
         }
@@ -153,8 +162,55 @@ public final class Relay {
     }
 
     public static boolean tippt(String name) {
-        Long bis = TIPPT.get(name.toLowerCase(Locale.ROOT));
+        Long bis = TIPPT.get(name.startsWith("#") ? name : name.toLowerCase(Locale.ROOT));
         return bis != null && bis > System.currentTimeMillis();
+    }
+
+    /** Wer in einer Gruppe gerade tippt (Schlüssel „#id“). */
+    public static String tipptInGruppe(String schluessel) {
+        return tippt(schluessel) ? TIPPT_GRUPPE.get(schluessel.substring(1)) : null;
+    }
+
+    public static List<Gruppe> gruppen() {
+        return gruppen;
+    }
+
+    public static Gruppe gruppe(String id) {
+        for (Gruppe g : gruppen) {
+            if (g.id().equals(id)) {
+                return g;
+            }
+        }
+        return null;
+    }
+
+    /** Kann der verbundene Server schon Gruppen, Sprachnachrichten und Anrufe? */
+    public static boolean serverAktuell() {
+        return serverProtokoll >= 2;
+    }
+
+    public static void gruppeAnlegen(String name, List<String> mitglieder) {
+        JsonObject o = obj("gruppe_neu");
+        o.addProperty("name", name);
+        JsonArray a = new JsonArray();
+        mitglieder.forEach(a::add);
+        o.add("mitglieder", a);
+        senden(o);
+    }
+
+    public static void gruppeHinzufuegen(String id, String name) {
+        JsonObject o = obj("gruppe_hinzufuegen");
+        o.addProperty("id", id);
+        o.addProperty("name", name);
+        senden(o);
+    }
+
+    public static void gruppeVerlassen(String id) {
+        JsonObject o = obj("gruppe_verlassen");
+        o.addProperty("id", id);
+        senden(o);
+        daten.chats.remove("#" + id);
+        speichern();
     }
 
     /** Wird jedes Bild aufgerufen, solange ein Chat zu sehen ist. */
@@ -320,6 +376,7 @@ public final class Relay {
     private static void vorverarbeiten(WebSocket w, JsonObject o) {
         String t = str(o, "t");
         if ("hallo".equals(t)) {
+            serverProtokoll = o.has("protokoll") ? o.get("protokoll").getAsInt() : 1;
             boolean offline = o.has("offline") && o.get("offline").getAsBoolean();
             anmelden(w, str(o, "serverId"), offline);
             return;
@@ -330,6 +387,17 @@ public final class Relay {
             if (datei != null) {
                 o.addProperty("bilddatei", datei);
             }
+        }
+        if ("nachricht".equals(t) && o.has("audio")) {
+            String datei = audioSpeichern(str(o, "id"), str(o, "audio"));
+            o.remove("audio");
+            if (datei != null) {
+                o.addProperty("audiodatei", datei);
+            }
+        }
+        if ("audio".equals(t)) {
+            Anrufe.audioEmpfangen(str(o, "id"), str(o, "d"));
+            return;
         }
         if ("story_bild".equals(t)) {
             bildSpeichern("stories", str(o, "id"), str(o, "bild"));
@@ -352,8 +420,21 @@ public final class Relay {
         }
         JsonObject login = obj("login");
         login.addProperty("name", user.getName());
-        login.addProperty("protokoll", 1);
+        login.addProperty("protokoll", PROTOKOLL);
         w.sendText(login.toString(), true);
+    }
+
+    private static String audioSpeichern(String id, String base64) {
+        if (id == null || base64 == null || ordner == null) {
+            return null;
+        }
+        try {
+            String name = id.replaceAll("[^A-Za-z0-9_-]", "") + ".hma";
+            Files.write(ordner.resolve("audio").resolve(name), Base64.getDecoder().decode(base64));
+            return name;
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     private static String bildSpeichern(String unterordner, String id, String base64) {
@@ -431,7 +512,33 @@ public final class Relay {
                     }
                 }
             }
-            case "tippt" -> TIPPT.put(str(o, "von").toLowerCase(Locale.ROOT), System.currentTimeMillis() + 3500);
+            case "tippt" -> {
+                if (o.has("gruppe")) {
+                    TIPPT_GRUPPE.put(str(o, "gruppe"), str(o, "von"));
+                    TIPPT.put("#" + str(o, "gruppe"), System.currentTimeMillis() + 3500);
+                } else {
+                    TIPPT.put(str(o, "von").toLowerCase(Locale.ROOT), System.currentTimeMillis() + 3500);
+                }
+            }
+            case "gruppen" -> {
+                List<Gruppe> l = new ArrayList<>();
+                for (JsonElement e : o.getAsJsonArray("liste")) {
+                    JsonObject g = e.getAsJsonObject();
+                    l.add(new Gruppe(str(g, "id"), str(g, "name"), liste(g.getAsJsonArray("mitglieder"))));
+                    MessengerDaten.Chat c = chat("#" + str(g, "id"));
+                    c.gruppe = str(g, "id");
+                    c.name = str(g, "name");
+                }
+                gruppen = Collections.unmodifiableList(l);
+            }
+            case "gruppe_neu" -> {
+                if (!str(o, "von").equalsIgnoreCase(ich)) {
+                    String id = str(o, "id");
+                    Mitteilungen.hinzufuegen("Messenger", "app_messenger", str(o, "name"), str(o, "von") + " hat dich zur Gruppe hinzugefügt.",
+                            () -> HandyIntegration.oeffnen(new ChatSeite("#" + id)));
+                }
+            }
+            case "anruf", "anruf_klingelt", "anruf_verbunden", "anruf_ende" -> Anrufe.nachricht(t, o);
             case "standort" -> {
                 String n = str(o, "von");
                 Freund.Standort st = o.has("aus") ? null : standort(o.getAsJsonObject("standort"));
@@ -491,7 +598,16 @@ public final class Relay {
 
     private static void eingang(JsonObject o) {
         String von = str(o, "von");
-        MessengerDaten.Chat c = chat(von);
+        String gruppe = str(o, "gruppe");
+        String schluessel = gruppe != null ? "#" + gruppe : von;
+        MessengerDaten.Chat c = chat(schluessel);
+        if (gruppe != null) {
+            c.gruppe = gruppe;
+            Gruppe g = gruppe(gruppe);
+            if (g != null) {
+                c.name = g.name();
+            }
+        }
         String id = str(o, "id");
         for (MessengerDaten.Nachricht n : c.nachrichten) {
             if (!n.vonMir && id.equals(n.id)) {
@@ -503,16 +619,21 @@ public final class Relay {
         n.vonMir = false;
         n.text = str(o, "text");
         n.bild = str(o, "bilddatei");
+        n.audio = str(o, "audiodatei");
+        n.dauer = o.has("dauer") ? o.get("dauer").getAsLong() : 0;
+        n.von = von;
         n.zeit = o.has("zeit") ? o.get("zeit").getAsLong() : System.currentTimeMillis();
         c.nachrichten.add(n);
         c.zuletzt = n.zeit;
-        TIPPT.remove(von.toLowerCase(Locale.ROOT));
-        if (von.toLowerCase(Locale.ROOT).equals(offenerChat) && System.currentTimeMillis() < offenerBis) {
-            gelesenMelden(von);
+        TIPPT.remove(gruppe != null ? schluessel : von.toLowerCase(Locale.ROOT));
+        if (schluessel.toLowerCase(Locale.ROOT).equals(offenerChat) && System.currentTimeMillis() < offenerBis) {
+            gelesenMelden(schluessel);
         } else {
             c.ungelesen++;
-            Mitteilungen.hinzufuegen("Messenger", "app_messenger", von, n.bild != null && n.text == null ? "📷 hat dir einen Snap geschickt"
-                    : (n.bild != null ? "📷 " : "") + n.text, () -> HandyIntegration.oeffnen(new ChatSeite(von)));
+            String inhalt = n.audio != null ? "🎤 Sprachnachricht" : n.bild != null && n.text == null ? "📷 hat dir einen Snap geschickt"
+                    : (n.bild != null ? "📷 " : "") + n.text;
+            Mitteilungen.hinzufuegen("Messenger", "app_messenger", gruppe != null ? von + " in " + c.name : von, inhalt,
+                    () -> HandyIntegration.oeffnen(new ChatSeite(schluessel)));
         }
         while (c.nachrichten.size() > 500) {
             c.nachrichten.remove(0);
@@ -538,16 +659,39 @@ public final class Relay {
 
     // ------------------------------------------------------------------ Ausgang
 
-    public static MessengerDaten.Chat chat(String name) {
-        return daten.chats.computeIfAbsent(name.toLowerCase(Locale.ROOT), k -> {
+    /** Chat mit einem Freund (Name) oder einer Gruppe („#id“). */
+    public static MessengerDaten.Chat chat(String schluessel) {
+        String k = schluessel.startsWith("#") ? schluessel : schluessel.toLowerCase(Locale.ROOT);
+        return daten.chats.computeIfAbsent(k, x -> {
             MessengerDaten.Chat c = new MessengerDaten.Chat();
-            c.name = name;
+            c.name = schluessel;
+            if (schluessel.startsWith("#")) {
+                c.gruppe = schluessel.substring(1);
+                Gruppe g = gruppe(c.gruppe);
+                c.name = g == null ? "Gruppe" : g.name();
+            }
             return c;
         });
     }
 
     /** Text und/oder Bild (PNG-Datei) an einen Freund. */
     public static void schreiben(String an, String text, Path bild) {
+        schreiben(an, text, bild, null, 0);
+    }
+
+    /** Sprachnachricht (IMA-ADPCM-Bytes) an einen Freund oder eine Gruppe („#id“). */
+    public static void sprachnachricht(String an, byte[] adpcm, long dauerMs) {
+        try {
+            Path tmp = Files.createTempFile("handy-sprache", ".hma");
+            Files.write(tmp, adpcm);
+            schreiben(an, null, null, tmp, dauerMs);
+            Files.deleteIfExists(tmp);
+        } catch (Exception e) {
+            fehler = "Sprachnachricht konnte nicht gespeichert werden.";
+        }
+    }
+
+    private static void schreiben(String an, String text, Path bild, Path audio, long dauer) {
         MessengerDaten.Nachricht n = new MessengerDaten.Nachricht();
         n.id = UUID.randomUUID().toString().replace("-", "").substring(0, 16);
         n.vonMir = true;
@@ -562,7 +706,17 @@ public final class Relay {
                 HandyErweiterung.LOG.warn("[HandyErweiterung] Snap konnte nicht kopiert werden", e);
             }
         }
-        if (n.text == null && n.bild == null) {
+        if (audio != null) {
+            try {
+                Path ziel = ordner.resolve("audio").resolve(n.id + ".hma");
+                Files.copy(audio, ziel);
+                n.audio = ziel.getFileName().toString();
+                n.dauer = dauer;
+            } catch (Exception e) {
+                HandyErweiterung.LOG.warn("[HandyErweiterung] Sprachnachricht konnte nicht kopiert werden", e);
+            }
+        }
+        if (n.text == null && n.bild == null && n.audio == null) {
             return;
         }
         MessengerDaten.Chat c = chat(an);
@@ -577,7 +731,11 @@ public final class Relay {
             return; // bleibt „wartet“ und geht beim Anmelden raus
         }
         JsonObject o = obj("nachricht");
-        o.addProperty("an", an);
+        if (an.startsWith("#")) {
+            o.addProperty("gruppe", an.substring(1));
+        } else {
+            o.addProperty("an", an);
+        }
         o.addProperty("id", n.id);
         if (n.text != null) {
             o.addProperty("text", n.text);
@@ -589,6 +747,14 @@ public final class Relay {
                 return;
             }
         }
+        if (n.audio != null) {
+            try {
+                o.addProperty("audio", Base64.getEncoder().encodeToString(Files.readAllBytes(ordner.resolve("audio").resolve(n.audio))));
+                o.addProperty("dauer", n.dauer);
+            } catch (Exception e) {
+                return;
+            }
+        }
         senden(o);
     }
 
@@ -596,7 +762,7 @@ public final class Relay {
         for (MessengerDaten.Chat c : daten.chats.values()) {
             for (MessengerDaten.Nachricht n : c.nachrichten) {
                 if (n.vonMir && "wartet".equals(n.status)) {
-                    uebertragen(c.name, n);
+                    uebertragen(c.gruppe != null ? "#" + c.gruppe : c.name, n);
                 }
             }
         }
@@ -613,6 +779,12 @@ public final class Relay {
             }
         }
         c.ungelesen = 0;
+        if (c.gruppe != null) {
+            if (!ids.isEmpty()) {
+                speichern();
+            }
+            return;
+        }
         if (!ids.isEmpty()) {
             speichern();
             JsonObject o = obj("gelesen");
@@ -628,7 +800,11 @@ public final class Relay {
         if (zuletzt == null || jetzt - zuletzt > 2000) {
             ICH_TIPPE.put(an, jetzt);
             JsonObject o = obj("tippt");
-            o.addProperty("an", an);
+            if (an.startsWith("#")) {
+                o.addProperty("gruppe", an.substring(1));
+            } else {
+                o.addProperty("an", an);
+            }
             senden(o);
         }
     }
@@ -740,6 +916,11 @@ public final class Relay {
         JsonObject b = obj("beobachten");
         b.add("namen", a.deepCopy());
         senden(b);
+    }
+
+    /** Hörbares Senden ohne Warteschlange, für Anrufe. */
+    static void sendenSofort(JsonObject o) {
+        senden(o);
     }
 
     static void senden(JsonObject o) {

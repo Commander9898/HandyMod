@@ -89,6 +89,26 @@ public final class ErweiterungsApps {
                         + "Titel und Künstler. Spotify auf dem echten Handy oder einem anderen Gerät ist von hier aus nicht sichtbar.",
                 "app_spotify", HandyErweiterung.version(), "0,8 MB", "Unterhaltung", 1200, () -> oeffnen("spotify")),
                 de.ja45.handy.erweiterung.spotify.SpotifySeite::new);
+        app(werkzeug("bauliste", "Bauliste", "Was du für dein Bauprojekt noch brauchst",
+                "Lege Projekte an und trag Items mit Menge ein. Was schon im Inventar ist, wird automatisch abgehakt – mit "
+                        + "Anzeige in Stacks und Shulkerkisten.", "0,6 MB", 900),
+                de.ja45.handy.erweiterung.werkzeuge.bauliste.BaulisteSeite::new);
+        app(werkzeug("farm", "Farm-Rechner", "Wie viel deine Farm pro Stunde bringt",
+                "Miss den Ertrag über dein Inventar oder eine Truhe, berechne Zuckerrohr-, Kaktus-, Bambus- und Seetangfarmen "
+                        + "aus dem Random Tick oder rechne deine eigene Farm durch.", "0,5 MB", 900),
+                de.ja45.handy.erweiterung.werkzeuge.farm.FarmSeite::new);
+        app(werkzeug("tod", "Todes-App", "Wo du gestorben bist – mit Item-Timer",
+                "Merkt sich jeden Tod mit Ort und Dimension, zeigt Richtung und Entfernung und zählt, wie lange deine Items "
+                        + "noch liegen (5 Minuten, solange der Bereich geladen ist).", "0,4 MB", 800),
+                de.ja45.handy.erweiterung.werkzeuge.tod.TodSeite::new);
+        app(werkzeug("notizen", "Notizen", "Notizblock, auch aus Büchern und Schildern",
+                "Schreib Notizen mit mehreren Zeilen. Den Text eines Buchs in der Hand oder des Schilds, das du anschaust, "
+                        + "kannst du direkt übernehmen.", "0,4 MB", 800),
+                de.ja45.handy.erweiterung.werkzeuge.notizen.NotizenSeite::new);
+        app(werkzeug("serverinfo", "Server-Info", "Ping, Spieler, TPS und Online-Zeit",
+                "Zeigt deinen Ping, wie viele Spieler online sind, eine TPS-Schätzung mit Verlauf und wie lange du schon "
+                        + "auf dem Server bist.", "0,4 MB", 800),
+                de.ja45.handy.erweiterung.werkzeuge.serverinfo.ServerInfoSeite::new);
         app(werkzeug("uhr", "Uhr", "Wecker, Stoppuhr und Timer",
                 "Wecker zur Minecraft-Zeit (z. B. bei Sonnenuntergang) oder zur echten Uhrzeit, Stoppuhr mit Runden und Timer. "
                         + "Klingelt auch, wenn das Handy zu ist – mit Ton und Hinweis oben rechts.", "0,6 MB", 900),

@@ -30,9 +30,12 @@ import java.util.regex.Pattern;
  * Start: {@code java -jar handymod-relay.jar [--port 25580] [--daten ./relay-daten] [--offline]}
  */
 public final class RelayServer {
-    static final int PROTOKOLL = 1;
+    static final int PROTOKOLL = 2;
     static final int MAX_TEXT = 1000;
     static final int MAX_BILD = 2_500_000; // Base64-Zeichen (~1,8 MB PNG)
+    static final int MAX_AUDIO = 1_000_000; // Base64-Zeichen (~90 s Sprachnachricht)
+    static final int MAX_GRUPPE = 32;
+    static final long KLINGELN_MS = 35_000;
     private static final Pattern NAME = Pattern.compile("[A-Za-z0-9_]{1,16}");
     private static final SecureRandom ZUFALL = new SecureRandom();
 
@@ -134,6 +137,11 @@ public final class RelayServer {
                 speicher.speichern();
             }
             long jetzt = System.currentTimeMillis();
+            for (Anruf a : new ArrayList<>(anrufe.values())) {
+                if (!a.aktiv && jetzt - a.start > KLINGELN_MS) {
+                    anrufEnde(a.id, "keine_antwort");
+                }
+            }
             standorte.values().removeIf(o -> jetzt - o.get("zeit").getAsLong() > 10 * 60_000);
         } catch (Exception e) {
             System.err.println("[Relay] Takt: " + e);
@@ -181,6 +189,20 @@ public final class RelayServer {
             ausgang.offer("");
         }
 
+        private long audioFenster;
+        private int audioAnzahl;
+        /** Laufender oder klingelnder Anruf dieser Sitzung (Id), sonst null. */
+        volatile String anruf;
+
+        boolean audioDrosseln() {
+            long jetzt = System.currentTimeMillis();
+            if (jetzt - audioFenster > 1000) {
+                audioFenster = jetzt;
+                audioAnzahl = 0;
+            }
+            return ++audioAnzahl > 60;
+        }
+
         boolean drosseln() {
             long jetzt = System.currentTimeMillis();
             if (jetzt - fensterStart > 10_000) {
@@ -225,7 +247,8 @@ public final class RelayServer {
                 } catch (Exception e) {
                     continue;
                 }
-                if (s.drosseln()) {
+                boolean audio = "audio".equals(str(o, "t"));
+                if (audio ? s.audioDrosseln() : s.drosseln()) {
                     fehler(s, "Zu viele Nachrichten – kurz warten.");
                     continue;
                 }
@@ -246,6 +269,9 @@ public final class RelayServer {
     private void abmelden(Sitzung s) {
         if (s.uuid == null) {
             return;
+        }
+        if (s.anruf != null) {
+            anrufEnde(s.anruf, "verbindung");
         }
         boolean warAktuell = online.remove(s.uuid, s);
         if (warAktuell) {
@@ -289,7 +315,13 @@ public final class RelayServer {
             case "automatisch" -> automatisch(s, o);
             case "nachricht" -> nachricht(s, o);
             case "gelesen" -> gelesen(s, o);
-            case "tippt" -> tippt(s, str(o, "an"));
+            case "tippt" -> {
+                if (o.has("gruppe")) {
+                    tipptGruppe(s, str(o, "gruppe"));
+                } else {
+                    tippt(s, str(o, "an"));
+                }
+            }
             case "standort" -> standort(s, o);
             case "standort_aus" -> standortAus(s);
             case "story" -> story(s, o);
@@ -297,6 +329,14 @@ public final class RelayServer {
             case "story_gesehen" -> storyGesehen(s, str(o, "id"));
             case "story_loeschen" -> storyLoeschen(s, str(o, "id"));
             case "fl" -> familyLink(s, o);
+            case "gruppe_neu" -> gruppeNeu(s, o);
+            case "gruppe_hinzufuegen" -> gruppeHinzufuegen(s, str(o, "id"), str(o, "name"));
+            case "gruppe_verlassen" -> gruppeVerlassen(s, str(o, "id"));
+            case "gruppe_umbenennen" -> gruppeUmbenennen(s, str(o, "id"), str(o, "name"));
+            case "anruf" -> anruf(s, str(o, "an"), str(o, "id"));
+            case "anruf_annehmen" -> anrufAnnehmen(s, str(o, "id"));
+            case "anruf_ablehnen", "anruf_ende" -> anrufEnde(str(o, "id"), t.equals("anruf_ablehnen") ? "abgelehnt" : "aufgelegt");
+            case "audio" -> audio(s, o);
             case "beobachten" -> beobachten(s, o);
             default -> fehler(s, "Unbekannt: " + t);
         }
@@ -345,9 +385,12 @@ public final class RelayServer {
         }
         s.senden(w);
         freundesliste(s);
+        gruppenSchicken(s.uuid);
         for (JsonObject n : warten) {
             s.senden(n);
-            zugestellt(n);
+            if (!n.has("gruppe")) {
+                zugestellt(n);
+            }
         }
         storysSchicken(s);
         JsonObject on = obj("status");
@@ -543,54 +586,86 @@ public final class RelayServer {
 
     private void nachricht(Sitzung s, JsonObject o) {
         String an = str(o, "an");
+        String gruppeId = str(o, "gruppe");
         String id = str(o, "id");
         String text = str(o, "text");
         String bild = str(o, "bild");
-        if (id == null || id.length() > 64 || (text == null && bild == null)) {
+        String audio = str(o, "audio");
+        if (id == null || id.length() > 64 || (text == null && bild == null && audio == null)) {
             return;
         }
         if (text != null && text.length() > MAX_TEXT) {
             fehler(s, "Nachricht zu lang.");
             return;
         }
-        if (bild != null && bild.length() > MAX_BILD) {
-            fehler(s, "Bild zu groß.");
+        if ((bild != null && bild.length() > MAX_BILD) || (audio != null && audio.length() > MAX_AUDIO)) {
+            fehler(s, bild != null ? "Bild zu groß." : "Sprachnachricht zu lang.");
             return;
         }
-        Speicher.Benutzer ziel;
+        List<String> empfaenger = new ArrayList<>();
+        String antwortAn;
         synchronized (this) {
-            ziel = speicher.perName(an);
-            if (ziel == null || !speicher.befreundet(s.uuid, ziel.uuid)) {
-                fehler(s, "Nur an Freunde.");
-                return;
+            if (gruppeId != null) {
+                Speicher.Gruppe g = speicher.gruppe(gruppeId);
+                if (g == null || !g.mitglieder.contains(s.uuid)) {
+                    fehler(s, "Du bist nicht in dieser Gruppe.");
+                    return;
+                }
+                for (String m : g.mitglieder) {
+                    if (!m.equals(s.uuid)) {
+                        empfaenger.add(m);
+                    }
+                }
+                antwortAn = g.name;
+            } else {
+                Speicher.Benutzer ziel = speicher.perName(an);
+                if (ziel == null || !speicher.befreundet(s.uuid, ziel.uuid)) {
+                    fehler(s, "Nur an Freunde.");
+                    return;
+                }
+                empfaenger.add(ziel.uuid);
+                antwortAn = ziel.name;
             }
         }
         JsonObject n = obj("nachricht");
         n.addProperty("von", s.name);
         n.addProperty("id", id);
         n.addProperty("zeit", System.currentTimeMillis());
+        if (gruppeId != null) {
+            n.addProperty("gruppe", gruppeId);
+        }
         if (text != null) {
             n.addProperty("text", text);
         }
         if (bild != null) {
             n.addProperty("bild", bild);
         }
+        if (audio != null) {
+            n.addProperty("audio", audio);
+            if (o.has("dauer")) {
+                n.addProperty("dauer", Math.max(0, Math.min(600_000, o.get("dauer").getAsLong())));
+            }
+        }
         JsonObject ok = obj("gesendet");
         ok.addProperty("id", id);
-        ok.addProperty("an", ziel.name);
+        ok.addProperty("an", antwortAn);
         s.senden(ok);
-        Sitzung zs = online.get(ziel.uuid);
-        if (zs != null) {
-            zs.senden(n);
-            zugestellt(n);
-        } else {
-            boolean drin;
-            synchronized (this) {
-                drin = speicher.einreihen(ziel.uuid, n);
-                aenderung = true;
-            }
-            if (!drin) {
-                fehler(s, ziel.name + " hat zu viele ungelesene Nachrichten.");
+        for (String u : empfaenger) {
+            Sitzung zs = online.get(u);
+            if (zs != null) {
+                zs.senden(n);
+                if (gruppeId == null) {
+                    zugestellt(n);
+                }
+            } else {
+                boolean drin;
+                synchronized (this) {
+                    drin = speicher.einreihen(u, n);
+                    aenderung = true;
+                }
+                if (!drin && gruppeId == null) {
+                    fehler(s, antwortAn + " hat zu viele ungelesene Nachrichten.");
+                }
             }
         }
     }
@@ -637,6 +712,25 @@ public final class RelayServer {
         JsonObject t = obj("tippt");
         t.addProperty("von", s.name);
         senden(ziel.uuid, t);
+    }
+
+    private void tipptGruppe(Sitzung s, String gruppeId) {
+        List<String> m;
+        synchronized (this) {
+            Speicher.Gruppe g = speicher.gruppe(gruppeId);
+            if (g == null || !g.mitglieder.contains(s.uuid)) {
+                return;
+            }
+            m = new ArrayList<>(g.mitglieder);
+        }
+        JsonObject t = obj("tippt");
+        t.addProperty("von", s.name);
+        t.addProperty("gruppe", gruppeId);
+        for (String u : m) {
+            if (!u.equals(s.uuid)) {
+                senden(u, t);
+            }
+        }
     }
 
     private void standort(Sitzung s, JsonObject o) {
@@ -770,6 +864,222 @@ public final class RelayServer {
         o.addProperty("id", id);
         s.senden(o);
         anFreunde(s.uuid, o);
+    }
+
+    // ------------------------------------------------------------------ Gruppen
+
+    private void gruppenSchicken(String uuid) {
+        Sitzung s = online.get(uuid);
+        if (s == null) {
+            return;
+        }
+        JsonObject o = obj("gruppen");
+        JsonArray liste = new JsonArray();
+        synchronized (this) {
+            for (Speicher.Gruppe g : speicher.gruppenVon(uuid)) {
+                JsonObject e = new JsonObject();
+                e.addProperty("id", g.id);
+                e.addProperty("name", g.name);
+                JsonArray m = new JsonArray();
+                for (String u : g.mitglieder) {
+                    m.add(eintrag(u));
+                }
+                e.add("mitglieder", m);
+                liste.add(e);
+            }
+        }
+        o.add("liste", liste);
+        s.senden(o);
+    }
+
+    private void gruppeNeu(Sitzung s, JsonObject o) {
+        String name = str(o, "name");
+        if (name == null || name.isBlank() || name.length() > 40 || !o.has("mitglieder")) {
+            fehler(s, "Gruppe braucht einen Namen und Mitglieder.");
+            return;
+        }
+        Set<String> m = new java.util.LinkedHashSet<>();
+        Speicher.Gruppe g;
+        synchronized (this) {
+            for (JsonElement e : o.getAsJsonArray("mitglieder")) {
+                Speicher.Benutzer b = speicher.perName(e.getAsString());
+                if (b != null && speicher.befreundet(s.uuid, b.uuid) && m.size() < MAX_GRUPPE - 1) {
+                    m.add(b.uuid);
+                }
+            }
+            if (m.isEmpty()) {
+                fehler(s, "Wähle mindestens einen Freund aus.");
+                return;
+            }
+            String id = HexFormat.of().formatHex(ZUFALL.generateSeed(8));
+            g = speicher.gruppeNeu(id, name.strip(), s.uuid, m);
+            aenderung = true;
+        }
+        for (String u : g.mitglieder) {
+            gruppenSchicken(u);
+        }
+        JsonObject neu = obj("gruppe_neu");
+        neu.addProperty("id", g.id);
+        neu.addProperty("name", g.name);
+        neu.addProperty("von", s.name);
+        for (String u : g.mitglieder) {
+            senden(u, neu);
+        }
+    }
+
+    private void gruppeHinzufuegen(Sitzung s, String id, String name) {
+        Speicher.Gruppe g;
+        synchronized (this) {
+            g = speicher.gruppe(id);
+            Speicher.Benutzer b = speicher.perName(name);
+            if (g == null || b == null || !g.mitglieder.contains(s.uuid) || !speicher.befreundet(s.uuid, b.uuid)
+                    || g.mitglieder.size() >= MAX_GRUPPE) {
+                fehler(s, "Kann nicht hinzugefügt werden.");
+                return;
+            }
+            g.mitglieder.add(b.uuid);
+            aenderung = true;
+        }
+        for (String u : g.mitglieder) {
+            gruppenSchicken(u);
+        }
+    }
+
+    private void gruppeVerlassen(Sitzung s, String id) {
+        Speicher.Gruppe g;
+        synchronized (this) {
+            g = speicher.gruppe(id);
+            if (g == null || !g.mitglieder.remove(s.uuid)) {
+                return;
+            }
+            if (g.mitglieder.isEmpty()) {
+                speicher.gruppeLoeschen(id);
+            }
+            aenderung = true;
+        }
+        gruppenSchicken(s.uuid);
+        for (String u : g.mitglieder) {
+            gruppenSchicken(u);
+        }
+    }
+
+    private void gruppeUmbenennen(Sitzung s, String id, String name) {
+        Speicher.Gruppe g;
+        synchronized (this) {
+            g = speicher.gruppe(id);
+            if (g == null || !g.mitglieder.contains(s.uuid) || name == null || name.isBlank() || name.length() > 40) {
+                return;
+            }
+            g.name = name.strip();
+            aenderung = true;
+        }
+        for (String u : g.mitglieder) {
+            gruppenSchicken(u);
+        }
+    }
+
+    // ------------------------------------------------------------------ Anrufe (1:1)
+
+    private static final class Anruf {
+        final String id;
+        final Sitzung anrufer;
+        final Sitzung angerufen;
+        volatile boolean aktiv;
+        final long start = System.currentTimeMillis();
+
+        Anruf(String id, Sitzung anrufer, Sitzung angerufen) {
+            this.id = id;
+            this.anrufer = anrufer;
+            this.angerufen = angerufen;
+        }
+
+        Sitzung anderer(Sitzung s) {
+            return s == anrufer ? angerufen : s == angerufen ? anrufer : null;
+        }
+    }
+
+    private final Map<String, Anruf> anrufe = new ConcurrentHashMap<>();
+
+    private void anruf(Sitzung s, String an, String id) {
+        if (id == null || !id.matches("[A-Za-z0-9_-]{4,64}") || anrufe.containsKey(id)) {
+            return;
+        }
+        Speicher.Benutzer ziel;
+        synchronized (this) {
+            ziel = speicher.perName(an);
+            if (ziel == null || !speicher.befreundet(s.uuid, ziel.uuid)) {
+                fehler(s, "Nur Freunde kannst du anrufen.");
+                return;
+            }
+        }
+        Sitzung zs = online.get(ziel.uuid);
+        String grund = zs == null ? "offline" : (zs.anruf != null || s.anruf != null) ? "besetzt" : null;
+        if (grund != null) {
+            JsonObject e = obj("anruf_ende");
+            e.addProperty("id", id);
+            e.addProperty("grund", grund);
+            s.senden(e);
+            return;
+        }
+        Anruf a = new Anruf(id, s, zs);
+        anrufe.put(id, a);
+        s.anruf = id;
+        zs.anruf = id;
+        JsonObject k = obj("anruf");
+        k.addProperty("id", id);
+        k.addProperty("von", s.name);
+        zs.senden(k);
+        JsonObject kl = obj("anruf_klingelt");
+        kl.addProperty("id", id);
+        kl.addProperty("an", zs.name);
+        s.senden(kl);
+    }
+
+    private void anrufAnnehmen(Sitzung s, String id) {
+        Anruf a = id == null ? null : anrufe.get(id);
+        if (a == null || a.angerufen != s || a.aktiv) {
+            return;
+        }
+        a.aktiv = true;
+        for (Sitzung x : new Sitzung[] {a.anrufer, a.angerufen}) {
+            JsonObject v = obj("anruf_verbunden");
+            v.addProperty("id", id);
+            v.addProperty("mit", a.anderer(x).name);
+            x.senden(v);
+        }
+    }
+
+    private void anrufEnde(String id, String grund) {
+        Anruf a = id == null ? null : anrufe.remove(id);
+        if (a == null) {
+            return;
+        }
+        for (Sitzung x : new Sitzung[] {a.anrufer, a.angerufen}) {
+            if (id.equals(x.anruf)) {
+                x.anruf = null;
+            }
+            JsonObject e = obj("anruf_ende");
+            e.addProperty("id", id);
+            e.addProperty("grund", grund);
+            x.senden(e);
+        }
+    }
+
+    private void audio(Sitzung s, JsonObject o) {
+        String id = str(o, "id");
+        String d = str(o, "d");
+        Anruf a = id == null ? null : anrufe.get(id);
+        if (a == null || !a.aktiv || d == null || d.length() > 8000) {
+            return;
+        }
+        Sitzung anderer = a.anderer(s);
+        if (anderer == null) {
+            return;
+        }
+        JsonObject f = obj("audio");
+        f.addProperty("id", id);
+        f.addProperty("d", d);
+        anderer.senden(f);
     }
 
     // ------------------------------------------------------------------ Family Link

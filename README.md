@@ -85,6 +85,13 @@ Pushes ohne neue Version werden nur gebaut und getestet; die JAR liegt dann als 
 
 - Bei vielen Apps lässt sich der Startbildschirm mit dem Mausrad scrollen (auch im Inventar). Rechts zeigt ein Balken die Position, unten/oben blättert ein kleiner Pfeil eine Seite weiter.
 
+## Neue Werkzeuge (0.6)
+- **Bauliste:** Projekte mit Items und Mengen; was im Inventar ist, wird automatisch abgehakt (mit Stacks/Shulker-Anzeige).
+- **Farm-Rechner:** Ertrag messen (Inventar oder offene Truhe), Zuckerrohr/Kaktus/Bambus/Seetang aus dem Random Tick berechnen, eigene Farm durchrechnen.
+- **Todes-App:** speichert jeden Tod mit Ort, zeigt Richtung und Entfernung, Item-Timer (5 Min., läuft nur bei geladenem Bereich), „Als Ziel“ für die Karte.
+- **Notizen:** mehrzeiliger Notizblock, Text aus einem Buch in der Hand oder vom angeschauten Schild übernehmen.
+- **Server-Info:** Ping, Spieler, TPS-Schätzung mit Verlauf, Online-Zeit.
+
 ## Messenger im Snapchat-Stil (neu, ersetzt „Nachrichten“)
 Drei Seiten – wischen oder unten antippen: **Chat** links, **Kamera** in der Mitte, **Karte** rechts.
 - **Bitmojis** sind die echten Skins der Spieler: Kopf als Profilbild, ganze Figur auf der Karte.
@@ -95,7 +102,10 @@ Drei Seiten – wischen oder unten antippen: **Chat** links, **Kamera** in der M
 - **Karte:** Freunde, die ihren Standort teilen, mit Entfernung und Koordinaten. Teilen ist freiwillig und standardmäßig aus; im **Geistmodus** bist du unsichtbar.
 - Läuft über den eigenen **HandyMod-Relay** (siehe `relay/ANLEITUNG.md`). Anmeldung über das Minecraft-Konto wie bei einem Server.
 - **Alles läuft über den Relay – es werden keine /msg-Nachrichten mehr verschickt**, auch Family Link nicht. Family Link braucht deshalb den Messenger-Server.
-- Anrufe kommen in einem späteren Schritt.
+- **Gruppenchats:** Gruppe aus Freunden anlegen, Mitglieder hinzufügen, verlassen; Snaps auch an Gruppen.
+- **Sprachnachrichten:** Mikrofon-Knopf im Chat, bis 90 Sekunden, mit Wellenform und Abspielen.
+- **Sprachanrufe 1:1:** Hörer-Knopf im Chat. Klingeln, Annehmen/Ablehnen, Stumm, Auflegen; grüne Pille oben, solange ein Anruf läuft. Lautstärke = Minecraft „Gesamt“ × „Stimme/Sprache“. Ton: 16 kHz, komprimiert (IMA-ADPCM, ca. 8 KB/s pro Richtung).
+- Gruppen, Sprachnachrichten und Anrufe brauchen den Relay ab Version 0.6.
 
 ## Spotify (neu)
 Zeigt, was die **Spotify-App auf diesem Computer** gerade spielt – in der App „Spotify“, auf dem Sperrbildschirm, in der Mitteilungszentrale und als Widget. Mit Zurück, Pause/Abspielen und Weiter.

@@ -221,4 +221,69 @@ class RelayServerTest {
         kind.zu();
         assertFalse(papa.warte("praesenz").get("online").getAsBoolean());
     }
+
+    @Test
+    void gruppenchat() throws Exception {
+        Client a = new Client("GA");
+        Client b = new Client("GB");
+        Client c = new Client("GC");
+        befreunden(a, "GB", b, "GA");
+        befreunden(a, "GC", c, "GA");
+        a.senden("{\"t\":\"gruppe_neu\",\"name\":\"Bauteam\",\"mitglieder\":[\"GB\",\"GC\"]}");
+        JsonObject gl = b.warte("gruppen");
+        assertEquals("Bauteam", gl.getAsJsonArray("liste").get(0).getAsJsonObject().get("name").getAsString());
+        String id = gl.getAsJsonArray("liste").get(0).getAsJsonObject().get("id").getAsString();
+        c.warte("gruppen");
+        // B und C sind nicht befreundet, können aber in der Gruppe schreiben
+        b.senden("{\"t\":\"nachricht\",\"gruppe\":\"" + id + "\",\"id\":\"g1\",\"text\":\"Hallo Team\"}");
+        JsonObject n = c.warte("nachricht");
+        assertEquals("GB", n.get("von").getAsString());
+        assertEquals(id, n.get("gruppe").getAsString());
+        assertEquals("Hallo Team", a.warte("nachricht").get("text").getAsString());
+        b.senden("{\"t\":\"tippt\",\"gruppe\":\"" + id + "\"}");
+        assertEquals(id, c.warte("tippt").get("gruppe").getAsString());
+        c.senden("{\"t\":\"gruppe_verlassen\",\"id\":\"" + id + "\"}");
+        assertEquals(0, c.warte("gruppen").getAsJsonArray("liste").size());
+        b.senden("{\"t\":\"nachricht\",\"gruppe\":\"" + id + "\",\"id\":\"g2\",\"text\":\"ohne C\"}");
+        assertEquals("ohne C", a.warte("nachricht").get("text").getAsString());
+        Thread.sleep(200);
+        assertTrue(c.ein.stream().noneMatch(o -> o.get("t").getAsString().equals("nachricht")));
+    }
+
+    @Test
+    void sprachnachricht() throws Exception {
+        Client a = new Client("SA");
+        Client b = new Client("SB");
+        befreunden(a, "SB", b, "SA");
+        a.senden("{\"t\":\"nachricht\",\"an\":\"SB\",\"id\":\"v1\",\"audio\":\"AAAA\",\"dauer\":1500}");
+        JsonObject n = b.warte("nachricht");
+        assertEquals("AAAA", n.get("audio").getAsString());
+        assertEquals(1500, n.get("dauer").getAsLong());
+    }
+
+    @Test
+    void anrufMitAudio() throws Exception {
+        Client a = new Client("AA");
+        Client b = new Client("AB");
+        befreunden(a, "AB", b, "AA");
+        a.senden("{\"t\":\"anruf\",\"an\":\"AB\",\"id\":\"call1\"}");
+        a.warte("anruf_klingelt");
+        assertEquals("AA", b.warte("anruf").get("von").getAsString());
+        // Audio vor dem Annehmen wird verworfen
+        a.senden("{\"t\":\"audio\",\"id\":\"call1\",\"d\":\"früh\"}");
+        b.senden("{\"t\":\"anruf_annehmen\",\"id\":\"call1\"}");
+        assertEquals("AB", a.warte("anruf_verbunden").get("mit").getAsString());
+        b.warte("anruf_verbunden");
+        for (int i = 0; i < 20; i++) {
+            a.senden("{\"t\":\"audio\",\"id\":\"call1\",\"d\":\"x" + i + "\"}");
+        }
+        assertEquals("x0", b.warte("audio").get("d").getAsString());
+        // Dritter kann nicht anrufen: besetzt
+        Client c = new Client("AC");
+        befreunden(c, "AB", b, "AC");
+        c.senden("{\"t\":\"anruf\",\"an\":\"AB\",\"id\":\"call2\"}");
+        assertEquals("besetzt", c.warte("anruf_ende").get("grund").getAsString());
+        b.senden("{\"t\":\"anruf_ende\",\"id\":\"call1\"}");
+        assertEquals("aufgelegt", a.warte("anruf_ende").get("grund").getAsString());
+    }
 }

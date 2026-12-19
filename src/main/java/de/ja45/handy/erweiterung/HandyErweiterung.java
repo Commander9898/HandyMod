@@ -47,6 +47,13 @@ public final class HandyErweiterung implements ClientModInitializer {
         de.ja45.handy.erweiterung.hand.HandHalter.initialisieren(ordner);
         de.ja45.handy.erweiterung.werkzeuge.uhr.Uhr.initialisieren(ordner);
         de.ja45.handy.erweiterung.messenger.Relay.initialisieren(ordner);
+        de.ja45.handy.erweiterung.werkzeuge.bauliste.Bauliste.initialisieren(ordner);
+        de.ja45.handy.erweiterung.werkzeuge.tod.Tode.initialisieren(ordner);
+        de.ja45.handy.erweiterung.werkzeuge.notizen.Notizen.initialisieren(ordner);
+        net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.JOIN.register((h, s, c) ->
+                de.ja45.handy.erweiterung.werkzeuge.serverinfo.ServerInfo.beigetreten());
+        net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register((h, c) ->
+                de.ja45.handy.erweiterung.werkzeuge.serverinfo.ServerInfo.verlassen());
         de.ja45.handy.erweiterung.spotify.Spotify.starten();
         de.ja45.handy.erweiterung.ui.NeueStartSeite.initialisieren(ordner);
         de.ja45.handy.erweiterung.werkzeuge.karte.Karte.initialisieren(ordner);
@@ -63,6 +70,9 @@ public final class HandyErweiterung implements ClientModInitializer {
             de.ja45.handy.erweiterung.taschenlampe.Taschenlampe.tick();
             de.ja45.handy.erweiterung.werkzeuge.uhr.Uhr.tick();
             de.ja45.handy.erweiterung.messenger.Relay.tick();
+            de.ja45.handy.erweiterung.messenger.Anrufe.tick();
+            de.ja45.handy.erweiterung.werkzeuge.tod.Tode.tick();
+            de.ja45.handy.erweiterung.werkzeuge.serverinfo.ServerInfo.tick();
             nachrichtenVerbinden();
         });
         StatusAnzeige.registrieren();

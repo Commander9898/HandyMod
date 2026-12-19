@@ -86,7 +86,7 @@ public final class FotoSeite implements Seite {
     private void empfaengerWahl(Zeichner z) {
         int x = z.x + 6;
         int b = z.b - 12;
-        int h = Math.min(z.h - 70, 40 + Math.max(1, Relay.freunde().size()) * 20 + 30);
+        int h = Math.min(z.h - 70, 40 + Math.max(1, Relay.freunde().size() + Relay.gruppen().size()) * 20 + 30);
         int y = z.y + z.h - h - 4;
         z.rund(x, y, b, h, 12f, 0xF2FFFFFF);
         z.text("Senden an …", x + 10, y + 8, 0xFF16191C);
@@ -94,6 +94,27 @@ public final class FotoSeite implements Seite {
         // Meine Story
         zeile(z, x, ry, b, "Meine Story", story, null, null, () -> story = !story);
         ry += 20;
+        for (Relay.Gruppe g : Relay.gruppen()) {
+            if (ry + 20 > y + h - 28) {
+                break;
+            }
+            String k = "#" + g.id();
+            boolean an = empfaenger.contains(k);
+            ChatSeite.gruppenBild(z, g, x + 12, ry + 2, 14);
+            z.text(z.gekuerzt(g.name(), b - 70), x + 32, ry + 5, 0xFF16191C);
+            z.kreis(x + b - 16, ry + 9, 6f, an ? MessengerSeite.BLAU : 0xFFD8D8DC);
+            if (an) {
+                z.textMitte("✔", x + b - 16, ry + 5, Farben.WEISS);
+            } else {
+                z.kreis(x + b - 16, ry + 9, 4.8f, Farben.WEISS);
+            }
+            z.klickbar(x, ry, b, 20, () -> {
+                if (!empfaenger.remove(k)) {
+                    empfaenger.add(k);
+                }
+            });
+            ry += 20;
+        }
         for (Freund f : Relay.freunde()) {
             if (ry + 20 > y + h - 28) {
                 break;

@@ -849,6 +849,9 @@ public final class ErweiterungClientTest implements FabricClientGameTest {
                 ergebnisse.add("INFO    Messenger-Test übersprungen (HANDY_RELAY_JAR fehlt)");
             }
 
+            // 5o) Neue Werkzeuge: Bauliste, Farm-Rechner, Todes-App, Notizen, Server-Info
+            werkzeugeTest(ctx, welt);
+
             // 5g) Handy im Inventar
             ctx.runOnClient(mc -> {
                 HandyMod.einstellungen().position = "links";
@@ -1193,6 +1196,17 @@ public final class ErweiterungClientTest implements FabricClientGameTest {
             ws.sendText(json, true).join();
         }
 
+        com.google.gson.JsonObject warte(String typ, java.util.function.Predicate<com.google.gson.JsonObject> passt) throws InterruptedException {
+            long ende = System.currentTimeMillis() + 15000;
+            while (System.currentTimeMillis() < ende) {
+                com.google.gson.JsonObject o = ein.poll(ende - System.currentTimeMillis(), java.util.concurrent.TimeUnit.MILLISECONDS);
+                if (o != null && typ.equals(o.get("t").getAsString()) && passt.test(o)) {
+                    return o;
+                }
+            }
+            return null;
+        }
+
         com.google.gson.JsonObject warte(String typ) throws InterruptedException {
             long ende = System.currentTimeMillis() + 15000;
             while (System.currentTimeMillis() < ende) {
@@ -1425,6 +1439,8 @@ public final class ErweiterungClientTest implements FabricClientGameTest {
             ctx.takeScreenshot("snap_12_startbildschirm");
             pruefen("Messenger: ersetzt die Nachrichten-App", ctx.computeOnClient(mc ->
                     de.ja45.handy.erweiterung.ui.NeueStartSeite.sortiert().stream().anyMatch(a -> a.symbol().equals("app_messenger"))));
+            // Gruppen, Sprachnachrichten, Anrufe
+            messengerExtras(ctx, adresse, ich, max);
             // Family Link geht über den Relay statt /msg
             pruefen("Family Link: eigener Name kommt vom Messenger-Server", ich.equals(ctx.computeOnClient(mc ->
                     new de.ja45.handy.erweiterung.networking.RelayTransport().meinName())));
@@ -1443,5 +1459,219 @@ public final class ErweiterungClientTest implements FabricClientGameTest {
             }
             ctx.runOnClient(mc -> de.ja45.handy.erweiterung.messenger.Relay.serverSetzen("ws://127.0.0.1:" + relayPort));
         }
+    }
+
+    private void werkzeugeTest(ClientGameTestContext ctx, TestSingleplayerContext welt) {
+        ctx.runOnClient(mc -> {
+            for (String a : new String[] {"bauliste", "farm", "tod", "notizen", "serverinfo"}) {
+                de.ja45.handy.erweiterung.integration.ErweiterungsApps.installationen().sofortInstallieren(a);
+            }
+            HandyMod.anzeige().home();
+            HandyIntegration.oeffnen(new de.ja45.handy.erweiterung.werkzeuge.bauliste.BaulisteSeite());
+        });
+        ctx.waitTicks(5);
+        ctx.runOnClient(mc -> ((de.ja45.handy.erweiterung.werkzeuge.bauliste.BaulisteSeite) HandyMod.anzeige().aktuelle()).testAnlegen("Burg"));
+        ctx.runOnClient(mc -> {
+            var p = de.ja45.handy.erweiterung.werkzeuge.bauliste.Bauliste.projekte().get(0);
+            de.ja45.handy.erweiterung.werkzeuge.bauliste.Bauliste.hinzufuegen(p, net.minecraft.world.item.Items.STONE_BRICKS, 640);
+            de.ja45.handy.erweiterung.werkzeuge.bauliste.Bauliste.hinzufuegen(p, net.minecraft.world.item.Items.OAK_LOG, 32);
+            de.ja45.handy.erweiterung.werkzeuge.bauliste.Bauliste.hinzufuegen(p, net.minecraft.world.item.Items.GLASS, 10);
+        });
+        welt.getServer().runCommand("give @a minecraft:glass 12");
+        welt.getServer().runCommand("give @a minecraft:oak_log 5");
+        ctx.waitTicks(10);
+        ctx.takeScreenshot("werkzeug_01_bauliste");
+        pruefen("Bauliste: Glas im Inventar wird automatisch abgehakt", ctx.computeOnClient(mc -> {
+            var p = de.ja45.handy.erweiterung.werkzeuge.bauliste.Bauliste.projekte().get(0);
+            return de.ja45.handy.erweiterung.werkzeuge.bauliste.Bauliste.erledigt(p.posten.get(2))
+                    && !de.ja45.handy.erweiterung.werkzeuge.bauliste.Bauliste.erledigt(p.posten.get(1));
+        }));
+        // Farm-Rechner: Messung über das Inventar
+        ctx.runOnClient(mc -> {
+            de.ja45.handy.erweiterung.werkzeuge.farm.FarmSeite.testMessung(net.minecraft.world.item.Items.SUGAR_CANE, false);
+            de.ja45.handy.erweiterung.werkzeuge.farm.FarmSeite.tab(0);
+            HandyIntegration.oeffnen(new de.ja45.handy.erweiterung.werkzeuge.farm.FarmSeite());
+        });
+        welt.getServer().runCommand("give @a minecraft:sugar_cane 5");
+        ctx.waitTicks(10);
+        ctx.takeScreenshot("werkzeug_02_farm_messen");
+        double rate = ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.werkzeuge.farm.FarmSeite.testRate());
+        pruefen("Farm-Rechner: Messung (5 in 1 Min ≈ 300/h, gemessen " + Math.round(rate) + ")", rate > 250 && rate < 310);
+        ctx.runOnClient(mc -> de.ja45.handy.erweiterung.werkzeuge.farm.FarmSeite.tab(1));
+        ctx.waitTicks(5);
+        ctx.takeScreenshot("werkzeug_03_farm_pflanzen");
+        // Todes-App
+        ctx.runOnClient(mc -> {
+            de.ja45.handy.erweiterung.werkzeuge.tod.Tode.testMerken();
+            mc.player.setYRot(mc.player.getYRot() + 120);
+            HandyIntegration.oeffnen(new de.ja45.handy.erweiterung.werkzeuge.tod.TodSeite());
+        });
+        ctx.waitTicks(40);
+        ctx.takeScreenshot("werkzeug_04_tod");
+        pruefen("Todes-App: Tod gespeichert, Timer läuft (Bereich geladen)", ctx.computeOnClient(mc -> {
+            var l = de.ja45.handy.erweiterung.werkzeuge.tod.Tode.tode();
+            return !l.isEmpty() && l.get(0).restTicks < de.ja45.handy.erweiterung.werkzeuge.tod.Tode.DESPAWN_TICKS;
+        }));
+        ctx.runOnClient(mc -> de.ja45.handy.erweiterung.werkzeuge.tod.Tode.alsZiel(de.ja45.handy.erweiterung.werkzeuge.tod.Tode.tode().get(0)));
+        pruefen("Todes-App: als Ziel auf der Karte", ctx.computeOnClient(mc ->
+                de.ja45.handy.erweiterung.werkzeuge.karte.Karte.ziel().map(w -> w.name.startsWith("Tod")).orElse(false)));
+        // Notizen mit Buch
+        int altSlot = ctx.computeOnClient(mc -> mc.player.getInventory().getSelectedSlot());
+        welt.getServer().runCommand("item replace entity @a hotbar.8 with minecraft:writable_book[writable_book_content={pages:[\"Bauplan: Turm 20 hoch\",\"Fenster: Glas\"]}]");
+        ctx.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(8));
+        ctx.waitTicks(5);
+        String buch = ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.werkzeuge.notizen.Notizen.ausBuch());
+        pruefen("Notizen: Text aus dem Buch in der Hand", buch != null && buch.contains("Turm 20 hoch") && buch.contains("Fenster"));
+        ctx.runOnClient(mc -> {
+            var n = de.ja45.handy.erweiterung.werkzeuge.notizen.Notizen.neu("Turm", "");
+            HandyIntegration.oeffnen(new de.ja45.handy.erweiterung.werkzeuge.notizen.NotizenSeite(n));
+        });
+        ctx.waitTicks(3);
+        ctx.runOnClient(mc -> ((de.ja45.handy.erweiterung.werkzeuge.notizen.NotizenSeite) HandyMod.anzeige().aktuelle())
+                .testText("Einkaufsliste:\n- 3 Stacks Stein\n- Glas für die Fenster\n\n" + buch));
+        ctx.waitTicks(5);
+        ctx.takeScreenshot("werkzeug_05_notizen");
+        pruefen("Notizen: gespeichert", ctx.computeOnClient(mc ->
+                de.ja45.handy.erweiterung.werkzeuge.notizen.Notizen.alle().get(0).text.contains("Glas für die Fenster")));
+        // Server-Info
+        ctx.runOnClient(mc -> HandyIntegration.oeffnen(new de.ja45.handy.erweiterung.werkzeuge.serverinfo.ServerInfoSeite()));
+        ctx.waitTicks(60);
+        ctx.takeScreenshot("werkzeug_06_serverinfo");
+        pruefen("Server-Info: TPS bekannt", ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.werkzeuge.serverinfo.ServerInfo.tps() > 0));
+        pruefen("Server-Info: TPS-Schätzung aus Zeitpaketen (20 Ticks/s)", Math.abs(
+                de.ja45.handy.erweiterung.werkzeuge.serverinfo.ServerInfo.testTps(new long[][] {{0, 0}, {20, 1_000_000_000L}, {40, 2_000_000_000L}}) - 20) < 0.01);
+        welt.getServer().runCommand("clear @a minecraft:glass");
+        welt.getServer().runCommand("clear @a minecraft:oak_log");
+        welt.getServer().runCommand("clear @a minecraft:sugar_cane");
+        welt.getServer().runCommand("clear @a minecraft:writable_book");
+        ctx.runOnClient(mc -> {
+            mc.player.getInventory().setSelectedSlot(altSlot);
+            HandyMod.anzeige().home();
+        });
+        ctx.waitTicks(5);
+    }
+
+    private static String sinusAdpcm(double hz, int bloecke) {
+        var k = new de.ja45.handy.erweiterung.messenger.ton.Adpcm();
+        var out = new java.io.ByteArrayOutputStream();
+        int n = 0;
+        for (int b = 0; b < bloecke; b++) {
+            short[] s = new short[960];
+            for (int i = 0; i < 960; i++, n++) {
+                s[i] = (short) (Math.sin(n * 2 * Math.PI * hz / 16000) * 9000);
+            }
+            out.writeBytes(k.kodieren(s, 960));
+        }
+        return java.util.Base64.getEncoder().encodeToString(out.toByteArray());
+    }
+
+    private void messengerExtras(ClientGameTestContext ctx, String adresse, String ich, TestFreund max) throws Exception {
+        TestFreund lena = new TestFreund(adresse, "Lena");
+        lena.senden("{\"t\":\"anfrage\",\"an\":\"" + ich + "\"}");
+        ctx.waitTicks(20);
+        ctx.runOnClient(mc -> de.ja45.handy.erweiterung.messenger.Relay.annehmen("Lena"));
+        ctx.waitTicks(20);
+        // Gruppe anlegen
+        ctx.runOnClient(mc -> new de.ja45.handy.erweiterung.messenger.GruppenSeite(null).testAnlegen("Bauteam", java.util.List.of("Max", "Lena")));
+        ctx.waitTicks(20);
+        var gl = max.warte("gruppen");
+        pruefen("Gruppe: angelegt und beim Freund angekommen", gl != null && gl.getAsJsonArray("liste").size() == 1);
+        String gid = gl == null ? "" : gl.getAsJsonArray("liste").get(0).getAsJsonObject().get("id").getAsString();
+        lena.senden("{\"t\":\"nachricht\",\"gruppe\":\"" + gid + "\",\"id\":\"lg1\",\"text\":\"Ich bring Holz mit!\"}");
+        max.senden("{\"t\":\"nachricht\",\"gruppe\":\"" + gid + "\",\"id\":\"mg1\",\"text\":\"Treffpunkt am Spawn\"}");
+        // Sprachnachricht von Max (2 Sekunden Ton)
+        max.senden("{\"t\":\"nachricht\",\"an\":\"" + ich + "\",\"id\":\"mv1\",\"audio\":\"" + sinusAdpcm(440, 33) + "\",\"dauer\":1980}");
+        ctx.waitTicks(30);
+        ctx.runOnClient(mc -> {
+            HandyMod.anzeige().home();
+            HandyIntegration.oeffnen(new de.ja45.handy.erweiterung.messenger.ChatSeite("#" + gid));
+        });
+        lena.senden("{\"t\":\"tippt\",\"gruppe\":\"" + gid + "\"}");
+        ctx.waitTicks(15);
+        ctx.runOnClient(mc -> ((de.ja45.handy.erweiterung.messenger.ChatSeite) HandyMod.anzeige().aktuelle()).testSenden("Super, bis gleich!"));
+        ctx.waitTicks(10);
+        ctx.takeScreenshot("snap_13_gruppe");
+        pruefen("Gruppe: Nachrichten von beiden Freunden", ctx.computeOnClient(mc ->
+                de.ja45.handy.erweiterung.messenger.Relay.chat("#" + gid).nachrichten.size() == 3));
+        java.util.function.Predicate<com.google.gson.JsonObject> meine = o -> o.has("text") && "Super, bis gleich!".equals(o.get("text").getAsString());
+        pruefen("Gruppe: eigene Nachricht kommt bei allen an", lena.warte("nachricht", meine) != null && max.warte("nachricht", meine) != null);
+        // Sprachnachricht abspielen (Test-Lautsprecher)
+        java.util.concurrent.atomic.AtomicInteger bloecke = new java.util.concurrent.atomic.AtomicInteger();
+        java.util.concurrent.atomic.AtomicReference<Float> pegel = new java.util.concurrent.atomic.AtomicReference<>(0f);
+        de.ja45.handy.erweiterung.messenger.ton.Ton.testLautsprecher = blk -> {
+            bloecke.incrementAndGet();
+            pegel.set(Math.max(pegel.get(), de.ja45.handy.erweiterung.messenger.ton.Ton.pegel(blk)));
+        };
+        de.ja45.handy.erweiterung.messenger.ton.Ton.testMikrofon = () -> {
+            short[] s = new short[960];
+            for (int i = 0; i < 960; i++) {
+                s[i] = (short) (Math.sin(i * 2 * Math.PI * 300 / 16000) * 7000);
+            }
+            return s;
+        };
+        ctx.runOnClient(mc -> HandyIntegration.oeffnen(new de.ja45.handy.erweiterung.messenger.ChatSeite("Max")));
+        ctx.waitTicks(5);
+        ctx.runOnClient(mc -> {
+            var c = de.ja45.handy.erweiterung.messenger.Relay.chat("Max");
+            var n = c.nachrichten.stream().filter(x -> x.audio != null).findFirst().orElse(null);
+            if (n != null) {
+                de.ja45.handy.erweiterung.messenger.Sprachnachrichten.abspielen(n.id,
+                        de.ja45.handy.erweiterung.messenger.Relay.ordner().resolve("audio").resolve(n.audio));
+            }
+        });
+        ctx.waitTicks(12);
+        ctx.takeScreenshot("snap_14_sprachnachricht");
+        ctx.waitTicks(50);
+        pruefen("Sprachnachricht: empfangen und abgespielt (" + bloecke.get() + " Blöcke, Pegel " + String.format("%.2f", pegel.get()) + ")",
+                bloecke.get() >= 30 && pegel.get() > 0.3f);
+        // eigene Sprachnachricht senden
+        ctx.runOnClient(mc -> de.ja45.handy.erweiterung.messenger.Sprachnachrichten.testSenden("Max",
+                java.util.Base64.getDecoder().decode(sinusAdpcm(500, 17))));
+        var sprache = max.warte("nachricht", o -> o.has("audio"));
+        pruefen("Sprachnachricht: eigene kommt beim Freund an", sprache != null && sprache.has("audio") && sprache.get("dauer").getAsLong() > 900);
+        // Anruf: Max ruft an
+        max.senden("{\"t\":\"anruf\",\"an\":\"" + ich + "\",\"id\":\"anruf123\"}");
+        ctx.waitTicks(15);
+        pruefen("Anruf: klingelt", ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.messenger.Anrufe.zustand()
+                == de.ja45.handy.erweiterung.messenger.Anrufe.Zustand.KLINGELT));
+        ctx.runOnClient(mc -> HandyIntegration.oeffnen(new de.ja45.handy.erweiterung.messenger.AnrufSeite()));
+        ctx.waitTicks(5);
+        ctx.takeScreenshot("snap_15_anruf_eingehend");
+        bloecke.set(0);
+        ctx.runOnClient(mc -> de.ja45.handy.erweiterung.messenger.Anrufe.annehmen());
+        ctx.waitTicks(10);
+        pruefen("Anruf: verbunden", max.warte("anruf_verbunden") != null && ctx.computeOnClient(mc ->
+                de.ja45.handy.erweiterung.messenger.Anrufe.zustand() == de.ja45.handy.erweiterung.messenger.Anrufe.Zustand.VERBUNDEN));
+        // Max spricht: 1 Sekunde Ton in Blöcken
+        String[] teile = new String[17];
+        var k = new de.ja45.handy.erweiterung.messenger.ton.Adpcm();
+        for (int b = 0; b < teile.length; b++) {
+            short[] s = new short[960];
+            for (int i = 0; i < 960; i++) {
+                s[i] = (short) (Math.sin((b * 960 + i) * 2 * Math.PI * 440 / 16000) * 9000);
+            }
+            teile[b] = java.util.Base64.getEncoder().encodeToString(k.kodieren(s, 960));
+        }
+        for (String t : teile) {
+            max.senden("{\"t\":\"audio\",\"id\":\"anruf123\",\"d\":\"" + t + "\"}");
+            Thread.sleep(55);
+        }
+        ctx.waitTicks(30);
+        ctx.takeScreenshot("snap_16_anruf_verbunden");
+        pruefen("Anruf: Stimme vom Freund kommt an (" + bloecke.get() + " Blöcke)", bloecke.get() >= 10);
+        var vonMir = max.warte("audio");
+        pruefen("Anruf: eigenes Mikrofon geht zum Freund", vonMir != null && vonMir.get("d").getAsString().length() > 400);
+        ctx.runOnClient(mc -> {
+            HandyMod.anzeige().home();
+        });
+        ctx.waitTicks(5);
+        ctx.takeScreenshot("snap_17_anruf_pille");
+        max.senden("{\"t\":\"anruf_ende\",\"id\":\"anruf123\"}");
+        ctx.waitTicks(15);
+        pruefen("Anruf: aufgelegt", ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.messenger.Anrufe.zustand()
+                == de.ja45.handy.erweiterung.messenger.Anrufe.Zustand.KEINER));
+        de.ja45.handy.erweiterung.messenger.ton.Ton.testMikrofon = null;
+        de.ja45.handy.erweiterung.messenger.ton.Ton.testLautsprecher = null;
+        lena.ws.abort();
     }
 }

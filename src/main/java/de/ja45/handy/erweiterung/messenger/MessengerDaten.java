@@ -17,6 +17,8 @@ public final class MessengerDaten {
 
     public static final class Chat {
         public String name;
+        /** Gruppen-Id bei Gruppenchats, sonst null. */
+        public String gruppe;
         public List<Nachricht> nachrichten = new ArrayList<>();
         public long zuletzt;
         public int ungelesen;
@@ -28,6 +30,11 @@ public final class MessengerDaten {
         public String text;
         /** Dateiname in messenger/bilder (Snap), sonst null */
         public String bild;
+        /** Dateiname in messenger/audio (Sprachnachricht, IMA-ADPCM 16 kHz), sonst null */
+        public String audio;
+        public long dauer;
+        /** Absender in Gruppenchats */
+        public String von;
         public long zeit;
         /** wartet, gesendet, zugestellt, geoeffnet (nur bei eigenen Nachrichten) */
         public String status = "wartet";

@@ -37,6 +37,11 @@ Handy → Messenger → oben links auf dein Bitmoji → Server: `ws://<adresse>:
   10 Minuten ohne Aktualisierung.
 - Ohne `wss://` sind die Nachrichten auf dem Weg nicht verschlüsselt. Wer den Relay betreibt, kann Nachrichten lesen.
 
+## Versionen
+
+Gruppenchats, Sprachnachrichten und Anrufe brauchen den Relay **ab 0.6**. Ältere Relays funktionieren weiter für Chat, Snaps
+und Storys; die Mod meldet dann „Server veraltet“. Ein Anruf braucht etwa 8 KB/s pro Richtung.
+
 ## Optionen
 
 `java -jar handymod-relay.jar [--port 25580] [--daten ordner] [--offline]` – der Port lässt sich auch über die

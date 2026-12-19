@@ -1,0 +1,239 @@
+package de.ja45.handy.erweiterung.messenger.ton;
+
+import de.ja45.handy.erweiterung.HandyErweiterung;
+import java.util.concurrent.LinkedBlockingDeque;
+import java.util.function.Consumer;
+import javax.sound.sampled.AudioFormat;
+import javax.sound.sampled.AudioSystem;
+import javax.sound.sampled.DataLine;
+import javax.sound.sampled.SourceDataLine;
+import javax.sound.sampled.TargetDataLine;
+import net.minecraft.client.Minecraft;
+import net.minecraft.sounds.SoundSource;
+
+/**
+ * Mikrofon und Lautsprecher für Anrufe und Sprachnachrichten (16 kHz, Mono, 16 Bit), über javax.sound.
+ * Blöcke à 60 ms (960 Abtastwerte). Für Tests lassen sich Mikrofon und Lautsprecher ersetzen.
+ */
+public final class Ton {
+    public static final int RATE = 16000;
+    public static final int BLOCK = 960;
+    private static final AudioFormat FORMAT = new AudioFormat(RATE, 16, 1, true, false);
+
+    /** Test-Ersatz: liefert statt des Mikrofons diese Quelle (ein Block pro Aufruf). */
+    public static volatile java.util.function.Supplier<short[]> testMikrofon;
+    /** Test-Ersatz: bekommt alles, was abgespielt würde. */
+    public static volatile Consumer<short[]> testLautsprecher;
+
+    private Ton() {
+    }
+
+    // ------------------------------------------------------------------ Aufnahme
+
+    /** Laufende Aufnahme; {@link #stopp()} beendet sie. */
+    public static final class Aufnahme {
+        private volatile boolean laeuft = true;
+        private volatile String fehler;
+        private TargetDataLine leitung;
+
+        public boolean laeuft() {
+            return laeuft;
+        }
+
+        public String fehler() {
+            return fehler;
+        }
+
+        public void stopp() {
+            laeuft = false;
+            if (leitung != null) {
+                leitung.stop();
+                leitung.close();
+            }
+        }
+    }
+
+    /** Startet das Mikrofon; {@code block} bekommt alle 60 ms einen Block (im eigenen Thread). */
+    public static Aufnahme aufnehmen(Consumer<short[]> block) {
+        Aufnahme a = new Aufnahme();
+        Thread t = new Thread(() -> {
+            try {
+                if (testMikrofon != null) {
+                    long naechster = System.nanoTime();
+                    while (a.laeuft) {
+                        block.accept(testMikrofon.get());
+                        naechster += 60_000_000L;
+                        long warte = naechster - System.nanoTime();
+                        if (warte > 0) {
+                            Thread.sleep(warte / 1_000_000, (int) (warte % 1_000_000));
+                        }
+                    }
+                    return;
+                }
+                TargetDataLine l = (TargetDataLine) AudioSystem.getLine(new DataLine.Info(TargetDataLine.class, FORMAT));
+                a.leitung = l;
+                l.open(FORMAT, BLOCK * 2 * 4);
+                l.start();
+                byte[] puffer = new byte[BLOCK * 2];
+                while (a.laeuft) {
+                    int n = 0;
+                    while (n < puffer.length && a.laeuft) {
+                        int r = l.read(puffer, n, puffer.length - n);
+                        if (r <= 0) {
+                            break;
+                        }
+                        n += r;
+                    }
+                    if (n < puffer.length) {
+                        break;
+                    }
+                    short[] s = new short[BLOCK];
+                    for (int i = 0; i < BLOCK; i++) {
+                        s[i] = (short) ((puffer[2 * i] & 0xFF) | (puffer[2 * i + 1] << 8));
+                    }
+                    block.accept(s);
+                }
+            } catch (Exception e) {
+                a.fehler = "Kein Mikrofon gefunden oder Zugriff verweigert.";
+                HandyErweiterung.LOG.warn("[HandyErweiterung] Mikrofon: {}", e.toString());
+            } finally {
+                a.laeuft = false;
+            }
+        }, "HandyMod-Mikrofon");
+        t.setDaemon(true);
+        t.start();
+        return a;
+    }
+
+    // ------------------------------------------------------------------ Wiedergabe
+
+    /** Lautsprecher mit kleinem Puffer gegen Ruckler; Blöcke werden der Reihe nach abgespielt. */
+    public static final class Wiedergabe {
+        private final LinkedBlockingDeque<short[]> warteschlange = new LinkedBlockingDeque<>(50);
+        private final java.util.concurrent.ConcurrentLinkedQueue<short[]> warteschlangeUnbegrenzt = new java.util.concurrent.ConcurrentLinkedQueue<>();
+        private volatile boolean laeuft = true;
+        private volatile String fehler;
+        private final boolean puffern;
+
+        Wiedergabe(boolean puffern) {
+            this.puffern = puffern;
+        }
+
+        public void einreihen(short[] block) {
+            if (!warteschlange.offerLast(block)) {
+                warteschlange.pollFirst(); // zu viel Verzug: ältesten Block verwerfen
+                warteschlange.offerLast(block);
+            }
+        }
+
+        public void stopp() {
+            laeuft = false;
+        }
+
+        /** Für Sprachnachrichten: alles einreihen, nichts verwerfen. */
+        public void einreihenWartend(short[] block) {
+            warteschlangeUnbegrenzt.add(block);
+        }
+
+        /** Ende markieren: abspielen, was noch da ist, dann aufhören. */
+        public void fertig() {
+            warteschlangeUnbegrenzt.add(new short[0]);
+        }
+
+        public boolean laeuft() {
+            return laeuft;
+        }
+
+        public String fehler() {
+            return fehler;
+        }
+
+        int puffer() {
+            return warteschlange.size();
+        }
+    }
+
+    public static Wiedergabe abspielen(boolean puffern) {
+        Wiedergabe w = new Wiedergabe(puffern);
+        Thread t = new Thread(() -> {
+            SourceDataLine l = null;
+            try {
+                if (testLautsprecher == null) {
+                    l = (SourceDataLine) AudioSystem.getLine(new DataLine.Info(SourceDataLine.class, FORMAT));
+                    l.open(FORMAT, BLOCK * 2 * 6);
+                    l.start();
+                }
+                boolean gestartet = !puffern;
+                byte[] bytes = new byte[BLOCK * 2];
+                while (w.laeuft) {
+                    if (!gestartet) {
+                        if (w.puffer() < 3) {
+                            Thread.sleep(10);
+                            continue;
+                        }
+                        gestartet = true;
+                    }
+                    short[] s = w.warteschlangeUnbegrenzt.poll();
+                    if (s == null) {
+                        s = w.warteschlange.pollFirst(200, java.util.concurrent.TimeUnit.MILLISECONDS);
+                    }
+                    if (s == null) {
+                        if (puffern) {
+                            gestartet = false; // Lücke: neu puffern
+                        }
+                        continue;
+                    }
+                    if (s.length == 0) {
+                        break;
+                    }
+                    float lautstaerke = lautstaerke();
+                    if (testLautsprecher != null) {
+                        testLautsprecher.accept(s);
+                        Thread.sleep(60);
+                        continue;
+                    }
+                    for (int i = 0; i < s.length; i++) {
+                        int v = Math.round(s[i] * lautstaerke);
+                        v = Math.max(-32768, Math.min(32767, v));
+                        bytes[2 * i] = (byte) v;
+                        bytes[2 * i + 1] = (byte) (v >> 8);
+                    }
+                    l.write(bytes, 0, s.length * 2);
+                }
+                if (l != null) {
+                    l.drain();
+                }
+            } catch (Exception e) {
+                w.fehler = "Kein Lautsprecher gefunden.";
+                HandyErweiterung.LOG.warn("[HandyErweiterung] Lautsprecher: {}", e.toString());
+            } finally {
+                if (l != null) {
+                    l.close();
+                }
+                w.laeuft = false;
+            }
+        }, "HandyMod-Lautsprecher");
+        t.setDaemon(true);
+        t.start();
+        return w;
+    }
+
+    /** Lautstärke aus den Minecraft-Einstellungen (Gesamt × „Sprache/Stimme“). */
+    static float lautstaerke() {
+        try {
+            var o = Minecraft.getInstance().options;
+            return (float) (o.getSoundSourceVolume(SoundSource.MASTER) * o.getSoundSourceVolume(SoundSource.VOICE));
+        } catch (Exception e) {
+            return 1f;
+        }
+    }
+
+    /** Pegel 0..1 eines Blocks (für die Anzeige). */
+    public static float pegel(short[] s) {
+        long summe = 0;
+        for (short v : s) {
+            summe += (long) v * v;
+        }
+        return s.length == 0 ? 0 : (float) Math.min(1.0, Math.sqrt(summe / (double) s.length) / 8000.0);
+    }
+}

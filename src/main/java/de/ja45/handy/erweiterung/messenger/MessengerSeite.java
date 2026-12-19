@@ -216,20 +216,32 @@ public final class MessengerSeite implements Seite {
         int ry = yRoll;
         // Storys
         ry = storys(z, x, ry, b);
-        // Freunde / Chats
-        List<Freund> liste = new ArrayList<>(Relay.freunde());
-        liste.sort((a, c) -> Long.compare(Relay.chat(c.name()).zuletzt, Relay.chat(a.name()).zuletzt));
+        // Freunde und Gruppen, zuletzt aktive oben
+        List<Object> liste = new ArrayList<>(Relay.freunde());
+        liste.addAll(Relay.gruppen());
+        liste.sort((a, c) -> Long.compare(Relay.chat(schluessel(c)).zuletzt, Relay.chat(schluessel(a)).zuletzt));
         if (liste.isEmpty() && Relay.angemeldet()) {
             ry = Bausteine.absatz(z, "Noch keine Freunde. Tippe oben rechts auf +, um jemanden hinzuzufügen. Family-Link-Personen "
                     + "kommen automatisch dazu, sobald sie den Messenger auch öffnen.", x + 4, ry + 4, b - 8, 0xFF6B6F76) + 8;
         }
-        for (Freund f : liste) {
+        for (Object o : liste) {
             int h = 30;
+            String k = schluessel(o);
             if (chatRolle.sichtbar(ry, h)) {
-                zeile(z, f, x, ry, b, h);
-                chatRolle.klickbar(z, x, ry, b, h, () -> HandyIntegration.oeffnen(new ChatSeite(f.name())));
+                if (o instanceof Freund f) {
+                    zeile(z, f, x, ry, b, h);
+                } else {
+                    zeileGruppe(z, (Relay.Gruppe) o, x, ry, b);
+                }
+                chatRolle.klickbar(z, x, ry, b, h, () -> HandyIntegration.oeffnen(new ChatSeite(k)));
             }
             ry += h;
+        }
+        if (Relay.angemeldet() && Relay.freunde().size() >= 2) {
+            ry += 4;
+            z.text("+ Neue Gruppe", x + 4, ry, BLAU);
+            chatRolle.klickbar(z, x, ry - 3, b, 14, () -> HandyIntegration.oeffnen(new GruppenSeite(null)));
+            ry += 14;
         }
         ry += 6;
         chatRolle.beenden(z, ry);
@@ -334,6 +346,10 @@ public final class MessengerSeite implements Seite {
             status = "Tippe zum Chatten";
             farbe = 0xFF8E8E93;
             voll = false;
+        } else if (!letzte.vonMir && letzte.audio != null) {
+            status = letzte.gesehen ? "Sprachnachricht" : "Neue Sprachnachricht";
+            farbe = LILA;
+            voll = !letzte.gesehen;
         } else if (!letzte.vonMir) {
             boolean snap = letzte.bild != null;
             boolean neu = !letzte.gesehen;
@@ -359,6 +375,33 @@ public final class MessengerSeite implements Seite {
         }
         String zeit = letzte == null ? "" : " · " + vor(letzte.zeit);
         z.text(z.gekuerzt(status + zeit, b - 44), sx + 9, sy, voll ? farbe : 0xFF8E8E93);
+    }
+
+    private static String schluessel(Object o) {
+        return o instanceof Freund f ? f.name() : "#" + ((Relay.Gruppe) o).id();
+    }
+
+    private void zeileGruppe(Zeichner z, Relay.Gruppe g, int x, int y, int b) {
+        ChatSeite.gruppenBild(z, g, x + 3, y + 5, 20);
+        z.text(z.gekuerzt(g.name(), b - 40), x + 32, y + 6, 0xFF16191C);
+        String k = "#" + g.id();
+        MessengerDaten.Chat c = Relay.chat(k);
+        MessengerDaten.Nachricht letzte = c.nachrichten.isEmpty() ? null : c.nachrichten.get(c.nachrichten.size() - 1);
+        int sy = y + 17;
+        String wer = Relay.tipptInGruppe(k);
+        if (wer != null) {
+            z.text(wer + " tippt …", x + 32, sy, BLAU);
+            return;
+        }
+        boolean neu = letzte != null && !letzte.vonMir && !letzte.gesehen;
+        String status = letzte == null ? g.mitglieder().size() + " Mitglieder"
+                : (letzte.vonMir ? "Du" : letzte.von) + ": " + (letzte.audio != null ? "Sprachnachricht" : letzte.bild != null ? "Snap" : letzte.text);
+        int farbe = letzte != null && letzte.bild != null ? ROT : BLAU;
+        z.rund(x + 32, sy + 1, 6, 6, 1f, farbe);
+        if (!neu) {
+            z.rund(x + 33, sy + 2, 4, 4, 0.5f, Farben.WEISS);
+        }
+        z.text(z.gekuerzt(status + (letzte == null ? "" : " · " + vor(letzte.zeit)), b - 44), x + 41, sy, neu ? farbe : 0xFF8E8E93);
     }
 
     static String vor(long zeit) {

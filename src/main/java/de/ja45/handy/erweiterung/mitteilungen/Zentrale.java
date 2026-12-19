@@ -59,6 +59,7 @@ public final class Zentrale {
         if (!sperre && ebene == Ebene.KEINE) {
             banner(z);
         }
+        anrufPille(z, handy);
         float ziel = ebene == Ebene.KEINE ? 0f : 1f;
         float t = Bausteine.animiert("zentrale", ziel, 9f);
         if (ebene != Ebene.KEINE) {
@@ -294,6 +295,24 @@ public final class Zentrale {
     }
 
     // ------------------------------------------------------------------ Banner & Sperrbildschirm
+
+    /** Grüne Pille oben, solange ein Anruf läuft und gerade eine andere Seite offen ist (wie beim iPhone). */
+    private static void anrufPille(Zeichner z, HandyAnzeige handy) {
+        var st = de.ja45.handy.erweiterung.messenger.Anrufe.zustand();
+        if (st == de.ja45.handy.erweiterung.messenger.Anrufe.Zustand.KEINER
+                || handy.aktuelle() instanceof de.ja45.handy.erweiterung.messenger.AnrufSeite) {
+            return;
+        }
+        String t = st == de.ja45.handy.erweiterung.messenger.Anrufe.Zustand.VERBUNDEN
+                ? de.ja45.handy.erweiterung.messenger.AnrufSeite.zeit(de.ja45.handy.erweiterung.messenger.Anrufe.dauerMs())
+                : st == de.ja45.handy.erweiterung.messenger.Anrufe.Zustand.KLINGELT ? de.ja45.handy.erweiterung.messenger.Anrufe.mit() : "…";
+        int w = z.font.width(t) + 20;
+        z.rund(z.x + 4, z.y + 2, w, 11, 5.5f, 0xFF30D158);
+        de.ja45.handy.erweiterung.musik.Symbole.telefon(z, z.x + 11, z.y + 7.5f, 7, 0xFFFFFFFF);
+        z.text(t, z.x + 18, z.y + 4, 0xFFFFFFFF);
+        z.klickbar(z.x + 2, z.y, w + 4, 14, () -> de.ja45.handy.erweiterung.integration.HandyIntegration.oeffnen(
+                new de.ja45.handy.erweiterung.messenger.AnrufSeite()));
+    }
 
     /** Banner oben, wenn eine Mitteilung eintrifft – gleitet herein und nach 4,5 s wieder hinaus. */
     private static void banner(Zeichner z) {

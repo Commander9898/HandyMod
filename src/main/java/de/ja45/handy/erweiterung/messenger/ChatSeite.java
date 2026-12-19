@@ -11,20 +11,34 @@ import java.util.List;
 import net.minecraft.util.FormattedCharSequence;
 import org.lwjgl.glfw.GLFW;
 
-/** Ein Chat wie bei Snapchat: Namen als farbige Überschriften, Snaps als Bild, „Zugestellt“/„Geöffnet“, „tippt …“. */
+/**
+ * Ein Chat wie bei Snapchat: Namen als farbige Überschriften, Snaps als Bild, Sprachnachrichten, „Zugestellt“/
+ * „Geöffnet“, „tippt …“. {@code schluessel} ist der Name eines Freundes oder „#id“ für eine Gruppe.
+ */
 public final class ChatSeite implements Seite {
-    private final String name;
+    private static final int[] GRUPPEN_FARBEN = {0xFF0FADFF, 0xFF9B55A0, 0xFF30A14E, 0xFFFF8A00, 0xFF00A3A3, 0xFFD6336C};
+    private final String schluessel;
+    private final boolean gruppe;
     private final Rollbereich rolle = new Rollbereich();
     private final Eingabe eingabe = new Eingabe(1000, "Chat senden");
     private int anzahl = -1;
 
-    public ChatSeite(String name) {
-        this.name = name;
+    public ChatSeite(String schluessel) {
+        this.schluessel = schluessel;
+        this.gruppe = schluessel.startsWith("#");
         eingabe.fokus(true);
     }
 
     public String name() {
-        return name;
+        return schluessel;
+    }
+
+    private String titel() {
+        if (!gruppe) {
+            return schluessel;
+        }
+        Relay.Gruppe g = Relay.gruppe(schluessel.substring(1));
+        return g != null ? g.name() : Relay.chat(schluessel).name;
     }
 
     @Override
@@ -34,30 +48,56 @@ public final class ChatSeite implements Seite {
 
     @Override
     public void zeichnen(Zeichner z, HandyAnzeige anzeige) {
-        Relay.offenerChat(name);
+        Relay.offenerChat(schluessel);
         z.rechteck(z.x, z.y, z.b, z.h, 0xFFFFFFFF);
-        MessengerDaten.Chat c = Relay.chat(name);
+        MessengerDaten.Chat c = Relay.chat(schluessel);
         if (c.ungelesen > 0 || c.nachrichten.stream().anyMatch(n -> !n.vonMir && !n.gesehen)) {
-            Relay.gelesenMelden(name);
+            Relay.gelesenMelden(schluessel);
         }
-        Freund f = Relay.freund(name);
+        Freund f = gruppe ? null : Relay.freund(schluessel);
+        Relay.Gruppe g = gruppe ? Relay.gruppe(schluessel.substring(1)) : null;
         // Kopf
         int y = z.y + 16;
         z.text("‹", z.x + 6, y + 4, 0xFF16191C);
         z.klickbar(z.x, y - 2, 18, 20, this::zurueck);
-        Bitmoji.kopf(z, f == null ? null : f.uuid(), f == null ? null : f.skin(), z.x + 18, y, 16, 0xFFF0F0F2);
-        z.text(z.gekuerzt(name, z.b - 70), z.x + 40, y, 0xFF16191C);
-        String unter = Relay.tippt(name) ? "tippt …" : f == null ? "kein Freund" : f.online() ? "online" : "zuletzt " + MessengerSeite.vor(f.zuletzt());
-        z.textKleinMitte(unter, z.x + 40 + Math.round(z.font.width(unter) * 0.35f), y + 10, 0.7f, Relay.tippt(name) ? MessengerSeite.BLAU : 0xFF8E8E93);
-        // Kamera direkt an diesen Freund
+        if (gruppe) {
+            gruppenBild(z, g, z.x + 18, y, 16);
+            z.klickbar(z.x + 16, y - 2, z.b - 70, 20, () -> {
+                if (g != null) {
+                    HandyIntegration.oeffnen(new GruppenSeite(g.id()));
+                }
+            });
+        } else {
+            Bitmoji.kopf(z, f == null ? null : f.uuid(), f == null ? null : f.skin(), z.x + 18, y, 16, 0xFFF0F0F2);
+        }
+        z.text(z.gekuerzt(titel(), z.b - 92), z.x + 40, y, 0xFF16191C);
+        String unter;
+        boolean tippt = Relay.tippt(schluessel);
+        if (gruppe) {
+            String wer = Relay.tipptInGruppe(schluessel);
+            unter = wer != null ? wer + " tippt …" : g == null ? "Gruppe" : g.mitglieder().size() + " Mitglieder";
+        } else {
+            unter = tippt ? "tippt …" : f == null ? "kein Freund" : f.online() ? "online" : "zuletzt " + MessengerSeite.vor(f.zuletzt());
+        }
+        z.textKleinMitte(unter, z.x + 40 + Math.round(z.font.width(unter) * 0.35f), y + 10, 0.7f, tippt ? MessengerSeite.BLAU : 0xFF8E8E93);
+        // Anruf (nur 1:1) und Kamera
         int kx = z.x + z.b - 24;
         z.kreis(kx + 8, y + 8, 8f, 0xFFF0F0F2);
         z.kreis(kx + 8, y + 8, 4f, 0xFF16191C);
         z.kreis(kx + 8, y + 8, 2f, 0xFFF0F0F2);
         z.klickbar(kx - 1, y - 1, 18, 18, () -> {
             Relay.offenerChat(null);
-            HandyIntegration.oeffnen(MessengerSeite.kameraFuer(name));
+            HandyIntegration.oeffnen(MessengerSeite.kameraFuer(schluessel));
         });
+        if (!gruppe) {
+            int ax = kx - 20;
+            z.kreis(ax + 8, y + 8, 8f, 0xFFF0F0F2);
+            de.ja45.handy.erweiterung.musik.Symbole.telefon(z, ax + 8, y + 8, 10, 0xFF16191C);
+            z.klickbar(ax - 1, y - 1, 18, 18, () -> {
+                Anrufe.anrufen(schluessel);
+                HandyIntegration.oeffnen(new AnrufSeite());
+            });
+        }
         y += 22;
         z.rechteck(z.x, y, z.b, 1, 0xFFEDEDF0);
         // Nachrichten
@@ -72,7 +112,7 @@ public final class ChatSeite implements Seite {
         int x = z.x + 8;
         int b = z.b - 16;
         int ry = rolle.beginnen(inhalt, y + 1);
-        Boolean letzterVonMir = null;
+        String letzterAbsender = null;
         MessengerDaten.Nachricht letzteEigene = null;
         for (MessengerDaten.Nachricht n : c.nachrichten) {
             if (n.vonMir) {
@@ -80,17 +120,20 @@ public final class ChatSeite implements Seite {
             }
         }
         if (c.nachrichten.isEmpty()) {
-            ry = de.ja45.handy.erweiterung.ui.Bausteine.absatz(z, f == null ? "Ihr seid (noch) keine Freunde – Nachrichten gehen erst nach "
-                    + "der Freundschaft raus." : "Schreib " + name + " etwas oder schick einen Snap.", x + 4, ry + 8, b - 8, 0xFF8E8E93) + 6;
+            String t = gruppe ? "Schreib der Gruppe etwas oder schick einen Snap."
+                    : f == null ? "Ihr seid (noch) keine Freunde – Nachrichten gehen erst nach der Freundschaft raus."
+                    : "Schreib " + schluessel + " etwas oder schick einen Snap.";
+            ry = de.ja45.handy.erweiterung.ui.Bausteine.absatz(z, t, x + 4, ry + 8, b - 8, 0xFF8E8E93) + 6;
         }
         for (MessengerDaten.Nachricht n : c.nachrichten) {
-            int farbe = n.vonMir ? MessengerSeite.ROT : MessengerSeite.BLAU;
-            if (letzterVonMir == null || letzterVonMir != n.vonMir) {
+            String absender = n.vonMir ? "ICH" : (gruppe && n.von != null ? n.von : schluessel).toUpperCase();
+            int farbe = n.vonMir ? MessengerSeite.ROT : gruppe ? GRUPPEN_FARBEN[Math.floorMod(absender.hashCode(), GRUPPEN_FARBEN.length)]
+                    : MessengerSeite.BLAU;
+            if (!absender.equals(letzterAbsender)) {
                 ry += 4;
-                inhalt.textKleinMitte(n.vonMir ? "ICH" : name.toUpperCase(), x + 2 + Math.round(inhalt.font.width(n.vonMir ? "ICH" : name.toUpperCase()) * 0.35f),
-                        ry, 0.7f, farbe);
+                inhalt.textKleinMitte(absender, x + 2 + Math.round(inhalt.font.width(absender) * 0.35f), ry, 0.7f, farbe);
                 ry += 9;
-                letzterVonMir = n.vonMir;
+                letzterAbsender = absender;
             }
             int start = ry;
             if (n.bild != null) {
@@ -108,6 +151,12 @@ public final class ChatSeite implements Seite {
                 }
                 ry += bh + 4;
             }
+            if (n.audio != null) {
+                if (rolle.sichtbar(ry, 20)) {
+                    sprache(inhalt, n, x + 6, ry + 1, Math.min(b - 12, 130), farbe);
+                }
+                ry += 22;
+            }
             if (n.text != null) {
                 List<FormattedCharSequence> zeilen = inhalt.umbrechen(n.text, b - 12);
                 for (FormattedCharSequence zl : zeilen) {
@@ -119,7 +168,7 @@ public final class ChatSeite implements Seite {
             }
             inhalt.rechteck(x + 1, start, 2, ry - start, farbe);
             ry += 3;
-            if (n == letzteEigene && n == c.nachrichten.get(c.nachrichten.size() - 1)) {
+            if (!gruppe && n == letzteEigene && n == c.nachrichten.get(c.nachrichten.size() - 1)) {
                 String st = switch (n.status) {
                     case "geoeffnet" -> "Geöffnet";
                     case "zugestellt" -> "Zugestellt";
@@ -130,21 +179,97 @@ public final class ChatSeite implements Seite {
                 ry += 9;
             }
         }
-        if (Relay.tippt(name)) {
+        if (tippt) {
+            String wer = gruppe ? Relay.tipptInGruppe(schluessel) : schluessel;
+            String t = (wer == null ? "Jemand" : wer).toUpperCase() + " tippt …";
             ry += 4;
-            inhalt.textKleinMitte(name.toUpperCase() + " tippt …", x + 4 + Math.round(inhalt.font.width(name.toUpperCase() + " tippt …") * 0.35f),
-                    ry, 0.7f, MessengerSeite.BLAU);
+            inhalt.textKleinMitte(t, x + 4 + Math.round(inhalt.font.width(t) * 0.35f), ry, 0.7f, MessengerSeite.BLAU);
             ry += 10;
         }
         rolle.beenden(inhalt, ry + 4);
-        // Eingabe
-        int ey = z.y + z.h - eingabeH - 4;
-        eingabe.zeichnen(z, z.x + 6, ey, z.b - 32, eingabeH - 4);
-        z.klickbar(z.x + 6, ey, z.b - 32, eingabeH - 4, () -> eingabe.fokus(true));
+        eingabeZeile(z, z.y + z.h - eingabeH - 4, eingabeH);
+    }
+
+    private void eingabeZeile(Zeichner z, int ey, int eingabeH) {
+        if (Sprachnachrichten.nimmtAuf(schluessel)) {
+            long d = Sprachnachrichten.aufnahmeDauer();
+            z.rund(z.x + 6, ey, z.b - 32, eingabeH - 4, 9f, 0xFFFFE5E8);
+            boolean blink = (System.currentTimeMillis() / 400) % 2 == 0;
+            z.kreis(z.x + 16, ey + 9, 3.5f, blink ? MessengerSeite.ROT : 0xFFFFB3BD);
+            String fehler = Sprachnachrichten.fehler();
+            z.text(fehler != null ? z.gekuerzt(fehler, z.b - 70) : "Aufnahme " + AnrufSeite.zeit(d), z.x + 24, ey + 5, 0xFF16191C);
+            float p = Sprachnachrichten.pegel();
+            z.rund(z.x + z.b - 64, ey + 7, 20 * Math.min(1f, p * 1.5f) + 1, 4, 2f, MessengerSeite.ROT);
+            z.text("✕", z.x + z.b - 40, ey + 5, 0xFF8E8E93);
+            z.klickbar(z.x + z.b - 44, ey, 14, eingabeH - 4, Sprachnachrichten::abbrechen);
+            int sx = z.x + z.b - 22;
+            z.kreis(sx + 8, ey + 9, 8f, MessengerSeite.BLAU);
+            z.textMitte("➤", sx + 8, ey + 5, Farben.WEISS);
+            z.klickbar(sx - 1, ey, 18, 18, () -> {
+                Sprachnachrichten.senden();
+                rolle.nachUnten();
+            });
+            if (d > Sprachnachrichten.MAX_MS) {
+                Sprachnachrichten.senden();
+            }
+            return;
+        }
+        // Mikrofon
+        z.kreis(z.x + 14, ey + 9, 8f, 0xFFF0F0F2);
+        de.ja45.handy.erweiterung.musik.Symbole.mikrofon(z, z.x + 14, ey + 9, 11, 0xFF16191C, false);
+        z.klickbar(z.x + 5, ey, 18, 18, () -> {
+            if (!Relay.serverAktuell() && Relay.angemeldet()) {
+                de.ja45.handy.erweiterung.mitteilungen.Mitteilungen.hinzufuegen("Messenger", "app_messenger", "Server veraltet",
+                        "Für Sprachnachrichten den Relay-Server aktualisieren.", null);
+                return;
+            }
+            Sprachnachrichten.starten(schluessel);
+        });
+        eingabe.zeichnen(z, z.x + 26, ey, z.b - 52, eingabeH - 4);
+        z.klickbar(z.x + 26, ey, z.b - 52, eingabeH - 4, () -> eingabe.fokus(true));
         int sx = z.x + z.b - 22;
         z.kreis(sx + 8, ey + 9, 8f, eingabe.text().isBlank() ? 0xFFD8D8DC : MessengerSeite.BLAU);
         z.textMitte("➤", sx + 8, ey + 5, Farben.WEISS);
         z.klickbar(sx - 1, ey, 18, 18, this::senden);
+    }
+
+    private void sprache(Zeichner z, MessengerDaten.Nachricht n, int x, int y, int b, int farbe) {
+        boolean spielt = Sprachnachrichten.spielt(n.id);
+        z.rund(x, y, b, 18, 9f, 0xFFF0F0F2);
+        z.kreis(x + 9, y + 9, 7f, farbe);
+        if (spielt) {
+            z.rund(x + 6, y + 6, 6, 6, 0.5f, Farben.WEISS);
+        } else {
+            for (int i = 0; i < 5; i++) {
+                z.rund(x + 7 + i * 0.8f, y + 5 + i * 0.9f, 1.2f, 8 - i * 1.8f, 0f, Farben.WEISS);
+            }
+        }
+        // Wellenform (aus der Id, damit sie gleich bleibt) mit Fortschritt
+        float fort = Sprachnachrichten.fortschritt(n.id);
+        int bx = x + 20;
+        int bb = b - 52;
+        java.util.Random r = new java.util.Random(n.id.hashCode());
+        for (int i = 0; i < bb / 3; i++) {
+            float h = 3 + r.nextFloat() * 9;
+            boolean an = i / (float) (bb / 3) < fort;
+            z.rund(bx + i * 3, y + 9 - h / 2, 2, h, 1f, an ? farbe : 0xFFB8B8C0);
+        }
+        z.textRechts(AnrufSeite.zeit(n.dauer), x + b - 5, y + 5, 0xFF6B6F76);
+        java.nio.file.Path p = Relay.ordner().resolve("audio").resolve(n.audio);
+        rolle.klickbar(z, x, y, b, 18, () -> Sprachnachrichten.abspielen(n.id, p));
+    }
+
+    static void gruppenBild(Zeichner z, Relay.Gruppe g, int x, int y, int groesse) {
+        int k = Math.round(groesse * 0.72f);
+        if (g != null && g.mitglieder().size() >= 2) {
+            Freund a = g.mitglieder().get(0);
+            Freund b = g.mitglieder().get(1);
+            Bitmoji.kopf(z, b.uuid(), b.skin(), x + groesse - k, y + groesse - k, k, 0xFFFFFFFF);
+            Bitmoji.kopf(z, a.uuid(), a.skin(), x, y, k, 0xFFFFFFFF);
+        } else {
+            z.kreis(x + groesse / 2f, y + groesse / 2f, groesse / 2f, MessengerSeite.LILA);
+            z.textMitte("G", x + groesse / 2, y + groesse / 2 - 4, Farben.WEISS);
+        }
     }
 
     private void senden() {
@@ -152,13 +277,14 @@ public final class ChatSeite implements Seite {
         if (t.isBlank()) {
             return;
         }
-        Relay.schreiben(name, t, null);
+        Relay.schreiben(schluessel, t, null);
         eingabe.leeren();
         rolle.nachUnten();
     }
 
     private void zurueck() {
         Relay.offenerChat(null);
+        Sprachnachrichten.abbrechen();
         HandyIntegration.zurueck();
     }
 
@@ -185,7 +311,7 @@ public final class ChatSeite implements Seite {
         }
         boolean r = eingabe.fokus() && eingabe.taste(taste, mods);
         if (r && !eingabe.text().isEmpty()) {
-            Relay.tippe(name);
+            Relay.tippe(schluessel);
         }
         return r;
     }
@@ -194,7 +320,7 @@ public final class ChatSeite implements Seite {
     public boolean zeichen(String zeichen, HandyAnzeige anzeige) {
         boolean r = eingabe.fokus() && eingabe.zeichen(zeichen);
         if (r) {
-            Relay.tippe(name);
+            Relay.tippe(schluessel);
         }
         return r;
     }

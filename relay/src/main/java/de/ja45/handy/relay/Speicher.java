@@ -34,7 +34,15 @@ final class Speicher {
         Set<String> gesehen = new LinkedHashSet<>();
     }
 
+    static final class Gruppe {
+        String id;
+        String name;
+        String ersteller;
+        Set<String> mitglieder = new LinkedHashSet<>();
+    }
+
     static final class Daten {
+        Map<String, Gruppe> gruppen = new HashMap<>();
         Map<String, Benutzer> benutzer = new HashMap<>();
         Set<String> freunde = new HashSet<>();
         /** an-UUID → von-UUIDs */
@@ -85,6 +93,9 @@ final class Speicher {
         }
         if (d.stories == null) {
             d.stories = new ArrayList<>();
+        }
+        if (d.gruppen == null) {
+            d.gruppen = new HashMap<>();
         }
     }
 
@@ -238,6 +249,37 @@ final class Speicher {
     List<JsonObject> abholen(String an) {
         List<JsonObject> l = d.warteschlange.remove(an);
         return l == null ? List.of() : l;
+    }
+
+    // ------------------------------------------------------------------ Gruppen
+
+    Gruppe gruppe(String id) {
+        return id == null ? null : d.gruppen.get(id);
+    }
+
+    Gruppe gruppeNeu(String id, String name, String ersteller, Set<String> mitglieder) {
+        Gruppe g = new Gruppe();
+        g.id = id;
+        g.name = name;
+        g.ersteller = ersteller;
+        g.mitglieder.add(ersteller);
+        g.mitglieder.addAll(mitglieder);
+        d.gruppen.put(id, g);
+        return g;
+    }
+
+    void gruppeLoeschen(String id) {
+        d.gruppen.remove(id);
+    }
+
+    List<Gruppe> gruppenVon(String uuid) {
+        List<Gruppe> l = new ArrayList<>();
+        for (Gruppe g : d.gruppen.values()) {
+            if (g.mitglieder.contains(uuid)) {
+                l.add(g);
+            }
+        }
+        return l;
     }
 
     // ------------------------------------------------------------------ Storys
