@@ -123,6 +123,12 @@ public final class ErweiterungClientTest implements FabricClientGameTest {
             ctx.takeScreenshot("01_startbildschirm");
             pruefen("Startbildschirm zeigt Erweiterungs-Apps (Mixin aktiv)", HandyIntegration.startseiteAktiv());
 
+            // 2b) Alle Handy-Modelle: Bildschirm-Ecken dürfen nicht über das Gehäuse ragen
+            modelleTest(ctx);
+            if (System.getenv("HANDY_NUR_MODELLE") != null) {
+                return;
+            }
+
             // 3) AppStore öffnen
             ctx.runOnClient(mc -> HandyIntegration.oeffnen(new AppStoreSeite()));
             ctx.waitTicks(15);
@@ -1744,6 +1750,23 @@ public final class ErweiterungClientTest implements FabricClientGameTest {
         double nachSchritte = ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.spass.Schrittzaehler.testHeute());
         pruefen("Schrittzähler: zählt gelaufene Blöcke (+" + String.format("%.1f", nachSchritte - vorSchritte) + ")", nachSchritte - vorSchritte > 4);
         ctx.runOnClient(mc -> HandyMod.anzeige().home());
+        ctx.waitTicks(5);
+    }
+
+    private void modelleTest(ClientGameTestContext ctx) {
+        String altModell = ctx.computeOnClient(mc -> HandyMod.einstellungen().modell);
+        for (String m : de.ja45.handy.mod.ui.Gehaeuse.MODELLE) {
+            ctx.runOnClient(mc -> {
+                HandyMod.einstellungen().modell = m;
+                HandyMod.einstellungen().position = "links";
+                mc.player.setYRot(30);
+                mc.player.setXRot(10);
+                HandyMod.anzeige().home();
+            });
+            ctx.waitTicks(12);
+            ctx.takeScreenshot("modell_" + m);
+        }
+        ctx.runOnClient(mc -> HandyMod.einstellungen().modell = altModell);
         ctx.waitTicks(5);
     }
 }

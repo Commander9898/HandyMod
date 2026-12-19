@@ -171,3 +171,10 @@ Siehe `kompiliert/ingame-testergebnis.txt`.
 | Keks-Klicker: Klicks, Kauf, Oma backt | In-Game `spass_05` | ✅ |
 | Mob-Radar findet Zombie (rot) und Schwein (grün) | In-Game `spass_06` | ✅ |
 | Schrittzähler zählt gelaufene Blöcke | In-Game `spass_07` | ✅ |
+
+## Gerundete Ecken im 3D-Handy (0.7.1)
+
+| Prüfung | Wo | Ergebnis |
+|---|---|---|
+| Bildschirm-Gitter liegt komplett im abgerundeten Gehäuse | JUnit `HandyUmrissTest` | ✅ |
+| Alle 5 Modelle (Insel, Notch, Klassisch, Groß, Mini) schräg in der Hand ohne überstehende Ecken | In-Game `modell_*` | ✅ |

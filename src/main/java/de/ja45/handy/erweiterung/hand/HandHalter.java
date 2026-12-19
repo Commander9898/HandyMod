@@ -107,7 +107,7 @@ public final class HandHalter {
         ((HandyAnzeigeZugriff) (Object) handy).handyErweiterung$setUrsprungY(y);
 
         gehaeuse(g, e, pr, b, h);
-        bildschirm(g, pr, b, h);
+        bildschirm(g, pr, b, h, b * ("klassisch".equals(e.modell) ? 0.12f : 0.15f));
     }
 
     // ------------------------------------------------------------------ 3D-Gehäuse
@@ -170,25 +170,70 @@ public final class HandHalter {
         return new float[] {p[0], p[1], 0, 0, farbe};
     }
 
-    /** Das Handy-Bild als feines Gitter, jeder Punkt einzeln projiziert (echte Perspektive). */
-    private static void bildschirm(GuiGraphics g, HandyLage.Projektion pr, float b, float h) {
+    /**
+     * Das Handy-Bild als feines Gitter, jeder Punkt einzeln projiziert (echte Perspektive).
+     * Das Gitter wird auf den abgerundeten Umriss des Gehäuses zugeschnitten, damit die Ecken des
+     * Bildes nicht über das 3D-Gehäuse hinausragen (bei großen Eckradien sonst sichtbare Spitzen).
+     */
+    private static void bildschirm(GuiGraphics g, HandyLage.Projektion pr, float b, float h, float r) {
         Handy3D.Flaeche f = new Handy3D.Flaeche(true);
-        float[][][] punkte = new float[RASTER_Y + 1][RASTER_X + 1][];
-        for (int j = 0; j <= RASTER_Y; j++) {
-            for (int i = 0; i <= RASTER_X; i++) {
-                float lx = -b / 2 + b * i / RASTER_X;
-                float ly = -h / 2 + h * j / RASTER_Y;
-                float[] p = pr.punkt(lx, ly, 0);
-                float[] uv = Handy3D.uv(Handy3D.RAND + b * i / RASTER_X, Handy3D.RAND + h * j / RASTER_Y);
+        float[] xs = teilung(b, r, RASTER_X);
+        float[] ys = teilung(h, r, RASTER_Y);
+        float[][][] punkte = new float[ys.length][xs.length][];
+        for (int j = 0; j < ys.length; j++) {
+            for (int i = 0; i < xs.length; i++) {
+                float[] l = inUmriss(xs[i] - b / 2, ys[j] - h / 2, b, h, r);
+                float[] p = pr.punkt(l[0], l[1], 0);
+                float[] uv = Handy3D.uv(Handy3D.RAND + l[0] + b / 2, Handy3D.RAND + l[1] + h / 2);
                 punkte[j][i] = new float[] {p[0], p[1], uv[0], uv[1], 0xFFFFFFFF};
             }
         }
-        for (int j = 0; j < RASTER_Y; j++) {
-            for (int i = 0; i < RASTER_X; i++) {
+        for (int j = 0; j + 1 < ys.length; j++) {
+            for (int i = 0; i + 1 < xs.length; i++) {
                 f.viereck(punkte[j][i], punkte[j + 1][i], punkte[j + 1][i + 1], punkte[j][i + 1]);
             }
         }
         g.guiRenderState.submitGuiElement(f);
+    }
+
+    /** Gleichmäßige Teilung von 0..laenge, an beiden Rändern im Eckbereich feiner (für die Rundung). */
+    static float[] teilung(float laenge, float r, int schritte) {
+        java.util.TreeSet<Float> t = new java.util.TreeSet<>();
+        for (int i = 0; i <= schritte; i++) {
+            t.add(laenge * i / schritte);
+        }
+        for (int k = 1; k < 8; k++) {
+            float d = r * (1f - (float) Math.cos(Math.toRadians(k * 90.0 / 8)));
+            t.add(d);
+            t.add(laenge - d);
+        }
+        t.add(r);
+        t.add(laenge - r);
+        float[] a = new float[t.size()];
+        int n = 0;
+        for (float v : t) {
+            a[n++] = v;
+        }
+        return a;
+    }
+
+    /** Schiebt einen Punkt (lokal, Mitte = 0) auf den abgerundeten Umriss, wenn er in einer Ecke außerhalb liegt. */
+    static float[] inUmriss(float x, float y, float b, float h, float r) {
+        float mx = b / 2 - r;
+        float my = h / 2 - r;
+        float ax = Math.abs(x);
+        float ay = Math.abs(y);
+        if (r <= 0 || ax <= mx || ay <= my) {
+            return new float[] {x, y};
+        }
+        float dx = ax - mx;
+        float dy = ay - my;
+        float d = (float) Math.hypot(dx, dy);
+        if (d <= r) {
+            return new float[] {x, y};
+        }
+        float k = r / d;
+        return new float[] {Math.signum(x) * (mx + dx * k), Math.signum(y) * (my + dy * k)};
     }
 
     private static int mischen(int a, int b, float t) {
