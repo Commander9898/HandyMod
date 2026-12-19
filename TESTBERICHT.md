@@ -216,3 +216,13 @@ Gesamt: **167 von 167** Prüfungen im Spieltest (mit geladenem MCEF).
 | Videoanruf klingelt, annehmen, Bild vom Freund sichtbar, eigenes Selfie geht als JPEG raus, Kamera aus/an, Auflegen | In-Game `snap_18`–`snap_20` | ✅ |
 
 Gesamt: **175 von 175** Prüfungen im Spieltest.
+
+## Pop-up-Mitteilungen (0.9.1)
+
+| Prüfung | Ergebnis |
+|---|---|
+| Handy zu: zwei Mitteilungen erscheinen oben rechts (`popup_01`) | ✅ |
+| Handy auf: Pop-ups verschwinden (Banner im Handy übernimmt) | ✅ |
+| „Nicht stören“: kein Pop-up | ✅ |
+
+Gesamt: **178 von 178** Prüfungen im Spieltest.

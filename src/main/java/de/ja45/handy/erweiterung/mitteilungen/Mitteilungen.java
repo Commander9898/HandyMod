@@ -27,6 +27,7 @@ public final class Mitteilungen {
             LISTE.remove(LISTE.size() - 1);
         }
         ungelesen++;
+        HudPopups.neu(m);
     }
 
     public static synchronized List<Mitteilung> alle() {

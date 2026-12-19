@@ -85,6 +85,9 @@ Pushes ohne neue Version werden nur gebaut und getestet; die JAR liegt dann als 
 
 - Bei vielen Apps lässt sich der Startbildschirm mit dem Mausrad scrollen (auch im Inventar). Rechts zeigt ein Balken die Position, unten/oben blättert ein kleiner Pfeil eine Seite weiter.
 
+## Pop-up-Mitteilungen (0.9.1)
+Ist das Handy zu, erscheinen neue Mitteilungen (Messenger, Family Link, Wecker …) als Karte **oben rechts im Spiel** – mit App-Symbol, kurzem Ton und Hinweis, mit welcher Taste man das Handy öffnet. Bis zu drei stapeln sich, jede verschwindet nach gut 5 Sekunden. Ein eingehender Anruf bleibt stehen, bis man annimmt oder ablehnt. Bei „Nicht stören“ gibt es keine Pop-ups; Trank-Symbole werden nicht verdeckt.
+
 ## FaceTime (0.9)
 Videoanrufe im Messenger: im Chat auf das Kamera-Symbol neben dem Telefon tippen.
 

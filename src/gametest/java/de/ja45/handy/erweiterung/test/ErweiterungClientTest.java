@@ -132,6 +132,11 @@ public final class ErweiterungClientTest implements FabricClientGameTest {
             if (System.getenv("HANDY_NUR_MODELLE") != null) {
                 return;
             }
+            if (System.getenv("HANDY_NUR_POPUP") != null) {
+                popupTest(ctx);
+                bericht();
+                return;
+            }
             if (System.getenv("HANDY_NUR_BROWSER") != null) {
                 browserTest(ctx);
                 bericht();
@@ -866,6 +871,9 @@ public final class ErweiterungClientTest implements FabricClientGameTest {
 
             // 5o) Neue Werkzeuge: Bauliste, Farm-Rechner, Todes-App, Notizen, Server-Info
             werkzeugeTest(ctx, welt);
+
+            // 5o2) Pop-up-Mitteilungen oben rechts, wenn das Handy zu ist
+            popupTest(ctx);
 
             // 5p) Spaß-Apps
             spassTest(ctx, welt);
@@ -2113,5 +2121,41 @@ public final class ErweiterungClientTest implements FabricClientGameTest {
                 HandyMod.anzeige().home();
             });
         }
+    }
+
+    private void popupTest(ClientGameTestContext ctx) {
+        ctx.runOnClient(mc -> {
+            if (HandyMod.anzeige().offen()) {
+                HandyMod.anzeige().umschalten();
+            }
+        });
+        ctx.waitTicks(10);
+        ctx.runOnClient(mc -> de.ja45.handy.erweiterung.mitteilungen.Mitteilungen.hinzufuegen("Messenger", "app_messenger", "Max",
+                "Kommst du gleich zum Spawn?", null));
+        ctx.waitTicks(8);
+        ctx.runOnClient(mc -> de.ja45.handy.erweiterung.mitteilungen.Mitteilungen.hinzufuegen("Family Link", "app_familylink", "Lena",
+                "Lena ist jetzt mit dir verbunden.", null));
+        ctx.waitTicks(10);
+        ctx.takeScreenshot("popup_01_oben_rechts");
+        pruefen("Pop-up: bei geschlossenem Handy oben rechts sichtbar (2)",
+                ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.mitteilungen.HudPopups.anzahl()) == 2);
+        ctx.runOnClient(mc -> HandyMod.anzeige().umschalten());
+        ctx.waitTicks(5);
+        pruefen("Pop-up: verschwindet, wenn das Handy offen ist",
+                ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.mitteilungen.HudPopups.anzahl()) == 0);
+        ctx.runOnClient(mc -> HandyMod.anzeige().umschalten());
+        ctx.waitTicks(5);
+        ctx.runOnClient(mc -> de.ja45.handy.erweiterung.mitteilungen.Mitteilungen.nichtStoerenUmschalten());
+        ctx.runOnClient(mc -> de.ja45.handy.erweiterung.mitteilungen.Mitteilungen.hinzufuegen("Uhr", "app_uhr", "Wecker", "test", null));
+        ctx.waitTicks(3);
+        pruefen("Pop-up: nicht bei „Nicht stören“", ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.mitteilungen.HudPopups.anzahl()) == 0);
+        ctx.runOnClient(mc -> {
+            de.ja45.handy.erweiterung.mitteilungen.Mitteilungen.nichtStoerenUmschalten();
+            if (!HandyMod.anzeige().offen()) {
+                HandyMod.anzeige().umschalten();
+            }
+            HandyMod.anzeige().home();
+        });
+        ctx.waitTicks(5);
     }
 }
