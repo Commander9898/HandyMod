@@ -1984,6 +1984,27 @@ public final class ErweiterungClientTest implements FabricClientGameTest {
 
     // ------------------------------------------------------------------ Browser
 
+    private static java.nio.file.Path h264Video;
+
+    /** Ein kurzes H.264/AAC-Testvideo (Hochformat, wie TikTok), mit dem ffmpeg des Systems erzeugt. */
+    private static synchronized java.nio.file.Path h264Testvideo() throws java.io.IOException {
+        if (h264Video != null) {
+            return h264Video;
+        }
+        java.nio.file.Path p = java.nio.file.Files.createTempFile("handytest", ".mp4");
+        try {
+            Process pr = new ProcessBuilder("ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc2=size=360x640:rate=30",
+                    "-f", "lavfi", "-i", "sine=frequency=440", "-t", "6", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac",
+                    "-movflags", "+faststart", p.toString()).redirectErrorStream(true).start();
+            pr.getInputStream().readAllBytes();
+            pr.waitFor();
+        } catch (InterruptedException e) {
+            throw new java.io.IOException(e);
+        }
+        h264Video = p;
+        return p;
+    }
+
     private void browserTest(ClientGameTestContext ctx) {
         ctx.runOnClient(mc -> {
             ErweiterungsApps.installationen().sofortInstallieren("browser");
@@ -2014,6 +2035,27 @@ public final class ErweiterungClientTest implements FabricClientGameTest {
                     html = "<html><body><script>fetch('http://localhost:" + port + "/geheim').then(r=>r.text())"
                             + ".then(t=>location='/ergebnis?gelesen='+encodeURIComponent(t))"
                             + ".catch(()=>location='/ergebnis?blockiert');</script></body></html>";
+                } else if (pfad.startsWith("/h264.mp4")) {
+                    // echtes H.264/AAC-Video (wie bei TikTok)
+                    byte[] v = java.nio.file.Files.readAllBytes(h264Testvideo());
+                    ex.getResponseHeaders().add("Content-Type", "video/mp4");
+                    ex.sendResponseHeaders(200, v.length);
+                    ex.getResponseBody().write(v);
+                    ex.close();
+                    return;
+                } else if (pfad.startsWith("/video")) {
+                    html = "<html><body style='margin:0;background:#000'><video id=v src='/h264.mp4' autoplay muted loop playsinline "
+                            + "style='width:100%'></video><script>var v=document.getElementById('v');"
+                            + "function cpt(){return v.canPlayType('video/mp4; codecs=\\\"avc1.42E01E\\\"');}"
+                            + "v.addEventListener('error',function(){location='/ergebnis?fehler='+(v.error?v.error.code:'?')+'&cpt='+cpt();});"
+                            + "setInterval(function(){if(v.currentTime>1.5){location='/ergebnis?spielt='+v.currentTime.toFixed(1)"
+                            + "+'&b='+v.videoWidth+'&cpt='+cpt();}},300);</script></body></html>";
+                } else if (pfad.startsWith("/codecs")) {
+                    html = "<html><body><script>var v=document.createElement('video');function k(t){return (v.canPlayType(t)||'nein')+'/'+"
+                            + "(window.MediaSource&&MediaSource.isTypeSupported(t)?'mse':'-');}"
+                            + "location='/ergebnis?h264='+k('video/mp4; codecs=\\\"avc1.640028\\\"')+'&aac='+k('audio/mp4; codecs=\\\"mp4a.40.2\\\"')"
+                            + "+'&hevc='+k('video/mp4; codecs=\\\"hvc1.1.6.L93.B0\\\"')+'&vp9='+k('video/webm; codecs=\\\"vp9\\\"')"
+                            + "+'&av1='+k('video/mp4; codecs=\\\"av01.0.05M.08\\\"')+'&opus='+k('audio/webm; codecs=\\\"opus\\\"');</script></body></html>";
                 } else if (pfad.startsWith("/geheim")) {
                     html = "GEHEIM";
                 } else if (pfad.startsWith("/ergebnis")) {
@@ -2083,6 +2125,28 @@ public final class ErweiterungClientTest implements FabricClientGameTest {
             ctx.takeScreenshot("browser_05_getippt");
             String nachTippen = ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.browser.Browser.adresse());
             pruefen("Browser: Tastatur schreibt in die Webseite (" + nachTippen + ")", nachTippen.contains("q=hallo"));
+            // Welche Video-Codecs kann dieses Chromium?
+            ctx.runOnClient(mc -> de.ja45.handy.erweiterung.browser.Browser.oeffnen(basis + "/codecs"));
+            ctx.waitTicks(60);
+            ergebnisZeile("Browser-Codecs: " + ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.browser.Browser.adresse()));
+            // H.264-Video wie bei TikTok: wird umgewandelt und spielt
+            ctx.runOnClient(mc -> de.ja45.handy.erweiterung.browser.Browser.oeffnen(basis + "/video"));
+            String videoErgebnis = "";
+            for (int i = 0; i < 60; i++) {
+                ctx.waitTicks(10);
+                if (i == 3) {
+                    ctx.takeScreenshot("browser_08_video_umwandeln");
+                }
+                videoErgebnis = ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.browser.Browser.adresse());
+                if (videoErgebnis.contains("/ergebnis")) {
+                    break;
+                }
+            }
+            pruefen("Browser: H.264-Video spielt nach Umwandlung (" + videoErgebnis + ")", videoErgebnis.contains("spielt="));
+            pruefen("Browser: Seite glaubt, MP4/H.264 geht (" + videoErgebnis + ")", videoErgebnis.contains("cpt=probably"));
+            ctx.runOnClient(mc -> de.ja45.handy.erweiterung.browser.Browser.oeffnen(basis + "/video"));
+            ctx.waitTicks(40);
+            ctx.takeScreenshot("browser_09_video_spielt");
             // Sicherheit: fremde Seiten dürfen keine Daten anderer Seiten lesen (Same-Origin bleibt an)
             ctx.runOnClient(mc -> de.ja45.handy.erweiterung.browser.Browser.oeffnen(basis + "/fremd"));
             ctx.waitTicks(80);

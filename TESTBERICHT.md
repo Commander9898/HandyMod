@@ -226,3 +226,13 @@ Gesamt: **175 von 175** Prüfungen im Spieltest.
 | „Nicht stören“: kein Pop-up | ✅ |
 
 Gesamt: **178 von 178** Prüfungen im Spieltest.
+
+## Videos im Browser (0.9.2)
+
+| Prüfung | Wo | Ergebnis |
+|---|---|---|
+| Chromium ohne H.264/AAC/HEVC (gemessen: `h264=nein`, `vp9=probably`) | In-Game | Ursache bestätigt |
+| H.264/AAC-Video (Hochformat) wird umgewandelt und spielt (`currentTime` > 1,5 s, Breite 360) | In-Game `browser_08` | ✅ |
+| Seite sieht `canPlayType('video/mp4; avc1')` = `probably` | In-Game | ✅ |
+| Byte-Bereiche, Codec-Erkennung, Adressfilter (TikTok-CDN ja, Radio/WebM nein), ffmpeg-Paket je System | JUnit `VideoUmwandlerTest` | ✅ |
+| Download von ffmpeg | – | hier nicht ausführbar (wird im Spiel beim ersten Video gemacht) |

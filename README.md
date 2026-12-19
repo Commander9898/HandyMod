@@ -85,6 +85,16 @@ Pushes ohne neue Version werden nur gebaut und getestet; die JAR liegt dann als 
 
 - Bei vielen Apps lässt sich der Startbildschirm mit dem Mausrad scrollen (auch im Inventar). Rechts zeigt ein Balken die Position, unten/oben blättert ein kleiner Pfeil eine Seite weiter.
 
+## Videos im Browser (0.9.2)
+Freies Chromium kann kein H.264/AAC – damit liefen z. B. TikTok-Videos nicht. Jetzt wandelt die HandyMod solche Videos
+automatisch um: Sie lädt die Videodatei (mit den Cookies der Seite), prüft die Codecs und macht mit **ffmpeg** ein
+WebM (VP8 + Opus) daraus, das schon während der Umwandlung abspielt. Fertige Videos bleiben im Zwischenspeicher
+(höchstens 600 MB in `config/handymod-erweiterung/browser-videos`), Wiederholen und Spulen gehen dann sofort.
+
+- ffmpeg wird beim ersten Video einmalig heruntergeladen (Windows/Linux, ca. 80–100 MB, LGPL-Build von github.com/BtbN/FFmpeg-Builds, Prüfsumme wird geprüft). Ist ffmpeg schon installiert, wird es benutzt. **macOS:** `brew install ffmpeg`.
+- Gilt für Videos, die als Datei geladen werden (TikTok, viele .mp4-Links). Seiten, die Videos stückweise per JavaScript nachladen (Media Source, z. B. Twitch), lassen sich so nicht umwandeln. YouTube braucht es nicht (VP9/AV1).
+- Kurzer Hinweis oben im Browser, solange umgewandelt wird.
+
 ## Pop-up-Mitteilungen (0.9.1)
 Ist das Handy zu, erscheinen neue Mitteilungen (Messenger, Family Link, Wecker …) als Karte **oben rechts im Spiel** – mit App-Symbol, kurzem Ton und Hinweis, mit welcher Taste man das Handy öffnet. Bis zu drei stapeln sich, jede verschwindet nach gut 5 Sekunden. Ein eingehender Anruf bleibt stehen, bis man annimmt oder ablehnt. Bei „Nicht stören“ gibt es keine Pop-ups; Trank-Symbole werden nicht verdeckt.
 

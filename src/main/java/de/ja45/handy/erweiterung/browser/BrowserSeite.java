@@ -114,6 +114,7 @@ public final class BrowserSeite implements Seite {
             z.rechteck(bx, by, bb, 1, 0x40FFFFFF);
             z.rechteck(bx + (int) Math.min(bb, p) - 30, by, 30, 2, 0xFF0A84FF);
         }
+        videoHinweis(z);
         // Tippen startet einen Druck; ob es ein Klick oder Ziehen wird, entscheidet sich beim Loslassen
         z.klickbar(bx, by, bb, bh, () -> {
             druck = true;
@@ -127,6 +128,37 @@ public final class BrowserSeite implements Seite {
             t.browser.setFocus(true);
         });
         maus(z, t);
+    }
+
+    /** Kleiner Hinweis oben, solange ein H.264-Video umgewandelt wird oder ffmpeg geladen wird. */
+    private void videoHinweis(Zeichner z) {
+        String text = null;
+        int farbe = 0xE0000000;
+        switch (Ffmpeg.stand()) {
+            case LAEDT -> {
+                float p = Ffmpeg.prozent();
+                text = "Lade Video-Umwandler" + (p >= 0 ? " " + Math.round(p) + " %" : " …");
+            }
+            case FEHLT -> {
+                if (VideoUmwandler.laufend() > 0 || !Ffmpeg.meldung().isEmpty()) {
+                    text = "Videos: " + Ffmpeg.meldung();
+                    farbe = 0xE0402020;
+                }
+            }
+            default -> {
+                if (VideoUmwandler.laufend() > 0) {
+                    text = "Video wird umgewandelt …";
+                }
+            }
+        }
+        if (text == null) {
+            return;
+        }
+        String t = z.gekuerzt(text, bb - 20);
+        int w = z.font.width(t) + 12;
+        z.g.nextStratum();
+        z.rund(bx + (bb - w) / 2f, by + 4, w, 13, 6.5f, farbe);
+        z.textMitte(t, bx + bb / 2, by + 7, Farben.WEISS);
     }
 
     /** Ziehen, Loslassen und Mausbewegung über die echte Maustaste abfragen (wie beim Wischen im Messenger). */

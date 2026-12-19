@@ -44,6 +44,9 @@ public final class Browser {
     }
 
     public static void initialisieren(Path ordner) {
+        if (verfuegbar()) {
+            VideoUmwandler.ordner(ordner);
+        }
         datei = new JsonDatei<>(ordner.resolve("browser.json"), Daten.class, Daten::new);
         daten = datei.laden();
         if (daten.lesezeichen == null) {
@@ -343,6 +346,7 @@ public final class Browser {
         static Object erzeugen(String url, int b, int h) {
             try {
                 var browser = zukunft().join().createBrowser(url, false);
+                VideoUmwandler.installieren(browser.getCefBrowser().getClient());
                 browser.resize(Math.max(1, b), Math.max(1, h));
                 return new Tab(browser, b, h);
             } catch (RuntimeException e) {
