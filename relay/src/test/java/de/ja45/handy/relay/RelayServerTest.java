@@ -271,6 +271,8 @@ class RelayServerTest {
         assertEquals("AA", b.warte("anruf").get("von").getAsString());
         // Audio vor dem Annehmen wird verworfen
         a.senden("{\"t\":\"audio\",\"id\":\"call1\",\"d\":\"früh\"}");
+        // a und b sind getrennte Verbindungen: erst warten, bis „früh“ sicher beim Server verarbeitet ist
+        Thread.sleep(300);
         b.senden("{\"t\":\"anruf_annehmen\",\"id\":\"call1\"}");
         assertEquals("AB", a.warte("anruf_verbunden").get("mit").getAsString());
         b.warte("anruf_verbunden");
