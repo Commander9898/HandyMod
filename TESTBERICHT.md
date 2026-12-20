@@ -254,6 +254,16 @@ Gesamt: **178 von 178** Prüfungen im Spieltest.
 
 Gesamt: **186 von 186**.
 
+## Zurück zum Anruf (0.11.3)
+
+| Prüfung | Wo | Ergebnis |
+|---|---|---|
+| Grüne Pille (echte Maus) führt in dieselbe Anruf-Ansicht, Messenger liegt darunter | In-Game `snap_17` | ✅ |
+| Handy zu und wieder auf: Sperrbildschirm zeigt den Anruf, Antippen führt zurück | In-Game `snap_17b` | ✅ |
+| Mitteilungszentrale zeigt den Anruf, Antippen führt zurück und schließt sie | In-Game `snap_17c` | ✅ |
+
+Gesamt: **236 von 236** Prüfungen im Spieltest (mit geladenem MCEF), **116 JUnit-Tests** grün.
+
 ## Server-Info: Spielerliste (0.11.2)
 
 | Prüfung | Wo | Ergebnis |

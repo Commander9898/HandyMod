@@ -17,6 +17,7 @@ public final class AnrufSeite implements Seite {
 
     @Override
     public void zeichnen(Zeichner z, HandyAnzeige anzeige) {
+        AnrufRueckkehr.merken(anzeige);
         if (Anrufe.video() && Anrufe.zustand() != Anrufe.Zustand.KEINER) {
             facetime(z);
             return;

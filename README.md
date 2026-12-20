@@ -85,6 +85,13 @@ Pushes ohne neue Version werden nur gebaut und getestet; die JAR liegt dann als 
 
 - Bei vielen Apps lässt sich der Startbildschirm mit dem Mausrad scrollen (auch im Inventar). Rechts zeigt ein Balken die Position, unten/oben blättert ein kleiner Pfeil eine Seite weiter.
 
+## Zurück zum Anruf (0.11.3)
+Wer während eines Anrufs (auch FaceTime) die Anruf-Ansicht verlässt, kommt jetzt immer wieder genau dorthin zurück, wo er war –
+samt der Seiten darunter (z. B. Messenger › Anruf, „Zurück“ funktioniert wie vorher):
+- **Grüne Pille oben links** mit der Anrufdauer antippen (vorher öffnete das Antippen die Mitteilungszentrale).
+- **Sperrbildschirm:** oben steht eine grüne Karte „Max · Anruf · 0:42“ – antippen.
+- **Mitteilungszentrale:** dieselbe Karte ganz oben – antippen.
+
 ## Server-Info: Wer ist online? (0.11.2)
 In der Server-Info gibt es das aufklappbare Menü „Wer ist online?“: Antippen zeigt alle Spieler auf dem Server mit Kopf,
 Ping (farbig) und Spielmodus (Kreativ, Abenteuer, Zuschauer); du stehst oben. Ab 9 Spielern erscheint ein Suchfeld.

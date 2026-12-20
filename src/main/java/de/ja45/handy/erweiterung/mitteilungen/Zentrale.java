@@ -59,7 +59,6 @@ public final class Zentrale {
         if (!sperre && ebene == Ebene.KEINE) {
             banner(z);
         }
-        anrufPille(z, handy);
         float ziel = ebene == Ebene.KEINE ? 0f : 1f;
         float t = Bausteine.animiert("zentrale", ziel, 9f);
         if (ebene != Ebene.KEINE) {
@@ -83,6 +82,8 @@ public final class Zentrale {
         if (Taschenlampe.an()) {
             z.kreis(z.x + z.b - rechtsB - 4, z.y + 6, 2.2f, 0xFFFFD60A);
         }
+        // zuletzt: grüne Anruf-Pille oben links (gewinnt gegen das Antippen der Statusleiste)
+        anrufPille(z, handy);
     }
 
     // ------------------------------------------------------------------ Mitteilungszentrale
@@ -102,6 +103,9 @@ public final class Zentrale {
         int ub = Math.round(z.font.width(uhr) * skala);
         Bausteine.textSkaliert(z, uhr, z.x + (z.b - ub) / 2, y0 + 30, skala, Farben.WEISS);
         int y = y0 + 58;
+        if (de.ja45.handy.erweiterung.messenger.AnrufRueckkehr.aktiv()) {
+            y = anrufKarte(z, x, y, b) + 6;
+        }
         // Jetzt läuft (Musik)
         if (de.ja45.handy.erweiterung.spotify.Spotify.aktiv()) {
             y = de.ja45.handy.erweiterung.spotify.SpotifyKarte.zeichnen(z, x, y, b, Zentrale::schliessen) + 6;
@@ -310,8 +314,30 @@ public final class Zentrale {
         z.rund(z.x + 4, z.y + 2, w, 11, 5.5f, 0xFF30D158);
         de.ja45.handy.erweiterung.musik.Symbole.telefon(z, z.x + 11, z.y + 7.5f, 7, 0xFFFFFFFF);
         z.text(t, z.x + 18, z.y + 4, 0xFFFFFFFF);
-        z.klickbar(z.x + 2, z.y, w + 4, 14, () -> de.ja45.handy.erweiterung.integration.HandyIntegration.oeffnen(
-                new de.ja45.handy.erweiterung.messenger.AnrufSeite()));
+        z.klickbar(z.x + 2, z.y, w + 4, 14, de.ja45.handy.erweiterung.messenger.AnrufRueckkehr::zurueck);
+    }
+
+    /** Karte „Laufender Anruf“ (Sperrbildschirm und Mitteilungszentrale). Liefert das Ende. */
+    private static int anrufKarte(Zeichner z, int x, int y, int b) {
+        var st = de.ja45.handy.erweiterung.messenger.Anrufe.zustand();
+        String mit = de.ja45.handy.erweiterung.messenger.Anrufe.mit();
+        boolean video = de.ja45.handy.erweiterung.messenger.Anrufe.video();
+        String zeile = switch (st) {
+            case VERBUNDEN -> (video ? "FaceTime · " : "Anruf · ")
+                    + de.ja45.handy.erweiterung.messenger.AnrufSeite.zeit(de.ja45.handy.erweiterung.messenger.Anrufe.dauerMs());
+            case KLINGELT -> video ? "FaceTime-Video eingehend" : "Ruft dich an";
+            default -> "Ruft an …";
+        };
+        int h = 34;
+        boolean ueber = z.ueber(x, y, b, h);
+        z.rund(x, y, b, h, 9f, ueber ? 0xF038C060 : 0xE030A050);
+        z.kreis(x + 15, y + h / 2f, 9, 0xFFFFFFFF);
+        de.ja45.handy.erweiterung.musik.Symbole.telefon(z, x + 15, y + h / 2f, 9, 0xFF30A050);
+        z.text(z.gekuerzt(mit == null ? "Anruf" : mit, b - 40), x + 30, y + 7, Farben.WEISS);
+        z.text(z.gekuerzt(zeile, b - 40), x + 30, y + 19, 0xE0FFFFFF);
+        z.textRechts("›", x + b - 8, y + 13, Farben.WEISS);
+        z.klickbar(x, y, b, h, de.ja45.handy.erweiterung.messenger.AnrufRueckkehr::zurueck);
+        return y + h;
     }
 
     /** Banner oben, wenn eine Mitteilung eintrifft – gleitet herein und nach 4,5 s wieder hinaus. */
@@ -354,6 +380,9 @@ public final class Zentrale {
         int b = z.b - 12;
         int y = z.y + Math.round(z.h * 0.25f);
         int unten = z.y + z.h - 52; // Platz für Taschenlampe/Kamera
+        if (de.ja45.handy.erweiterung.messenger.AnrufRueckkehr.aktiv()) {
+            y = anrufKarte(z, x, y, b) + 6;
+        }
         if (de.ja45.handy.erweiterung.spotify.Spotify.aktiv() && y + 56 < unten) {
             y = de.ja45.handy.erweiterung.spotify.SpotifyKarte.zeichnen(z, x, y, b, null) + 6;
         }

@@ -77,6 +77,7 @@ public final class HandyErweiterung implements ClientModInitializer {
             de.ja45.handy.erweiterung.werkzeuge.uhr.Uhr.tick();
             de.ja45.handy.erweiterung.messenger.Relay.tick();
             de.ja45.handy.erweiterung.messenger.Anrufe.tick();
+            de.ja45.handy.erweiterung.messenger.AnrufRueckkehr.tick();
             de.ja45.handy.erweiterung.werkzeuge.tod.Tode.tick();
             de.ja45.handy.erweiterung.werkzeuge.serverinfo.ServerInfo.tick();
             de.ja45.handy.erweiterung.spass.Spass.tick();

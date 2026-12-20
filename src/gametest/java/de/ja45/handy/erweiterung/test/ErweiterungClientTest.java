@@ -1647,6 +1647,82 @@ public final class ErweiterungClientTest implements FabricClientGameTest {
         return java.util.Base64.getEncoder().encodeToString(out.toByteArray());
     }
 
+    /** Während eines Anrufs: über Pille, Sperrbildschirm und Mitteilungszentrale zurück in die Anruf-Ansicht. */
+    private void anrufZurueckTest(ClientGameTestContext ctx) {
+        String altBed = ctx.computeOnClient(mc -> HandyMod.einstellungen().bedienen);
+        // Ansicht wie im echten Gebrauch: Messenger › Anruf
+        Object anruf = ctx.computeOnClient(mc -> {
+            var a = HandyMod.anzeige();
+            a.home();
+            HandyIntegration.oeffnen(new de.ja45.handy.erweiterung.messenger.MessengerSeite());
+            var s = new de.ja45.handy.erweiterung.messenger.AnrufSeite();
+            HandyIntegration.oeffnen(s);
+            HandyMod.einstellungen().bedienen = "umschalten";
+            mc.setScreen(new de.ja45.handy.mod.ui.BedienScreen(a));
+            return s;
+        });
+        ctx.waitTicks(5);
+        ctx.runOnClient(mc -> {
+            HandyMod.anzeige().home();
+            de.ja45.handy.erweiterung.mitteilungen.Mitteilungen.bannerWeg();
+        });
+        ctx.waitTicks(5);
+        float faktor = ctx.computeOnClient(mc -> ((de.ja45.handy.erweiterung.mixin.HandyAnzeigeZugriff) (Object) HandyMod.anzeige()).handyErweiterung$faktor());
+        // 1) grüne Pille oben links
+        float[] pille = flaechen(ctx).stream().filter(t -> Math.abs(t[3] - 14 * faktor) < 1 && t[2] < 70 * faktor)
+                .min(java.util.Comparator.comparingDouble((float[] t) -> t[0])).orElse(null);
+        if (pille != null) {
+            mausKlick(ctx, pille);
+        }
+        ctx.waitTicks(3);
+        boolean pilleOk = ctx.computeOnClient(mc -> HandyMod.anzeige().aktuelle() == anruf);
+        boolean messengerDarunter = ctx.computeOnClient(mc -> {
+            var d = ((de.ja45.handy.erweiterung.mixin.HandyAnzeigeZugriff) (Object) HandyMod.anzeige()).handyErweiterung$stapel();
+            return d.stream().anyMatch(x -> x instanceof de.ja45.handy.erweiterung.messenger.MessengerSeite);
+        });
+        pruefen("Anruf: grüne Pille führt zurück in die Anruf-Ansicht", pille != null && pilleOk);
+        pruefen("Anruf: Ansicht wie vorher (Messenger darunter, Zurück funktioniert)", messengerDarunter);
+        // 2) Handy zu und wieder auf → Sperrbildschirm mit Anruf-Karte
+        ctx.runOnClient(mc -> {
+            var a = HandyMod.anzeige();
+            a.umschalten();
+            a.umschalten();
+            mc.setScreen(new de.ja45.handy.mod.ui.BedienScreen(a));
+        });
+        ctx.waitTicks(8);
+        boolean sperre = ctx.computeOnClient(mc -> HandyMod.anzeige().aktuelle() instanceof de.ja45.handy.mod.ui.seiten.SperrSeite);
+        ctx.takeScreenshot("snap_17b_anruf_sperrbildschirm");
+        float[] karte = flaechen(ctx).stream().filter(t -> Math.abs(t[3] - 34 * faktor) < 1)
+                .min(java.util.Comparator.comparingDouble((float[] t) -> t[1])).orElse(null);
+        if (karte != null) {
+            mausKlick(ctx, karte);
+        }
+        ctx.waitTicks(3);
+        pruefen("Anruf: Sperrbildschirm zeigt den Anruf, Antippen führt zurück", sperre && karte != null
+                && ctx.computeOnClient(mc -> HandyMod.anzeige().aktuelle() == anruf));
+        // 3) Mitteilungszentrale
+        ctx.runOnClient(mc -> {
+            HandyMod.anzeige().home();
+            de.ja45.handy.erweiterung.mitteilungen.Zentrale.oeffnen(de.ja45.handy.erweiterung.mitteilungen.Zentrale.Ebene.MITTEILUNGEN);
+        });
+        ctx.waitTicks(12);
+        ctx.takeScreenshot("snap_17c_anruf_mitteilungen");
+        float[] karte2 = flaechen(ctx).stream().filter(t -> Math.abs(t[3] - 34 * faktor) < 1)
+                .min(java.util.Comparator.comparingDouble((float[] t) -> t[1])).orElse(null);
+        if (karte2 != null) {
+            mausKlick(ctx, karte2);
+        }
+        ctx.waitTicks(3);
+        pruefen("Anruf: Mitteilungszentrale zeigt den Anruf, Antippen führt zurück", karte2 != null
+                && ctx.computeOnClient(mc -> HandyMod.anzeige().aktuelle() == anruf
+                        && de.ja45.handy.erweiterung.mitteilungen.Zentrale.ebene() == de.ja45.handy.erweiterung.mitteilungen.Zentrale.Ebene.KEINE));
+        ctx.runOnClient(mc -> {
+            mc.setScreen(null);
+            HandyMod.einstellungen().bedienen = altBed;
+        });
+        ctx.waitTicks(2);
+    }
+
     private void messengerExtras(ClientGameTestContext ctx, String adresse, String ich, TestFreund max) throws Exception {
         TestFreund lena = new TestFreund(adresse, "Lena");
         lena.senden("{\"t\":\"anfrage\",\"an\":\"" + ich + "\"}");
@@ -1748,6 +1824,7 @@ public final class ErweiterungClientTest implements FabricClientGameTest {
         });
         ctx.waitTicks(5);
         ctx.takeScreenshot("snap_17_anruf_pille");
+        anrufZurueckTest(ctx);
         max.senden("{\"t\":\"anruf_ende\",\"id\":\"anruf123\"}");
         ctx.waitTicks(15);
         pruefen("Anruf: aufgelegt", ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.messenger.Anrufe.zustand()
