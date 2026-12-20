@@ -253,3 +253,12 @@ Gesamt: **178 von 178** Prüfungen im Spieltest.
 | Verkleinern dreht OpenGL-Zeilen richtig um und mittelt (JUnit `VideoVerkleinernTest`) | ✅ |
 
 Gesamt: **186 von 186**.
+
+## App-Übersicht und Startbildschirm-Seiten (0.10.0)
+
+| Prüfung | Wo | Ergebnis |
+|---|---|---|
+| Aufteilen: neue Apps hinten, Überlauf, Doppelte/entfernte weg, leere Seiten nur beim Bearbeiten, Verschieben über Seiten | JUnit `StartseitenAufteilungTest` | ✅ |
+| „+ Seite“ mit der Maus, Wechsel zur neuen Seite, App auswählen, auf freien Platz der neuen Seite legen, leere Seite verschwindet | In-Game `seiten_01`–`03` | ✅ |
+| Fenster-Knopf neben dem Home-Balken öffnet die Übersicht mit beiden Apps (`wechsel_01`) | In-Game | ✅ |
+| Karte antippen öffnet **dieselbe** Seite wieder (Zustand bleibt), Blättern zum Rechner, ✕ schließt | In-Game | ✅ |

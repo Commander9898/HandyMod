@@ -85,6 +85,11 @@ Pushes ohne neue Version werden nur gebaut und getestet; die JAR liegt dann als 
 
 - Bei vielen Apps lässt sich der Startbildschirm mit dem Mausrad scrollen (auch im Inventar). Rechts zeigt ein Balken die Position, unten/oben blättert ein kleiner Pfeil eine Seite weiter.
 
+## App-Übersicht und Startbildschirm-Seiten (0.10)
+- **App-Übersicht:** Rechts neben dem Home-Balken sitzt ein kleiner Fenster-Knopf. Er zeigt die zuletzt benutzten Apps als Karten mit Live-Vorschau. Karte antippen = App genau dort weiter, wo du warst; Mausrad oder seitlich ziehen = blättern; ✕ oder Karte nach oben ziehen = App schließen; „Alle schließen“; daneben tippen = Startbildschirm. Gemerkt werden bis zu 8 Apps.
+- **Mehrere Startbildschirm-Seiten:** Nach links/rechts ziehen, Mausrad oder die Punkte unten wechseln die Seite. Volle Seiten laufen automatisch auf die nächste über.
+- **Apps verschieben:** Lange auf eine App drücken → Bearbeiten. App antippen (sie wird hervorgehoben), dann Ziel antippen: eine andere App (dort einfügen) oder einen freien Platz – auch auf einer anderen Seite (Pfeile am Rand oder Punkte). „+ Seite“ legt eine neue Seite an. Leere Seiten verschwinden nach „Fertig“ von selbst.
+
 ## Zähler (0.9.3)
 App zum Zählen: Mit „+ Neue Zelle“ legst du beliebig viele Zellen an. Sie stehen untereinander und sind von 1 an
 durchnummeriert. Rechts vom Namen steht die Zahl (startet bei 0) mit − und +, mit gedrückter Umschalttaste in

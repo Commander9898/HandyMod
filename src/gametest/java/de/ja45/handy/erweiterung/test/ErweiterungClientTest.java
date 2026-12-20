@@ -132,6 +132,11 @@ public final class ErweiterungClientTest implements FabricClientGameTest {
             if (System.getenv("HANDY_NUR_MODELLE") != null) {
                 return;
             }
+            if (System.getenv("HANDY_NUR_SEITEN") != null) {
+                seitenUndWechselTest(ctx);
+                bericht();
+                return;
+            }
             if (System.getenv("HANDY_NUR_VIDEO") != null) {
                 videoAufnahmeTest(ctx);
                 bericht();
@@ -687,8 +692,8 @@ public final class ErweiterungClientTest implements FabricClientGameTest {
             int appAnzahl = ctx.computeOnClient(mc -> de.ja45.handy.mod.ui.seiten.StartSeite.apps().size());
             boolean gescrollt = ctx.computeOnClient(mc -> HandyMod.anzeige().aktuelle().rad(-10, HandyMod.anzeige()));
             ctx.waitTicks(15);
-            pruefen("Startbildschirm: " + appAnzahl + " Apps, scrollt nach unten", gescrollt
-                    && ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.ui.NeueStartSeite.scrollStand()) > 10);
+            pruefen("Startbildschirm: " + appAnzahl + " Apps auf " + ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.ui.NeueStartSeite.seitenAnzahl())
+                    + " Seiten, Mausrad blättert", gescrollt && ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.ui.NeueStartSeite.scrollStand()) > 0.5f);
             ctx.takeScreenshot("start_02_unten");
             ctx.runOnClient(mc -> {
                 de.ja45.handy.mod.ui.seiten.StartSeite.zusatzApps = alteZusatzApps;
@@ -884,6 +889,9 @@ public final class ErweiterungClientTest implements FabricClientGameTest {
 
             // 5o2) Pop-up-Mitteilungen oben rechts, wenn das Handy zu ist
             popupTest(ctx);
+
+            // 5o4) Startbildschirm-Seiten und App-Übersicht
+            seitenUndWechselTest(ctx);
 
             // 5o3) Zähler
             zaehlerTest(ctx);
@@ -2310,5 +2318,162 @@ public final class ErweiterungClientTest implements FabricClientGameTest {
                 // egal
             }
         }
+    }
+
+    private static float[] mitte(float[] f) {
+        return new float[] {f[0] + f[2] / 2f - 0.5f, f[1] + f[3] / 2f - 0.5f, 1, 1};
+    }
+
+    private void seitenUndWechselTest(ClientGameTestContext ctx) {
+        String altBed = ctx.computeOnClient(mc -> HandyMod.einstellungen().bedienen);
+        var alteZusatz = de.ja45.handy.mod.ui.seiten.StartSeite.zusatzApps;
+        ctx.runOnClient(mc -> {
+            ErweiterungsApps.installationen().sofortInstallieren("rechner");
+            ErweiterungsApps.installationen().sofortInstallieren("zaehler");
+            HandyMod.einstellungen().bedienen = "umschalten";
+            de.ja45.handy.erweiterung.mitteilungen.Zentrale.schliessen();
+            de.ja45.handy.erweiterung.mitteilungen.Mitteilungen.bannerWeg(); // ein Banner läge über den Knöpfen oben
+            HandyMod.anzeige().home();
+            de.ja45.handy.erweiterung.ui.NeueStartSeite.nachOben();
+            mc.setScreen(new de.ja45.handy.mod.ui.BedienScreen(HandyMod.anzeige()));
+        });
+        ctx.waitTicks(10);
+        int seitenVorher = ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.ui.NeueStartSeite.seitenAnzahl());
+        // Bearbeiten → „+ Seite“ mit der Maus
+        ctx.runOnClient(mc -> de.ja45.handy.erweiterung.ui.NeueStartSeite.bearbeitenSetzen(true));
+        ctx.waitTicks(5);
+        ctx.takeScreenshot("seiten_01_bearbeiten");
+        // „+ Seite“-Knopf: eine der kleinen Pillen oben; wir nehmen die, nach deren Klick es eine Seite mehr gibt
+        // (nicht die Felder der Statusleiste ganz oben – die öffnen Mitteilungen/Kontrollzentrum)
+        float[] schirm = ctx.computeOnClient(mc -> {
+            var b = HandyMod.anzeige().bildschirm();
+            var zg = (de.ja45.handy.erweiterung.mixin.HandyAnzeigeZugriff) (Object) HandyMod.anzeige();
+            return new float[] {b.x(), b.y(), b.b(), zg.handyErweiterung$faktor()};
+        });
+        List<float[]> oben = flaechen(ctx).stream().filter(f -> f[3] < 20 * schirm[3] && f[2] > 20 && f[2] < 80 * schirm[3]
+                && f[1] > schirm[1] + 10 * schirm[3] && f[1] < schirm[1] + 20 * schirm[3] && f[0] < schirm[0] + schirm[2] / 2).toList();
+        boolean neu = false;
+        for (float[] f : oben) {
+            int vor = ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.ui.NeueStartSeite.seitenAnzahl());
+            mausKlick(ctx, mitte(f));
+            ctx.waitTicks(3);
+            if (ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.ui.NeueStartSeite.seitenAnzahl()) > vor) {
+                neu = true;
+                break;
+            }
+        }
+        int neueSeite = ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.ui.NeueStartSeite.seitenAnzahl()) - 1;
+        pruefen("Startseiten: „+ Seite“ legt eine neue Seite an (" + seitenVorher + " → " + (neueSeite + 1) + ")", neu);
+        pruefen("Startseiten: es wird zur neuen Seite gewechselt", ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.ui.NeueStartSeite.seite()) == neueSeite);
+        // zurück zur ersten Seite (Punkte unten), App auswählen, auf die neue Seite wechseln, freien Platz antippen
+        ctx.runOnClient(mc -> de.ja45.handy.erweiterung.ui.NeueStartSeite.seiteSetzen(0));
+        ctx.waitTicks(20);
+        String app = ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.ui.NeueStartSeite.appsAufSeite(0).get(0));
+        List<float[]> f0 = flaechen(ctx);
+        float[] ersteApp = f0.stream().filter(f -> f[2] > 25 && Math.abs(f[2] - f[3]) < 1).min(java.util.Comparator.comparingDouble((float[] f) -> f[1] * 1000 + f[0])).orElse(null);
+        // Widgets können oben liegen – das erste quadratische Feld unterhalb davon ist die erste App
+        if (ersteApp != null) {
+            mausKlick(ctx, mitte(ersteApp));
+        }
+        ctx.waitTicks(3);
+        String gewaehlt = ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.ui.NeueStartSeite.ausgewaehlt());
+        pruefen("Startseiten: App im Bearbeiten-Modus antippen wählt sie aus (" + gewaehlt + ")", gewaehlt != null);
+        ctx.runOnClient(mc -> de.ja45.handy.erweiterung.ui.NeueStartSeite.seiteSetzen(neueSeite));
+        ctx.waitTicks(20);
+        ctx.takeScreenshot("seiten_02_neue_seite_ziel");
+        float[] frei = flaechen(ctx).stream().filter(f -> f[2] > 25 && Math.abs(f[2] - f[3]) < 1)
+                .min(java.util.Comparator.comparingDouble((float[] f) -> f[1] * 1000 + f[0])).orElse(null);
+        if (frei != null) {
+            mausKlick(ctx, mitte(frei));
+        }
+        ctx.waitTicks(5);
+        String gewaehltApp = gewaehlt;
+        pruefen("Startseiten: App auf die neue Seite verschoben",
+                gewaehltApp != null && ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.ui.NeueStartSeite.appsAufSeite(neueSeite).contains(gewaehltApp)));
+        ctx.takeScreenshot("seiten_03_verschoben");
+        ctx.runOnClient(mc -> de.ja45.handy.erweiterung.ui.NeueStartSeite.bearbeitenSetzen(false));
+        ctx.waitTicks(5);
+        pruefen("Startseiten: Seite mit App bleibt nach „Fertig“", ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.ui.NeueStartSeite.seitenAnzahl()) >= neueSeite + 1);
+        // wieder zurück auf Seite 1 legen
+        ctx.runOnClient(mc -> {
+            if (gewaehltApp != null) {
+                de.ja45.handy.erweiterung.ui.NeueStartSeite.verschiebenNach(gewaehltApp, 0, 0);
+            }
+            de.ja45.handy.erweiterung.ui.NeueStartSeite.nachOben();
+        });
+        ctx.waitTicks(5);
+        pruefen("Startseiten: leere Seite verschwindet wieder", ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.ui.NeueStartSeite.seitenAnzahl()) == seitenVorher);
+
+        // ---------------- App-Übersicht
+        ctx.runOnClient(mc -> {
+            de.ja45.handy.erweiterung.ui.AppWechsel.alleSchliessen();
+            var anz = HandyMod.anzeige();
+            var apps = de.ja45.handy.erweiterung.ui.NeueStartSeite.sortiert();
+            var rechnerApp = apps.stream().filter(a -> a.symbol().equals("app_rechner")).findFirst().orElseThrow();
+            var zaehlerApp = apps.stream().filter(a -> a.symbol().equals("app_zaehler")).findFirst().orElseThrow();
+            var r = rechnerApp.seite().get();
+            de.ja45.handy.erweiterung.ui.AppWechsel.appGeoeffnet(rechnerApp, r);
+            anz.oeffne(r);
+            anz.home();
+            var zl = zaehlerApp.seite().get();
+            de.ja45.handy.erweiterung.ui.AppWechsel.appGeoeffnet(zaehlerApp, zl);
+            anz.oeffne(zl);
+        });
+        ctx.waitTicks(10);
+        de.ja45.handy.mod.ui.Seite zaehlerSeite = ctx.computeOnClient(mc -> HandyMod.anzeige().aktuelle());
+        // Knopf neben dem Home-Balken: kleine Fläche ganz unten rechts der Mitte
+        float[] knopf = ctx.computeOnClient(mc -> {
+            var b = HandyMod.anzeige().bildschirm();
+            return new float[] {b.x() + b.b() / 2f, b.y() + b.h()};
+        });
+        float[] wechsel = flaechen(ctx).stream().filter(f -> f[1] + f[3] >= knopf[1] - 2 && f[0] > knopf[0] && f[2] < 40)
+                .findFirst().orElse(null);
+        pruefen("App-Übersicht: Knopf neben dem Home-Balken", wechsel != null);
+        if (wechsel != null) {
+            mausKlick(ctx, mitte(wechsel));
+        }
+        ctx.waitTicks(15);
+        ctx.takeScreenshot("wechsel_01_uebersicht");
+        pruefen("App-Übersicht: öffnet sich und zeigt beide Apps (" + ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.ui.AppWechsel.liste().size()) + ")",
+                ctx.computeOnClient(mc -> HandyMod.anzeige().aktuelle() instanceof de.ja45.handy.erweiterung.ui.AppWechslerSeite
+                        && de.ja45.handy.erweiterung.ui.AppWechsel.liste().size() == 2));
+        // mittlere Karte (zuletzt benutzt = Zähler) antippen
+        float[] mitteSchirm = ctx.computeOnClient(mc -> {
+            var b = HandyMod.anzeige().bildschirm();
+            return new float[] {b.x() + b.b() / 2f, b.y() + b.h() / 2f, 1, 1};
+        });
+        mausKlick(ctx, mitteSchirm);
+        ctx.waitTicks(10);
+        pruefen("App-Übersicht: Karte antippen öffnet genau dieselbe Zähler-Seite wieder",
+                ctx.computeOnClient(mc -> HandyMod.anzeige().aktuelle()) == zaehlerSeite);
+        // nochmal Übersicht, nach rechts blättern (Mausrad) → Rechner, antippen
+        ctx.runOnClient(mc -> de.ja45.handy.erweiterung.ui.AppWechsel.uebersicht(HandyMod.anzeige()));
+        ctx.waitTicks(5);
+        ctx.runOnClient(mc -> HandyMod.anzeige().aktuelle().rad(-1, HandyMod.anzeige()));
+        ctx.waitTicks(20);
+        ctx.takeScreenshot("wechsel_02_geblaettert");
+        mausKlick(ctx, mitteSchirm);
+        ctx.waitTicks(10);
+        pruefen("App-Übersicht: Wechsel zum Rechner",
+                ctx.computeOnClient(mc -> HandyMod.anzeige().aktuelle() instanceof de.ja45.handy.erweiterung.werkzeuge.rechner.RechnerSeite));
+        // App schließen
+        ctx.runOnClient(mc -> de.ja45.handy.erweiterung.ui.AppWechsel.uebersicht(HandyMod.anzeige()));
+        ctx.waitTicks(15);
+        float[] zu = flaechen(ctx).stream().filter(f -> Math.abs(f[2] - f[3]) < 1 && f[2] < 25 && f[1] > mitteSchirm[1])
+                .findFirst().orElse(null);
+        int vorZu = ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.ui.AppWechsel.liste().size());
+        if (zu != null) {
+            mausKlick(ctx, mitte(zu));
+        }
+        ctx.waitTicks(5);
+        pruefen("App-Übersicht: ✕ schließt eine App (" + vorZu + " → " + ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.ui.AppWechsel.liste().size()) + ")",
+                ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.ui.AppWechsel.liste().size()) == vorZu - 1);
+        ctx.runOnClient(mc -> {
+            mc.setScreen(null);
+            HandyMod.einstellungen().bedienen = altBed;
+            de.ja45.handy.mod.ui.seiten.StartSeite.zusatzApps = alteZusatz;
+            HandyMod.anzeige().home();
+        });
+        ctx.waitTicks(5);
     }
 }

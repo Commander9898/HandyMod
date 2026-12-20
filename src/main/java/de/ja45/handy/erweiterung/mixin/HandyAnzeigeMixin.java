@@ -50,4 +50,35 @@ public abstract class HandyAnzeigeMixin {
             handyErweiterung$umgerechnet = false;
         }
     }
+
+    /** Vor dem Verlassen einer App ihren Zustand für die App-Übersicht merken. */
+    @Inject(method = "home", at = @At("HEAD"))
+    private void handyErweiterung$merkenHome(CallbackInfo ci) {
+        de.ja45.handy.erweiterung.ui.AppWechsel.merken((HandyAnzeige) (Object) this);
+    }
+
+    @Inject(method = "oeffnen", at = @At("HEAD"))
+    private void handyErweiterung$merkenOeffnen(de.ja45.handy.mod.ui.Seite seite, CallbackInfo ci) {
+        de.ja45.handy.erweiterung.ui.AppWechsel.merken((HandyAnzeige) (Object) this);
+    }
+
+    /** Neben dem Home-Balken: Knopf für die App-Übersicht (zuletzt benutzte Apps). */
+    @Inject(method = "homeBalken", at = @At("RETURN"))
+    private void handyErweiterung$wechselKnopf(de.ja45.handy.mod.ui.Zeichner z, boolean dunkel, CallbackInfo ci) {
+        HandyAnzeige a = (HandyAnzeige) (Object) this;
+        if (a.aktuelle() instanceof de.ja45.handy.erweiterung.ui.AppWechslerSeite) {
+            return;
+        }
+        int balken = z.b / 3;
+        float bx = z.x + (z.b - balken) / 2f;
+        float cx = bx + balken + 16;
+        float cy = z.y + z.h - 5;
+        int farbe = dunkel ? 0xFF000000 : 0xFFFFFFFF;
+        int hinten = dunkel ? 0x90000000 : 0x90FFFFFF;
+        // zwei versetzte Rahmen = „Fenster“
+        z.rund(cx - 4, cy - 5, 7, 6, 1.5f, hinten);
+        z.rund(cx - 2, cy - 3, 7, 6, 1.5f, farbe);
+        z.rund(cx - 1, cy - 2, 5, 4, 1f, dunkel ? 0xFFFFFFFF : 0xFF000000);
+        z.klickbar(Math.round(cx) - 8, z.y + z.h - 13, 16, 13, () -> de.ja45.handy.erweiterung.ui.AppWechsel.uebersicht(a));
+    }
 }

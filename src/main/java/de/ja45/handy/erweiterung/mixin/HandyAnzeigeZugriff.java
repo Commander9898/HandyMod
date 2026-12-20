@@ -23,6 +23,9 @@ public interface HandyAnzeigeZugriff {
     @Accessor("faktor")
     float handyErweiterung$faktor();
 
+    @Accessor("stapel")
+    java.util.Deque<de.ja45.handy.mod.ui.Seite> handyErweiterung$stapel();
+
     @Accessor("ziele")
     List<Zeichner.Ziel> handyErweiterung$ziele();
 }
