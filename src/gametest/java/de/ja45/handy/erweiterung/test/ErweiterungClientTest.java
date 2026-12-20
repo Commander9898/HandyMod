@@ -142,6 +142,11 @@ public final class ErweiterungClientTest implements FabricClientGameTest {
                 bericht();
                 return;
             }
+            if (System.getenv("HANDY_NUR_FUCHS") != null) {
+                fuchsTest(ctx, welt);
+                bericht();
+                return;
+            }
             if (System.getenv("HANDY_NUR_VISUALS") != null) {
                 visualsTest(ctx, welt);
                 if (System.getenv("HANDY_MIT_SPASS") != null) {
@@ -906,6 +911,9 @@ public final class ErweiterungClientTest implements FabricClientGameTest {
 
             // 5o5) Visuals
             visualsTest(ctx, welt);
+
+            // 5o6) Fuchs-Zähler
+            fuchsTest(ctx, welt);
 
             // 5p) Spaß-Apps
             spassTest(ctx, welt);
@@ -2301,6 +2309,106 @@ public final class ErweiterungClientTest implements FabricClientGameTest {
             mc.setScreen(null);
             HandyMod.anzeige().home();
         });
+        ctx.waitTicks(3);
+    }
+
+    private void fuchsTest(ClientGameTestContext ctx, TestSingleplayerContext welt) {
+        pruefen("Fuchs-Zähler: App registriert", ErweiterungsApps.registry().app("fuchszaehler").isPresent());
+        int[] chunk = ctx.computeOnClient(mc -> {
+            var c = new net.minecraft.world.level.ChunkPos(mc.player.blockPosition());
+            return new int[] {c.getMinBlockX(), c.getMinBlockZ(), mc.player.getBlockY()};
+        });
+        int y = chunk[2];
+        welt.getServer().runCommand("kill @e[type=minecraft:fox]");
+        String nbt = "{NoAI:1b,NoGravity:1b,PersistenceRequired:1b,Silent:1b}";
+        String nbtSchnee = "{NoAI:1b,NoGravity:1b,PersistenceRequired:1b,Silent:1b,Type:\"snow\"}";
+        welt.getServer().runCommand(String.format(java.util.Locale.ROOT, "summon minecraft:fox %d %d %d %s", chunk[0] + 4, y, chunk[1] + 4, nbt));
+        welt.getServer().runCommand(String.format(java.util.Locale.ROOT, "summon minecraft:fox %d %d %d %s", chunk[0] + 11, y + 1, chunk[1] + 6, nbt));
+        welt.getServer().runCommand(String.format(java.util.Locale.ROOT, "summon minecraft:fox %d %d %d %s", chunk[0] + 7, y + 12, chunk[1] + 12, nbtSchnee));
+        // Fuchs im Nachbar-Chunk darf nicht mitzählen
+        welt.getServer().runCommand(String.format(java.util.Locale.ROOT, "summon minecraft:fox %d %d %d %s", chunk[0] + 20, y, chunk[1] + 4, nbt));
+        ctx.waitTicks(20);
+        ctx.runOnClient(mc -> {
+            var d = de.ja45.handy.erweiterung.werkzeuge.fuchs.FuchsZaehler.daten();
+            d.hoeheBegrenzt = false;
+            d.ueberHotbar = true;
+            de.ja45.handy.erweiterung.werkzeuge.fuchs.FuchsZaehler.zaehlen();
+        });
+        var alle = ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.werkzeuge.fuchs.FuchsZaehler.stand());
+        ergebnisZeile("Fuchs-Zähler: ganze Höhe " + alle.gesamt() + " (rot " + alle.rot() + ", Schnee " + alle.schnee() + ")");
+        pruefen("Fuchs-Zähler: zählt 3 Füchse im Chunk, nicht den im Nachbar-Chunk", alle.gesamt() == 3);
+        pruefen("Fuchs-Zähler: rot und Schnee getrennt", alle.rot() == 2 && alle.schnee() == 1);
+        ctx.takeScreenshot("fuchs_01_hotbar");
+        ctx.runOnClient(mc -> {
+            var d = de.ja45.handy.erweiterung.werkzeuge.fuchs.FuchsZaehler.daten();
+            d.hoeheBegrenzt = true;
+            d.von = y + 5;
+            d.bis = y - 2;
+            de.ja45.handy.erweiterung.werkzeuge.fuchs.FuchsZaehler.zaehlen();
+        });
+        int unten = ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.werkzeuge.fuchs.FuchsZaehler.stand().gesamt());
+        ctx.runOnClient(mc -> {
+            var d = de.ja45.handy.erweiterung.werkzeuge.fuchs.FuchsZaehler.daten();
+            d.von = y + 10;
+            d.bis = y + 20;
+            de.ja45.handy.erweiterung.werkzeuge.fuchs.FuchsZaehler.zaehlen();
+        });
+        var oben = ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.werkzeuge.fuchs.FuchsZaehler.stand());
+        ergebnisZeile("Fuchs-Zähler: Y " + (y - 2) + "–" + (y + 5) + ": " + unten + ", Y " + (y + 10) + "–" + (y + 20) + ": " + oben.gesamt());
+        pruefen("Fuchs-Zähler: Höhenbereich unten (vertauschte Grenzen) zählt 2", unten == 2);
+        pruefen("Fuchs-Zähler: Höhenbereich oben zählt nur den Schneefuchs", oben.gesamt() == 1 && oben.schnee() == 1);
+        ctx.waitTicks(6);
+        ctx.takeScreenshot("fuchs_02_hotbar_hoehe");
+
+        // App mit echter Maus: Schalter „Über der Hotbar anzeigen“ (unterster Schalter)
+        String altBed = ctx.computeOnClient(mc -> HandyMod.einstellungen().bedienen);
+        ctx.runOnClient(mc -> {
+            ErweiterungsApps.installationen().sofortInstallieren("fuchszaehler");
+            de.ja45.handy.erweiterung.mitteilungen.Mitteilungen.bannerWeg();
+            HandyMod.anzeige().home();
+            HandyIntegration.oeffnen(new de.ja45.handy.erweiterung.werkzeuge.fuchs.FuchsZaehlerSeite());
+            HandyMod.einstellungen().bedienen = "umschalten";
+            mc.setScreen(new de.ja45.handy.mod.ui.BedienScreen(HandyMod.anzeige()));
+        });
+        ctx.waitTicks(15);
+        ctx.takeScreenshot("fuchs_03_app");
+        float faktor = ctx.computeOnClient(mc -> ((de.ja45.handy.erweiterung.mixin.HandyAnzeigeZugriff) (Object) HandyMod.anzeige()).handyErweiterung$faktor());
+        float[] schalter = flaechen(ctx).stream().filter(t -> Math.abs(t[2] - 32 * faktor) < 1 && Math.abs(t[3] - 22 * faktor) < 1)
+                .max(java.util.Comparator.comparingDouble((float[] t) -> t[1])).orElse(null);
+        if (schalter != null) {
+            mausKlick(ctx, schalter);
+        }
+        boolean aus = ctx.computeOnClient(mc -> !de.ja45.handy.erweiterung.werkzeuge.fuchs.FuchsZaehler.daten().ueberHotbar);
+        pruefen("Fuchs-Zähler: Hotbar-Anzeige per Maus ausgeschaltet", schalter != null && aus);
+        // „+“ bei „Von Y“ antippen
+        int vonVorher = ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.werkzeuge.fuchs.FuchsZaehler.daten().von);
+        float[] plus = flaechen(ctx).stream().filter(t -> Math.abs(t[2] - 16 * faktor) < 1 && Math.abs(t[3] - 22 * faktor) < 1)
+                .sorted(java.util.Comparator.comparingDouble((float[] t) -> t[1]).thenComparingDouble(t -> -t[0])).findFirst().orElse(null);
+        if (plus != null) {
+            mausKlick(ctx, plus);
+        }
+        int vonNachher = ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.werkzeuge.fuchs.FuchsZaehler.daten().von);
+        pruefen("Fuchs-Zähler: „+“ erhöht „Von Y“ (" + vonVorher + " → " + vonNachher + ")", vonNachher == vonVorher + 1);
+        ctx.waitTicks(5);
+        ctx.takeScreenshot("fuchs_04_app_nur_app");
+        ctx.runOnClient(mc -> {
+            mc.setScreen(null);
+            HandyMod.einstellungen().bedienen = altBed;
+            var a = HandyMod.anzeige();
+            a.home();
+            if (a.offen()) {
+                a.umschalten();
+            }
+        });
+        ctx.waitTicks(5);
+        ctx.takeScreenshot("fuchs_05_ohne_hotbar_anzeige");
+        ctx.runOnClient(mc -> {
+            var d = de.ja45.handy.erweiterung.werkzeuge.fuchs.FuchsZaehler.daten();
+            d.hoeheBegrenzt = false;
+            d.ueberHotbar = true;
+            de.ja45.handy.erweiterung.werkzeuge.fuchs.FuchsZaehler.speichern();
+        });
+        welt.getServer().runCommand("kill @e[type=minecraft:fox]");
         ctx.waitTicks(3);
     }
 

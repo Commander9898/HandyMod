@@ -163,6 +163,10 @@ public final class ErweiterungsApps {
                         + "frei verschiebbares HUD (Target HUD, Keystrokes, Tränke, Rüstung …), eigenes Fadenkreuz, Hand-Position, "
                         + "eigene Zeit und eigenes Wetter. Alles nur auf deinem Bildschirm.", "0,4 MB", 400),
                 de.ja45.handy.erweiterung.visuals.ui.VisualsSeite::new);
+        app(werkzeug("fuchszaehler", "Fuchs-Zähler", "Füchse im Chunk zählen",
+                "Zählt die Füchse im Chunk, in dem du stehst (rot und Schnee getrennt). Wähle, von welcher bis zu welcher Höhe "
+                        + "gezählt wird, und ob die Anzahl über der Hotbar steht oder nur in der App.", "0,1 MB", 60),
+                de.ja45.handy.erweiterung.werkzeuge.fuchs.FuchsZaehlerSeite::new);
         app(werkzeug("rechner", "Rechner", "Taschenrechner mit Stack-Umrechnung",
                 "Rechnen mit Punkt-vor-Strich, Klammern und Prozent. Zeigt große Zahlen zusätzlich in Stacks, "
                         + "Shulkerkisten und Doppeltruhen. Auch mit der Tastatur bedienbar.", "0,5 MB", 900),

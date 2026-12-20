@@ -85,6 +85,13 @@ Pushes ohne neue Version werden nur gebaut und getestet; die JAR liegt dann als 
 
 - Bei vielen Apps lässt sich der Startbildschirm mit dem Mausrad scrollen (auch im Inventar). Rechts zeigt ein Balken die Position, unten/oben blättert ein kleiner Pfeil eine Seite weiter.
 
+## Fuchs-Zähler (0.11.1)
+Deine Mod „Fox Counter“ als App: zählt die lebenden Füchse im Chunk, in dem du stehst (rot und Schnee getrennt).
+- **Höhe begrenzen:** von welcher bis zu welcher Höhe gezählt wird – mit − / +, „Hier“ (deine aktuelle Höhe) oder Regler.
+  Vertauschte Grenzen werden automatisch geordnet, beide Grenzen zählen mit.
+- **Über der Hotbar:** an = „Füchse im Chunk: N“ steht wie bisher über der Hotbar, aus = die Anzahl gibt es nur in der App.
+- Die alte `foxcounter-1.0.0.jar` kann aus dem mods-Ordner raus, sonst steht die Anzeige doppelt da.
+
 ## Visuals (0.11)
 PvP- und Spaß-Effekte im Stil von „Soup Visuals“, komplett neu geschrieben (eigener Code, keine Teile der Original-Mod) und mit
 neuem Aufbau wie die iPhone-Einstellungen: Suche oben, Kategorien (Effekte, HUD, Hand & Sicht, Welt, Sounds), in jedem Modul

@@ -254,6 +254,17 @@ Gesamt: **178 von 178** Prüfungen im Spieltest.
 
 Gesamt: **186 von 186**.
 
+## Fuchs-Zähler (0.11.1)
+
+| Prüfung | Wo | Ergebnis |
+|---|---|---|
+| Bereich geordnet und auf die Welt begrenzt, Grenzen zählen mit, Regler-Werte, Speichern | JUnit `FuchsZaehlerTest` | ✅ |
+| 3 Füchse im eigenen Chunk gezählt, Fuchs im Nachbar-Chunk nicht, rot/Schnee getrennt | In-Game | ✅ |
+| Höhenbereich unten (vertauschte Grenzen) zählt 2, oben nur den Schneefuchs | In-Game `fuchs_02` | ✅ |
+| Schalter „Über der Hotbar“ und „+“ bei „Von Y“ mit der echten Maus | In-Game `fuchs_03`, `fuchs_04` | ✅ |
+
+Gesamt: **228 von 228** Prüfungen im Spieltest (mit geladenem MCEF), **114 JUnit-Tests** grün.
+
 ## Visuals (0.11.0)
 
 | Prüfung | Wo | Ergebnis |
