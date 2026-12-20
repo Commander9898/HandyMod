@@ -85,6 +85,28 @@ Pushes ohne neue Version werden nur gebaut und getestet; die JAR liegt dann als 
 
 - Bei vielen Apps lässt sich der Startbildschirm mit dem Mausrad scrollen (auch im Inventar). Rechts zeigt ein Balken die Position, unten/oben blättert ein kleiner Pfeil eine Seite weiter.
 
+## Visuals (0.11)
+PvP- und Spaß-Effekte im Stil von „Soup Visuals“, komplett neu geschrieben (eigener Code, keine Teile der Original-Mod) und mit
+neuem Aufbau wie die iPhone-Einstellungen: Suche oben, Kategorien (Effekte, HUD, Hand & Sicht, Welt, Sounds), in jedem Modul
+Schalter, Regler, Auswahl und Farben, dazu „Auf Standard zurücksetzen“. **Alles ist nur auf deinem Bildschirm zu sehen.**
+
+- **Effekte:** Jump Circles (4 Stile, auch bei anderen Spielern), Trails, China Hat (du und Freunde), Target Render (Ring,
+  Kristalle, Seelen), Freunde-Ziel, Hit Particles (6 Arten), Ender-Perlen-Spur und Flugbahn-Vorschau (standardmäßig aus, manche
+  Server verbieten sie), Totem Pop mit Zähler, Ambient-Partikel. **Neu:** Kill-Effekte (Blitz, Konfetti, Seelen, Feuerwerk),
+  Schadenszahlen (Herzen oder Lebenspunkte, Krit-Farbe), Trainings-Dummy (Schläge gehen nicht an den Server).
+- **HUD, frei verschiebbar:** „HUD bearbeiten“ öffnet einen Editor: Elemente ziehen, Mausrad = Größe, Rechtsklick = an/aus,
+  Ränder und Mitte rasten ein. Watermark, Modulliste, Target HUD (Leben, Abstand, Rüstung, Totems, Siegchance), Rüstung,
+  Tränke, Cooldowns, Keystrokes mit CPS, Spieler-Info, Inventar-HUD, Scoreboard und Bossleisten (verschieben, verkleinern).
+  **Neu:** Combo-Zähler, Hit-Marker, Low-HP-Warnung. Außerdem eigenes Fadenkreuz, moderne Hotbar, Tab-Liste mit Ping als Zahl.
+- **Hand & Sicht:** Hand-Position/-Größe, Schwung-Animation und -Tempo, Blockrahmen, Hitboxen, Kein Feuer, End-Kristall.
+- **Welt (neu):** eigene Uhrzeit, eigenes Wetter, Himmel- und Nebelfarbe – nur im Client, der Server merkt nichts.
+- **Freunde** (Messenger-Freunde + eigene Liste) bekommen keine Treffer-/Kill-Effekte. **Profile** speichern alle Werte samt
+  HUD-Plätzen, **Statistik** zählt Treffer, Krits, Kills, beste Combo, Totems und Sprünge, **Design** legt zwei Themafarben
+  oder Regenbogen fest.
+- Alles wird mit Tiefentest gezeichnet: nichts ist durch Wände sichtbar (kein ESP).
+- Nicht übernommen: der Glas-/Invert-Shader für die Hand (braucht eigene Shader und ist mit dem neuen Render-System von
+  1.21.11 nicht zuverlässig machbar).
+
 ## App-Übersicht und Startbildschirm-Seiten (0.10)
 - **App-Übersicht:** Rechts neben dem Home-Balken sitzt ein kleiner Fenster-Knopf. Er zeigt die zuletzt benutzten Apps als Karten mit Live-Vorschau. Karte antippen = App genau dort weiter, wo du warst; Mausrad oder seitlich ziehen = blättern; ✕ oder Karte nach oben ziehen = App schließen; „Alle schließen“; daneben tippen = Startbildschirm. Gemerkt werden bis zu 8 Apps.
 - **Mehrere Startbildschirm-Seiten:** Nach links/rechts ziehen, Mausrad oder die Punkte unten wechseln die Seite. Volle Seiten laufen automatisch auf die nächste über.

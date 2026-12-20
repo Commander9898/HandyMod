@@ -25,7 +25,15 @@
     "SoundEngineResumeMixin",
     "ClientPacketListenerZeitMixin",
     "SoundManagerZugriff",
-    "StartSeiteMixin"
+    "StartSeiteMixin",
+    "VisualsSchwungMixin",
+    "VisualsFeuerMixin",
+    "VisualsKristallMixin",
+    "VisualsZeitMixin",
+    "VisualsWetterMixin",
+    "VisualsHimmelMixin",
+    "VisualsTabMixin",
+    "VisualsTotemMixin"
   ],
   "injectors": {
     "defaultRequire": 1

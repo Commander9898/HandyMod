@@ -158,6 +158,11 @@ public final class ErweiterungsApps {
                 "Lege nummerierte Zellen an (1, 2, 3 …), gib ihnen Namen und zähle mit + und −. Jede Zahl startet bei 0, "
                         + "mit gedrückter Umschalttaste geht es in Zehnerschritten. Alles bleibt gespeichert.", "0,1 MB", 80),
                 de.ja45.handy.erweiterung.werkzeuge.zaehler.ZaehlerSeite::new);
+        app(werkzeug("visuals", "Visuals", "PvP-Effekte, eigenes HUD und mehr",
+                "Jump Circles, Trails, China Hat, Target Render, Treffer-Partikel, Kill-Effekte, Schadenszahlen, Combo-Zähler, "
+                        + "frei verschiebbares HUD (Target HUD, Keystrokes, Tränke, Rüstung …), eigenes Fadenkreuz, Hand-Position, "
+                        + "eigene Zeit und eigenes Wetter. Alles nur auf deinem Bildschirm.", "0,4 MB", 400),
+                de.ja45.handy.erweiterung.visuals.ui.VisualsSeite::new);
         app(werkzeug("rechner", "Rechner", "Taschenrechner mit Stack-Umrechnung",
                 "Rechnen mit Punkt-vor-Strich, Klammern und Prozent. Zeigt große Zahlen zusätzlich in Stacks, "
                         + "Shulkerkisten und Doppeltruhen. Auch mit der Tastatur bedienbar.", "0,5 MB", 900),

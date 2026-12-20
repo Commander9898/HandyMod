@@ -22,6 +22,23 @@ public abstract class ItemInHandRendererMixin {
         HumanoidArm arm = hand == InteractionHand.MAIN_HAND ? spieler.getMainArm() : spieler.getMainArm().getOpposite();
         if (HandHalter.haeltHandy(arm == HumanoidArm.LEFT)) {
             ci.cancel();
+            return;
+        }
+        // Visuals: Hand-Position und -Größe (wird bei RETURN wieder zurückgenommen)
+        pose.pushPose();
+        de.ja45.handy.erweiterung.visuals.HandAnsicht.anwenden(pose, arm == HumanoidArm.RIGHT);
+    }
+
+    @Inject(method = "renderArmWithItem", at = @At("RETURN"))
+    private void handyErweiterung$handZurueck(AbstractClientPlayer spieler, float partialTick, float pitch, InteractionHand hand,
+            float swing, ItemStack item, float equip, PoseStack pose, SubmitNodeCollector sammler, int licht, CallbackInfo ci) {
+        pose.popPose();
+    }
+
+    @Inject(method = "applyItemArmAttackTransform", at = @At("HEAD"), cancellable = true)
+    private void handyErweiterung$schwung(PoseStack pose, HumanoidArm arm, float fortschritt, CallbackInfo ci) {
+        if (de.ja45.handy.erweiterung.visuals.HandAnsicht.schwung(pose, arm == HumanoidArm.RIGHT, fortschritt)) {
+            ci.cancel();
         }
     }
 }

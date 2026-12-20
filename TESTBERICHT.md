@@ -254,6 +254,24 @@ Gesamt: **178 von 178** Prüfungen im Spieltest.
 
 Gesamt: **186 von 186**.
 
+## Visuals (0.11.0)
+
+| Prüfung | Wo | Ergebnis |
+|---|---|---|
+| Einstellungen geklemmt/gerundet, falsche Typen → Standard, Farben aus JSON | JUnit `VisualsTest.einstellungenWerdenGeprueft` | ✅ |
+| Alle Modul-/Einstellungs-IDs eindeutig, Standardwerte gültig, Suche findet Module und Einstellungsnamen | JUnit `moduleSindEindeutigUndDurchsuchbar` | ✅ |
+| Uhrzeit → Minecraft-Ticks, Farben mischen | JUnit | ✅ |
+| Werte, Profile, HUD-Plätze und Freunde überleben einen Neustart; Zurücksetzen; Profil löschen | JUnit `speichernProfileUndFreunde` | ✅ |
+| App, Kategorie, Modulseite, Suche, Freunde (Screenshots `vis_01`–`vis_05`) | In-Game | ✅ |
+| Schalter und Auswahl mit der echten Maus | In-Game | ✅ |
+| Trainings-Dummy nur im Client (Server kennt ihn nicht), Treffer machen Schaden, Combo, Schadenszahlen, Statistik, Ziel erkannt | In-Game `vis_10` | ✅ |
+| Kill erkannt und gezählt, Konfetti (`vis_11`) | In-Game | ✅ |
+| Sprung → Jump Circle (`vis_12`), China Hat und Trail in der dritten Person (`vis_13`, `vis_14`) | In-Game | ✅ |
+| HUD-Editor: Element mit der Maus ziehen, Mausrad vergrößert (`vis_20`, `vis_21`) | In-Game | ✅ |
+| Eigene Zeit (19 Uhr) und eigenes Wetter nur im Client, Server bleibt trocken (`vis_30`) | In-Game | ✅ |
+
+Gesamt: **219 von 219** Prüfungen im Spieltest (mit geladenem MCEF), **111 JUnit-Tests** grün.
+
 ## App-Übersicht und Startbildschirm-Seiten (0.10.0)
 
 | Prüfung | Wo | Ergebnis |

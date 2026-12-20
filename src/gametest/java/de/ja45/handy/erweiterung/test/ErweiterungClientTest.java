@@ -142,6 +142,14 @@ public final class ErweiterungClientTest implements FabricClientGameTest {
                 bericht();
                 return;
             }
+            if (System.getenv("HANDY_NUR_VISUALS") != null) {
+                visualsTest(ctx, welt);
+                if (System.getenv("HANDY_MIT_SPASS") != null) {
+                    spassTest(ctx, welt);
+                }
+                bericht();
+                return;
+            }
             if (System.getenv("HANDY_NUR_ZAEHLER") != null) {
                 zaehlerTest(ctx);
                 bericht();
@@ -895,6 +903,9 @@ public final class ErweiterungClientTest implements FabricClientGameTest {
 
             // 5o3) Zähler
             zaehlerTest(ctx);
+
+            // 5o5) Visuals
+            visualsTest(ctx, welt);
 
             // 5p) Spaß-Apps
             spassTest(ctx, welt);
@@ -2291,6 +2302,221 @@ public final class ErweiterungClientTest implements FabricClientGameTest {
             HandyMod.anzeige().home();
         });
         ctx.waitTicks(3);
+    }
+
+    private void visualsTest(ClientGameTestContext ctx, TestSingleplayerContext welt) {
+        String altBed = ctx.computeOnClient(mc -> HandyMod.einstellungen().bedienen);
+        pruefen("Visuals: App registriert", ErweiterungsApps.registry().app("visuals").isPresent());
+        ctx.runOnClient(mc -> {
+            ErweiterungsApps.installationen().sofortInstallieren("visuals");
+            de.ja45.handy.erweiterung.visuals.Visuals.allesZuruecksetzen();
+            de.ja45.handy.erweiterung.mitteilungen.Mitteilungen.bannerWeg();
+            HandyMod.anzeige().home();
+            HandyIntegration.oeffnen(new de.ja45.handy.erweiterung.visuals.ui.VisualsSeite());
+            HandyMod.einstellungen().bedienen = "umschalten";
+            mc.setScreen(new de.ja45.handy.mod.ui.BedienScreen(HandyMod.anzeige()));
+        });
+        ctx.waitTicks(15);
+        ctx.takeScreenshot("vis_01_app");
+        // Kategorie öffnen mit echter Maus: Zeile „Effekte“ (Text in der Zeile, volle Breite, Höhe 22)
+        ctx.runOnClient(mc -> HandyIntegration.oeffnen(
+                new de.ja45.handy.erweiterung.visuals.ui.KategorieSeite(de.ja45.handy.erweiterung.visuals.Modul.Kategorie.EFFEKTE)));
+        ctx.waitTicks(10);
+        ctx.takeScreenshot("vis_02_kategorie");
+        // erster Schalter (32×22) = Jump Circles, standardmäßig an
+        List<float[]> f = flaechen(ctx);
+        float faktor = ctx.computeOnClient(mc -> ((de.ja45.handy.erweiterung.mixin.HandyAnzeigeZugriff) (Object) HandyMod.anzeige()).handyErweiterung$faktor());
+        float[] schalter = f.stream().filter(t -> Math.abs(t[2] - 32 * faktor) < 1 && Math.abs(t[3] - 22 * faktor) < 1)
+                .min(java.util.Comparator.comparingDouble((float[] t) -> t[1])).orElse(null);
+        boolean vorher = ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.visuals.Visuals.an("jumpcircles"));
+        if (schalter != null) {
+            mausKlick(ctx, schalter);
+        }
+        boolean nachher = ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.visuals.Visuals.an("jumpcircles"));
+        pruefen("Visuals: Schalter mit der Maus schaltet Jump Circles (" + vorher + " → " + nachher + ")", schalter != null && vorher != nachher);
+        if (schalter != null) {
+            mausKlick(ctx, schalter);
+        }
+        // Modulseite (Regler, Auswahl, Farbe)
+        ctx.runOnClient(mc -> HandyIntegration.oeffnen(new de.ja45.handy.erweiterung.visuals.ui.ModulSeite(
+                de.ja45.handy.erweiterung.visuals.Visuals.modul("jumpcircles"))));
+        ctx.waitTicks(10);
+        ctx.takeScreenshot("vis_03_modul");
+        // Auswahl „Stil“ mit der Maus weiterschalten: rechte Hälfte der Pille
+        int stilVorher = ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.visuals.Visuals.modul("jumpcircles").auswahl("stil"));
+        List<float[]> f2 = flaechen(ctx);
+        float[] weiter = f2.stream().filter(t -> t[3] > 20 * faktor && t[3] < 23 * faktor && t[2] < 60 * faktor && t[2] > 10 * faktor)
+                .sorted(java.util.Comparator.comparingDouble((float[] t) -> t[1])).skip(1).findFirst().orElse(null);
+        if (weiter != null) {
+            mausKlick(ctx, weiter);
+        }
+        int stilNachher = ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.visuals.Visuals.modul("jumpcircles").auswahl("stil"));
+        ergebnisZeile("Visuals: Stil " + stilVorher + " → " + stilNachher);
+        pruefen("Visuals: Auswahl mit der Maus ändert den Stil", stilVorher != stilNachher);
+        // Suche
+        ctx.runOnClient(mc -> {
+            var s = new de.ja45.handy.erweiterung.visuals.ui.VisualsSeite();
+            s.testSuche("hit");
+            HandyMod.anzeige().home();
+            HandyIntegration.oeffnen(s);
+        });
+        ctx.waitTicks(10);
+        ctx.takeScreenshot("vis_04_suche");
+        ctx.runOnClient(mc -> {
+            HandyMod.anzeige().home();
+            HandyIntegration.oeffnen(new de.ja45.handy.erweiterung.visuals.ui.FreundeSeite());
+        });
+        ctx.waitTicks(8);
+        ctx.takeScreenshot("vis_05_freunde");
+        ctx.runOnClient(mc -> {
+            mc.setScreen(null);
+            HandyMod.einstellungen().bedienen = altBed;
+            var a = HandyMod.anzeige();
+            a.home();
+            if (a.offen()) {
+                a.umschalten();
+            }
+        });
+        ctx.waitTicks(5);
+
+        // ---- Im Spiel: Module an, Dummy, Treffer, Kill
+        double[] startPos = ctx.computeOnClient(mc -> new double[] {mc.player.getX(), mc.player.getY(), mc.player.getZ()});
+        welt.getServer().runCommand("item replace entity @a weapon.mainhand with netherite_sword");
+        welt.getServer().runCommand("time set day");
+        ctx.runOnClient(mc -> {
+            for (String id : new String[] {"jumpcircles", "trails", "chinahat", "targetrender", "schaden", "hitpartikel", "killeffekt", "dummy",
+                    "watermark", "modulliste", "targethud", "keystrokes", "spielerinfo", "ruestung", "combo", "hitmarker", "fadenkreuz", "hotbar",
+                    "blockrahmen", "treffersound"}) {
+                de.ja45.handy.erweiterung.visuals.Visuals.setzenAn(id, true);
+            }
+            de.ja45.handy.erweiterung.visuals.Visuals.setzen(de.ja45.handy.erweiterung.visuals.Visuals.modul("killeffekt"), "art", 1);
+            de.ja45.handy.erweiterung.visuals.Visuals.setzen(de.ja45.handy.erweiterung.visuals.Visuals.modul("dummy"), "heilen", false);
+            de.ja45.handy.erweiterung.visuals.Kampf.testZuruecksetzen();
+        });
+        ctx.waitTicks(10);
+        boolean dummyDa = ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.visuals.Dummy.entity() != null
+                && mc.level.getEntity(de.ja45.handy.erweiterung.visuals.Dummy.entity().getId()) != null);
+        pruefen("Visuals: Trainings-Dummy erscheint (nur im Client)", dummyDa);
+        boolean serverKennt = ctx.computeOnClient(mc -> mc.getSingleplayerServer() != null
+                && mc.getSingleplayerServer().overworld().getEntity(de.ja45.handy.erweiterung.visuals.Dummy.entity().getId()) == null);
+        pruefen("Visuals: Server kennt den Dummy nicht", serverKennt);
+        long trefferVorher = ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.visuals.Visuals.daten().statistik.treffer);
+        long killsVorher = ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.visuals.Visuals.daten().statistik.kills);
+        float hpVorher = ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.visuals.Dummy.entity().getHealth());
+        int maxZahlen = 0;
+        int maxCombo = 0;
+        for (int i = 0; i < 2; i++) {
+            ctx.runOnClient(mc -> mc.gameMode.attack(mc.player, de.ja45.handy.erweiterung.visuals.Dummy.entity()));
+            ctx.waitTicks(2);
+            maxZahlen = Math.max(maxZahlen, ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.visuals.welt.Effekte3D.anzahlZahlen()));
+            maxCombo = Math.max(maxCombo, ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.visuals.Kampf.combo()));
+            ctx.waitTicks(11);
+        }
+        float hpNachher = ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.visuals.Dummy.entity().getHealth());
+        ctx.takeScreenshot("vis_10_treffer_hud");
+        ergebnisZeile("Visuals: Dummy " + hpVorher + " → " + hpNachher + " HP, Combo " + maxCombo + ", Schadenszahlen " + maxZahlen);
+        pruefen("Visuals: Treffer auf Dummy machen Schaden", hpNachher < hpVorher);
+        pruefen("Visuals: Combo-Zähler zählt", maxCombo >= 2);
+        pruefen("Visuals: Schadenszahlen erscheinen", maxZahlen >= 1);
+        pruefen("Visuals: Statistik zählt Treffer", ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.visuals.Visuals.daten().statistik.treffer) >= trefferVorher + 2);
+        pruefen("Visuals: Ziel erkannt (Target HUD/Render)", ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.visuals.Kampf.ziel() == de.ja45.handy.erweiterung.visuals.Dummy.entity()));
+        // weiter schlagen bis zum Kill
+        for (int i = 0; i < 8 && ctx.computeOnClient(mc -> !de.ja45.handy.erweiterung.visuals.Dummy.entity().isDeadOrDying()); i++) {
+            ctx.runOnClient(mc -> mc.gameMode.attack(mc.player, de.ja45.handy.erweiterung.visuals.Dummy.entity()));
+            ctx.waitTicks(13);
+        }
+        ctx.waitTicks(3);
+        ctx.takeScreenshot("vis_11_kill_konfetti");
+        pruefen("Visuals: Kill wird erkannt und gezählt", ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.visuals.Visuals.daten().statistik.kills) > killsVorher);
+        // Sprung → Jump Circle
+        ctx.runOnClient(mc -> mc.player.jumpFromGround());
+        int kreise = 0;
+        for (int i = 0; i < 4; i++) {
+            ctx.waitTick();
+            kreise = Math.max(kreise, ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.visuals.welt.Effekte3D.anzahlKreise()));
+        }
+        pruefen("Visuals: Sprung erzeugt Jump Circle", kreise >= 1);
+        ctx.takeScreenshot("vis_12_jumpcircle");
+        // Dritte Person: China Hat + Trail + Target Render
+        ctx.runOnClient(mc -> mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK));
+        for (int i = 0; i < 12; i++) {
+            ctx.runOnClient(mc -> mc.player.setDeltaMovement(0.25, mc.player.getDeltaMovement().y, 0));
+            ctx.waitTick();
+        }
+        ctx.waitTicks(8);
+        ctx.takeScreenshot("vis_13_dritte_person");
+        ctx.runOnClient(mc -> mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT));
+        for (int i = 0; i < 10; i++) {
+            ctx.runOnClient(mc -> mc.player.setDeltaMovement(0, mc.player.getDeltaMovement().y, 0.3));
+            ctx.waitTick();
+        }
+        ctx.takeScreenshot("vis_14_trail_vorne");
+        pruefen("Visuals: Trail zeichnet Punkte auf", ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.visuals.welt.Effekte3D.anzahlSpurpunkte()) > 3);
+        ctx.runOnClient(mc -> mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON));
+
+        // HUD-Editor: Watermark mit echter Maus ziehen, Mausrad skaliert
+        ctx.runOnClient(mc -> mc.setScreen(new de.ja45.handy.erweiterung.visuals.hud.HudEditor()));
+        ctx.waitTicks(8);
+        ctx.takeScreenshot("vis_20_hud_editor");
+        int[] wm = ctx.computeOnClient(mc -> mc.screen instanceof de.ja45.handy.erweiterung.visuals.hud.HudEditor ed
+                ? ed.flaechen().get("watermark") : null);
+        double xVorher = ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.visuals.Visuals.hud("watermark").x);
+        if (wm != null) {
+            double skala = ctx.computeOnClient(mc -> mc.getWindow().getGuiScale());
+            ctx.getInput().setCursorPos((wm[0] + 5) * skala, (wm[1] + 5) * skala);
+            ctx.waitTick();
+            ctx.getInput().holdMouse(org.lwjgl.glfw.GLFW.GLFW_MOUSE_BUTTON_LEFT);
+            ctx.waitTick();
+            for (int i = 0; i < 10; i++) {
+                ctx.getInput().moveCursor(20 * skala, 12 * skala);
+                ctx.waitTick();
+            }
+            ctx.getInput().releaseMouse(org.lwjgl.glfw.GLFW.GLFW_MOUSE_BUTTON_LEFT);
+            ctx.waitTicks(3);
+        }
+        double xNachher = ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.visuals.Visuals.hud("watermark").x);
+        ergebnisZeile("Visuals: Watermark x " + String.format("%.3f", xVorher) + " → " + String.format("%.3f", xNachher));
+        pruefen("Visuals: HUD-Element mit der Maus verschoben", wm != null && xNachher > xVorher + 0.05);
+        double sVorher = ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.visuals.Visuals.hud("watermark").skala);
+        ctx.runOnClient(mc -> {
+            if (mc.screen instanceof de.ja45.handy.erweiterung.visuals.hud.HudEditor ed) {
+                int[] r = ed.flaechen().get("watermark");
+                ed.mouseScrolled(r[0] + 3, r[1] + 3, 0, 1);
+                ed.mouseScrolled(r[0] + 3, r[1] + 3, 0, 1);
+            }
+        });
+        double sNachher = ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.visuals.Visuals.hud("watermark").skala);
+        pruefen("Visuals: Mausrad vergrößert HUD-Element", sNachher > sVorher + 0.05);
+        ctx.waitTicks(3);
+        ctx.takeScreenshot("vis_21_hud_editor_verschoben");
+        ctx.runOnClient(mc -> mc.setScreen(null));
+        ctx.waitTicks(3);
+
+        // Welt: eigene Zeit, Wetter, Himmel
+        ctx.runOnClient(mc -> {
+            var vz = de.ja45.handy.erweiterung.visuals.Visuals.modul("zeit");
+            de.ja45.handy.erweiterung.visuals.Visuals.setzenAn("zeit", true);
+            de.ja45.handy.erweiterung.visuals.Visuals.setzen(vz, "stunde", 19.0);
+            de.ja45.handy.erweiterung.visuals.Visuals.setzenAn("wetter", true);
+            de.ja45.handy.erweiterung.visuals.Visuals.setzen(de.ja45.handy.erweiterung.visuals.Visuals.modul("wetter"), "art", 1);
+            de.ja45.handy.erweiterung.visuals.Visuals.setzenAn("himmel", true);
+            de.ja45.handy.erweiterung.visuals.Visuals.setzenAn("dummy", false);
+        });
+        ctx.waitTicks(20);
+        long zeit = ctx.computeOnClient(mc -> mc.level.getDayTime() % 24000);
+        float regen = ctx.computeOnClient(mc -> mc.level.getRainLevel(1f));
+        boolean serverRegen = ctx.computeOnClient(mc -> mc.getSingleplayerServer().overworld().isRaining());
+        ergebnisZeile("Visuals: Client-Zeit " + zeit + ", Regen " + regen + ", Server regnet: " + serverRegen);
+        pruefen("Visuals: Eigene Zeit (19 Uhr = 13000)", Math.abs(zeit - 13000) <= 2);
+        pruefen("Visuals: Eigenes Wetter nur im Client", regen > 0.99f && !serverRegen);
+        ctx.takeScreenshot("vis_30_eigene_zeit_wetter");
+        pruefen("Visuals: Dummy wieder weg", ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.visuals.Dummy.entity() == null));
+
+        ctx.runOnClient(mc -> de.ja45.handy.erweiterung.visuals.Visuals.allesZuruecksetzen());
+        welt.getServer().runCommand("item replace entity @a weapon.mainhand with air");
+        // zurück an den Startplatz, damit spätere Tests (z. B. Schrittzähler) dieselbe Umgebung haben
+        welt.getServer().runCommand(String.format(java.util.Locale.ROOT, "tp @a %.2f %.2f %.2f", startPos[0], startPos[1], startPos[2]));
+        ctx.waitTicks(5);
     }
 
     /** Eigene Videobilder direkt aufnehmen (ohne Anruf): Größe und Bilder pro Sekunde. */

@@ -56,6 +56,15 @@ public abstract class MultiPlayerGameModeMixin {
     private void handyErweiterung$attack(Player player, Entity target, CallbackInfo ci) {
         if (!Durchsetzung.pruefen(Berechtigung.KAEMPFEN)) {
             ci.cancel();
+            return;
+        }
+        // Visuals: Treffer-Effekte; Schläge auf den lokalen Trainings-Dummy gehen nicht an den Server.
+        try {
+            if (de.ja45.handy.erweiterung.visuals.Kampf.angriff(player, target)) {
+                ci.cancel();
+            }
+        } catch (RuntimeException ignored) {
+            // Effekte dürfen den Angriff nie verhindern
         }
     }
 
