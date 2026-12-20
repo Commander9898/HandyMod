@@ -254,6 +254,15 @@ Gesamt: **178 von 178** Prüfungen im Spieltest.
 
 Gesamt: **186 von 186**.
 
+## Server-Info: Spielerliste (0.11.2)
+
+| Prüfung | Wo | Ergebnis |
+|---|---|---|
+| Du zuerst, dann alphabetisch; Suche ohne Groß-/Kleinschreibung | JUnit `SpielerListeTest` | ✅ |
+| „Wer ist online?“ klappt mit der echten Maus auf und wieder zu, Liste enthält dich (`serverinfo_spielerliste_offen`) | In-Game | ✅ |
+
+Gesamt: **232 von 232** Prüfungen im Spieltest (mit geladenem MCEF), **116 JUnit-Tests** grün.
+
 ## Fuchs-Zähler (0.11.1)
 
 | Prüfung | Wo | Ergebnis |

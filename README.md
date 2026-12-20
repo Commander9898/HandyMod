@@ -85,6 +85,11 @@ Pushes ohne neue Version werden nur gebaut und getestet; die JAR liegt dann als 
 
 - Bei vielen Apps lässt sich der Startbildschirm mit dem Mausrad scrollen (auch im Inventar). Rechts zeigt ein Balken die Position, unten/oben blättert ein kleiner Pfeil eine Seite weiter.
 
+## Server-Info: Wer ist online? (0.11.2)
+In der Server-Info gibt es das aufklappbare Menü „Wer ist online?“: Antippen zeigt alle Spieler auf dem Server mit Kopf,
+Ping (farbig) und Spielmodus (Kreativ, Abenteuer, Zuschauer); du stehst oben. Ab 9 Spielern erscheint ein Suchfeld.
+Die Liste ist dieselbe, die der Server für die Tab-Liste schickt – Server, die Spieler dort verstecken, zeigen sie auch hier nicht.
+
 ## Fuchs-Zähler (0.11.1)
 Deine Mod „Fox Counter“ als App: zählt die lebenden Füchse im Chunk, in dem du stehst (rot und Schnee getrennt).
 - **Höhe begrenzen:** von welcher bis zu welcher Höhe gezählt wird – mit − / +, „Hier“ (deine aktuelle Höhe) oder Regler.

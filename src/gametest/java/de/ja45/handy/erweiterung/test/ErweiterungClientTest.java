@@ -142,6 +142,11 @@ public final class ErweiterungClientTest implements FabricClientGameTest {
                 bericht();
                 return;
             }
+            if (System.getenv("HANDY_NUR_SERVERLISTE") != null) {
+                serverListeTest(ctx);
+                bericht();
+                return;
+            }
             if (System.getenv("HANDY_NUR_FUCHS") != null) {
                 fuchsTest(ctx, welt);
                 bericht();
@@ -914,6 +919,9 @@ public final class ErweiterungClientTest implements FabricClientGameTest {
 
             // 5o6) Fuchs-Zähler
             fuchsTest(ctx, welt);
+
+            // 5o7) Server-Info: Spielerliste
+            serverListeTest(ctx);
 
             // 5p) Spaß-Apps
             spassTest(ctx, welt);
@@ -2308,6 +2316,46 @@ public final class ErweiterungClientTest implements FabricClientGameTest {
         ctx.runOnClient(mc -> {
             mc.setScreen(null);
             HandyMod.anzeige().home();
+        });
+        ctx.waitTicks(3);
+    }
+
+    private void serverListeTest(ClientGameTestContext ctx) {
+        String altBed = ctx.computeOnClient(mc -> HandyMod.einstellungen().bedienen);
+        var seite = new de.ja45.handy.erweiterung.werkzeuge.serverinfo.ServerInfoSeite();
+        ctx.runOnClient(mc -> {
+            ErweiterungsApps.installationen().sofortInstallieren("serverinfo");
+            de.ja45.handy.erweiterung.mitteilungen.Mitteilungen.bannerWeg();
+            HandyMod.anzeige().home();
+            HandyIntegration.oeffnen(seite);
+            HandyMod.einstellungen().bedienen = "umschalten";
+            mc.setScreen(new de.ja45.handy.mod.ui.BedienScreen(HandyMod.anzeige()));
+        });
+        ctx.waitTicks(15);
+        float faktor = ctx.computeOnClient(mc -> ((de.ja45.handy.erweiterung.mixin.HandyAnzeigeZugriff) (Object) HandyMod.anzeige()).handyErweiterung$faktor());
+        float[] kopf = flaechen(ctx).stream().filter(t -> Math.abs(t[3] - 22 * faktor) < 1 && t[2] > 100 * faktor).findFirst().orElse(null);
+        if (kopf != null) {
+            mausKlick(ctx, kopf);
+        }
+        ctx.waitTicks(5);
+        pruefen("Server-Info: Spielerliste klappt per Maus auf", kopf != null && seite.listeOffen());
+        var liste = ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.werkzeuge.serverinfo.SpielerListe.holen());
+        ergebnisZeile("Server-Info: Spieler " + liste.stream().map(s -> s.name() + (s.ich() ? " (du)" : "")).toList());
+        pruefen("Server-Info: Liste enthält dich", liste.stream().anyMatch(de.ja45.handy.erweiterung.werkzeuge.serverinfo.SpielerListe.Spieler::ich));
+        ctx.takeScreenshot("serverinfo_spielerliste_offen");
+        if (kopf != null) {
+            mausKlick(ctx, kopf);
+        }
+        ctx.waitTicks(3);
+        pruefen("Server-Info: Spielerliste klappt wieder zu", !seite.listeOffen());
+        ctx.runOnClient(mc -> {
+            mc.setScreen(null);
+            HandyMod.einstellungen().bedienen = altBed;
+            var a = HandyMod.anzeige();
+            a.home();
+            if (a.offen()) {
+                a.umschalten();
+            }
         });
         ctx.waitTicks(3);
     }
