@@ -85,6 +85,21 @@ Pushes ohne neue Version werden nur gebaut und getestet; die JAR liegt dann als 
 
 - Bei vielen Apps lässt sich der Startbildschirm mit dem Mausrad scrollen (auch im Inventar). Rechts zeigt ein Balken die Position, unten/oben blättert ein kleiner Pfeil eine Seite weiter.
 
+## Pixelgram – Instagram im Handy (0.14.0)
+Neue App im AppStore (Kategorie „Soziale Netzwerke“). Beiträge sieht **jeder**, der mit demselben HandyMod-Server
+verbunden ist – nicht nur Freunde.
+- **Posten:** oben rechts oder unten auf **+** → Snap-Kamera (mit Filtern, Stickern, Text) → **Weiter ➤** →
+  Bildunterschrift → **Teilen**. Aus der Galerie oder einem fertigen Snap geht es über „Senden an …“ → **Als Pixelgram-Post**.
+- **Feed:** neueste Beiträge zuerst, beim Runterscrollen werden ältere nachgeladen. **Herz** oder **Doppelklick aufs Foto**
+  = „Gefällt mir“, Sprechblase = Kommentare. Nochmal auf das Haus tippen lädt neu.
+- **Profil:** Bitmoji, Anzahl Beiträge und Likes, **Beschreibung** (eigene über „Profil bearbeiten“, max. 150 Zeichen)
+  und Raster aller Beiträge. Auf einen Namen tippen öffnet das Profil.
+- **Löschen und Melden:** über „⋯“ am Beitrag. Eigene Kommentare und Kommentare unter eigenen Beiträgen lassen sich
+  mit × löschen. Melden drei verschiedene Spieler einen Beitrag, wird er für alle ausgeblendet.
+- **Mitteilung**, wenn jemand deinen Beitrag liked oder kommentiert.
+- Braucht den Relay **ab 0.14** (Protokoll 6). Damit Beiträge einen Neustart bei Render überleben, speichert der Relay sie in
+  **Supabase** – Einrichtung in `relay/ANLEITUNG.md` (SQL-Datei ausführen, zwei Umgebungsvariablen bei Render).
+
 ## Flammen wie bei Snapchat (0.13.2)
 - Schickt ihr euch an einem Tag **beide** mindestens einen **Snap** (Foto – Text und Sprachnachrichten zählen nicht),
   zählt der Tag. Ab **3 Tagen** am Stück steht hinter dem Namen die Flamme mit Zahl, z. B. „Max 12🔥“.

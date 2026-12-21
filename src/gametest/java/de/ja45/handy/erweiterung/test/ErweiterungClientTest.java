@@ -175,6 +175,11 @@ public final class ErweiterungClientTest implements FabricClientGameTest {
                 bericht();
                 return;
             }
+            if (System.getenv("HANDY_NUR_PIXELGRAM") != null) {
+                pixelgramTest(ctx);
+                bericht();
+                return;
+            }
             if (System.getenv("HANDY_NUR_BROWSER") != null) {
                 browserTest(ctx);
                 bericht();
@@ -1254,6 +1259,107 @@ public final class ErweiterungClientTest implements FabricClientGameTest {
             return r > 90 && r > bl * 1.6 && g > bl * 1.4; // Gold, auch im Regen etwas dunkler
         } catch (Exception e) {
             return false;
+        }
+    }
+
+    /** Pixelgram: Posts von anderen sehen, liken, kommentieren, selbst posten, Profile. */
+    private void pixelgramTest(ClientGameTestContext ctx) {
+        relayStarten(ctx);
+        if (relayProzess == null) {
+            pruefen("Pixelgram: Relay (HANDY_RELAY_JAR fehlt)", false);
+            return;
+        }
+        try {
+            String adresse = "ws://127.0.0.1:" + relayPort;
+            pruefen("Pixelgram: App registriert", ErweiterungsApps.registry().app("pixelgram").isPresent());
+            pruefen("Pixelgram: Relay kann Pixelgram", ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.messenger.Relay.serverPixelgram()));
+            TestFreund max = new TestFreund(adresse, "Max");
+            TestFreund lena = new TestFreund(adresse, "Lena");
+            max.senden("{\"t\":\"pg_profil_text\",\"text\":\"Baue seit 2019 Redstone-Farmen. Basis bei 1200 / -340.\"}");
+            lena.senden("{\"t\":\"pg_post\",\"id\":\"lenapost0001\",\"bild\":\"" + testPng(0x2E8B57) + "\",\"text\":\"Sonnenuntergang am Spawn\"}");
+            max.warte("pg_post");
+            Thread.sleep(50);
+            max.senden("{\"t\":\"pg_post\",\"id\":\"maxpost00001\",\"bild\":\"" + testPng(0x8B4513)
+                    + "\",\"text\":\"Meine neue Basis ist endlich fertig! Hat drei Wochen gedauert, aber das Ergebnis kann sich sehen lassen.\"}");
+            max.warte("pg_post", o -> o.getAsJsonObject("post").get("id").getAsString().equals("maxpost00001"));
+            lena.senden("{\"t\":\"pg_kommentar\",\"id\":\"maxpost00001\",\"text\":\"Wow, richtig schön geworden!\"}");
+            lena.senden("{\"t\":\"pg_like\",\"id\":\"maxpost00001\",\"an\":true}");
+            max.senden("{\"t\":\"pg_kommentar\",\"id\":\"maxpost00001\",\"text\":\"Danke :)\"}");
+            max.warte("pg_kommentare");
+            Thread.sleep(300);
+            ctx.runOnClient(mc -> {
+                HandyMod.anzeige().home();
+                HandyIntegration.oeffnen(new de.ja45.handy.erweiterung.pixelgram.PixelgramSeite());
+            });
+            for (int i = 0; i < 40 && ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.pixelgram.Pixelgram.feed().size()) < 2; i++) {
+                ctx.waitTicks(5);
+            }
+            ctx.waitTicks(30);
+            pruefen("Pixelgram: Feed zeigt Posts von allen (ohne Freundschaft)",
+                    ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.pixelgram.Pixelgram.feed().size()) == 2);
+            ctx.takeScreenshot("pg_01_feed");
+            ctx.runOnClient(mc -> de.ja45.handy.erweiterung.pixelgram.Pixelgram.liken("maxpost00001", true));
+            var like = max.warte("pg_mitteilung", o -> o.get("art").getAsString().equals("like") && !o.get("von").getAsString().equals("Lena"));
+            pruefen("Pixelgram: Like kommt beim Autor als Mitteilung an", like != null);
+            ctx.runOnClient(mc -> HandyIntegration.oeffnen(new de.ja45.handy.erweiterung.pixelgram.PostSeite("maxpost00001")));
+            ctx.waitTicks(30);
+            ctx.runOnClient(mc -> de.ja45.handy.erweiterung.pixelgram.Pixelgram.kommentieren("maxpost00001", "Mega Basis! Wo genau ist die?"));
+            var kom = max.warte("pg_mitteilung", o -> o.get("art").getAsString().equals("kommentar") && o.get("text").getAsString().startsWith("Mega"));
+            pruefen("Pixelgram: Kommentar kommt beim Autor an", kom != null);
+            ctx.waitTicks(20);
+            pruefen("Pixelgram: Beitrag zeigt alle Kommentare", ctx.computeOnClient(mc -> {
+                var l = de.ja45.handy.erweiterung.pixelgram.Pixelgram.kommentare("maxpost00001");
+                return l != null && l.size() == 3;
+            }));
+            ctx.takeScreenshot("pg_02_beitrag_kommentare");
+            // selbst posten
+            java.nio.file.Path foto = java.nio.file.Files.createTempFile("pg", ".png");
+            java.nio.file.Files.write(foto, java.util.Base64.getDecoder().decode(testPng(0x1E90FF)));
+            ctx.runOnClient(mc -> HandyIntegration.oeffnen(new de.ja45.handy.erweiterung.pixelgram.NeuerPostSeite(foto)));
+            ctx.waitTicks(20);
+            ctx.takeScreenshot("pg_03_neuer_beitrag");
+            ctx.runOnClient(mc -> de.ja45.handy.erweiterung.pixelgram.Pixelgram.posten(foto, "Mein erstes Pixelgram-Foto"));
+            var meins = max.warte("pg_post", o -> o.getAsJsonObject("post").has("text")
+                    && o.getAsJsonObject("post").get("text").getAsString().equals("Mein erstes Pixelgram-Foto"));
+            pruefen("Pixelgram: eigener Post kommt bei anderen an", meins != null);
+            if (meins != null) {
+                String id = meins.getAsJsonObject("post").get("id").getAsString();
+                max.senden("{\"t\":\"pg_like\",\"id\":\"" + id + "\",\"an\":true}");
+            }
+            ctx.waitTicks(20);
+            String ich = ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.messenger.Relay.ich());
+            ctx.runOnClient(mc -> {
+                HandyMod.anzeige().home();
+                HandyIntegration.oeffnen(new de.ja45.handy.erweiterung.pixelgram.PixelgramSeite());
+            });
+            ctx.waitTicks(30);
+            ctx.takeScreenshot("pg_04_feed_mit_eigenem");
+            ctx.runOnClient(mc -> HandyIntegration.oeffnen(new de.ja45.handy.erweiterung.pixelgram.ProfilSeite(ich)));
+            ctx.waitTicks(30);
+            ctx.takeScreenshot("pg_05_eigenes_profil");
+            ctx.runOnClient(mc -> de.ja45.handy.erweiterung.pixelgram.Pixelgram.beschreibungSetzen("Ich spiele am liebsten Survival mit Freunden."));
+            ctx.waitTicks(20);
+            pruefen("Pixelgram: eigene Beschreibung gespeichert", ctx.computeOnClient(mc -> {
+                var p = de.ja45.handy.erweiterung.pixelgram.Pixelgram.profil(ich);
+                return p != null && p.beschreibung().startsWith("Ich spiele");
+            }));
+            ctx.runOnClient(mc -> HandyIntegration.oeffnen(new de.ja45.handy.erweiterung.pixelgram.ProfilSeite("Max")));
+            ctx.waitTicks(30);
+            ctx.takeScreenshot("pg_06_profil_max");
+            pruefen("Pixelgram: Profil von Max mit Beschreibung", ctx.computeOnClient(mc -> {
+                var p = de.ja45.handy.erweiterung.pixelgram.Pixelgram.profil("max");
+                return p != null && p.beschreibung().startsWith("Baue") && p.posts().size() == 1;
+            }));
+            ctx.runOnClient(mc -> {
+                HandyMod.anzeige().home();
+                HandyIntegration.oeffnen(de.ja45.handy.erweiterung.messenger.MessengerSeite.kameraFuer(
+                        de.ja45.handy.erweiterung.messenger.MessengerSeite.POST_MODUS));
+            });
+            ctx.waitTicks(30);
+            ctx.takeScreenshot("pg_07_kamera_post_modus");
+            ctx.runOnClient(mc -> HandyMod.anzeige().home());
+        } catch (Exception e) {
+            pruefen("Pixelgram-Test (" + e + ")", false);
         }
     }
 

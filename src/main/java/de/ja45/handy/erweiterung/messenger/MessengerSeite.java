@@ -35,8 +35,21 @@ public final class MessengerSeite implements Seite {
 
     private static int seite = 1;
     private static float versatz = 0f;
-    /** Empfänger, wenn die Kamera aus einem Chat heraus geöffnet wurde. */
+    /** Empfänger, wenn die Kamera aus einem Chat heraus geöffnet wurde ({@link #POST_MODUS}: für Pixelgram). */
     static String kameraFuer;
+    /** Kamera für einen neuen Pixelgram-Post: nach dem Auslösen gibt es „Weiter ➤“ statt „Senden an“. */
+    public static final String POST_MODUS = "@pixelgram";
+
+    /** Post-Modus der Kamera beenden (z. B. wenn man zu Pixelgram zurückkehrt). */
+    public static void postModusBeenden() {
+        if (POST_MODUS.equals(kameraFuer)) {
+            kameraFuer = null;
+        }
+    }
+
+    public static boolean postModus() {
+        return POST_MODUS.equals(kameraFuer);
+    }
     static final Set<String> GESEHENE_STORYS = new HashSet<>();
 
     private final Rollbereich chatRolle = new Rollbereich();
@@ -473,7 +486,7 @@ public final class MessengerSeite implements Seite {
         SnapKamera.sucher(z, z.x, z.y, z.b, z.h);
         // oben: Empfänger
         if (kameraFuer != null) {
-            String t = "an " + kameraFuer;
+            String t = POST_MODUS.equals(kameraFuer) ? "Neuer Pixelgram-Post" : "an " + kameraFuer;
             int pb = z.font.width(t) + 20;
             z.rund(z.x + (z.b - pb) / 2f, z.y + 16, pb, 13, 6.5f, 0xB0000000);
             z.textMitte(t, z.x + z.b / 2, z.y + 19, Farben.WEISS);

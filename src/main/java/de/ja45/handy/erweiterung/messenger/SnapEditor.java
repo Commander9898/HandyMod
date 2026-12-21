@@ -132,7 +132,7 @@ public final class SnapEditor implements Seite {
             }
         }
         if (wahl != null) {
-            wahl.zeichnen(z, () -> wahl = null, this::senden);
+            wahl.zeichnen(z, () -> wahl = null, this::senden, this::alsPost);
             return;
         }
         // Schließen
@@ -177,11 +177,42 @@ public final class SnapEditor implements Seite {
         }
         int rx = x + lb + 6;
         z.rund(rx, y, x + b - rx, 20, 10f, MessengerSeite.BLAU);
+        if (MessengerSeite.POST_MODUS.equals(ausChat)) {
+            // aus Pixelgram: gleich weiter zum Bildtext
+            if (speichert) {
+                SnapVersand.kreisel(z, rx + (x + b - rx) / 2f, y + 10, 4f, Farben.WEISS);
+            } else {
+                z.textMitte("Weiter ➤", rx + (x + b - rx) / 2, y + 6, Farben.WEISS);
+                z.klickbar(rx, y, x + b - rx, 20, this::alsPost);
+            }
+            return;
+        }
         z.textMitte("Senden an ➤", rx + (x + b - rx) / 2, y + 6, Farben.WEISS);
         z.klickbar(rx, y, x + b - rx, 20, () -> {
             textFertig();
             werkzeug = Werkzeug.KEINS;
             wahl = new EmpfaengerWahl(ausChat);
+        });
+    }
+
+    /** Foto fertigstellen (Sticker, Text … einrechnen) und weiter zur „Neuer Beitrag“-Seite von Pixelgram. */
+    private void alsPost() {
+        if (speichert) {
+            return;
+        }
+        textFertig();
+        werkzeug = Werkzeug.KEINS;
+        wahl = null;
+        speichert = true;
+        SnapKamera.fertigstellen(roh, new ArrayList<>(elemente), p -> {
+            speichert = false;
+            if (p == null) {
+                meldung = "Foto konnte nicht erstellt werden";
+                meldungBis = System.currentTimeMillis() + 2000;
+                return;
+            }
+            rohLoeschen(roh);
+            HandyIntegration.oeffnen(new de.ja45.handy.erweiterung.pixelgram.NeuerPostSeite(p));
         });
     }
 

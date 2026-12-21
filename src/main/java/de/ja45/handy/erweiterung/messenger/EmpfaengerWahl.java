@@ -5,7 +5,7 @@ import de.ja45.handy.mod.ui.Zeichner;
 import java.util.LinkedHashSet;
 import java.util.Set;
 
-/** Das „Senden an …“-Blatt (Meine Story, Gruppen, Freunde) für Fotos aus Kamera und Galerie. */
+/** Das „Senden an …“-Blatt (Meine Story, Pixelgram, Gruppen, Freunde) für Fotos aus Kamera und Galerie. */
 final class EmpfaengerWahl {
     interface Senden {
         void senden(Set<String> an, boolean story);
@@ -20,10 +20,10 @@ final class EmpfaengerWahl {
         }
     }
 
-    void zeichnen(Zeichner z, Runnable abbrechen, Senden senden) {
+    void zeichnen(Zeichner z, Runnable abbrechen, Senden senden, Runnable alsPost) {
         int x = z.x + 6;
         int b = z.b - 12;
-        int h = Math.min(z.h - 70, 40 + Math.max(1, Relay.freunde().size() + Relay.gruppen().size()) * 20 + 30);
+        int h = Math.min(z.h - 70, 60 + Math.max(1, Relay.freunde().size() + Relay.gruppen().size()) * 20 + 30);
         int y = z.y + z.h - h - 4;
         // Tippen neben das Blatt schließt es
         z.klickbar(z.x, z.y + 30, z.b, y - z.y - 30, abbrechen);
@@ -33,6 +33,13 @@ final class EmpfaengerWahl {
         z.text("Senden an …", x + 10, y + 8, 0xFF16191C);
         int ry = y + 22;
         zeile(z, x, ry, b, "Meine Story", story, null, null, () -> story = !story);
+        ry += 20;
+        // Pixelgram: eigener Weg mit Bildtext, deshalb kein Haken, sondern direkt weiter
+        z.kreis(x + 19, ry + 9, 7f, 0xFFE1306C);
+        z.textMitte("▣", x + 19, ry + 5, Farben.WEISS);
+        z.text("Als Pixelgram-Post", x + 32, ry + 5, 0xFF16191C);
+        z.textRechts("›", x + b - 10, ry + 5, 0xFF8E8E93);
+        z.klickbar(x, ry, b, 20, alsPost);
         ry += 20;
         for (Relay.Gruppe g : Relay.gruppen()) {
             if (ry + 20 > y + h - 28) {

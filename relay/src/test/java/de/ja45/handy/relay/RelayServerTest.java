@@ -447,4 +447,27 @@ class RelayServerTest {
         a.senden("{\"t\":\"anruf_ende\",\"id\":\"vid1\"}");
         assertEquals("aufgelegt", b.warte("anruf_ende").get("grund").getAsString());
     }
+
+    @Test
+    void pixelgramEndeZuEnde() throws Exception {
+        long bis = System.currentTimeMillis() + 5000;
+        while (!server.pixelgramBereit() && System.currentTimeMillis() < bis) {
+            Thread.sleep(20);
+        }
+        assertTrue(server.pixelgramBereit());
+        Client a = new Client("PA");
+        Client b = new Client("PB");
+        String png = java.util.Base64.getEncoder().encodeToString(new byte[] {(byte) 0x89, 'P', 'N', 'G', 13, 10, 26, 10, 1, 2});
+        a.senden("{\"t\":\"pg_post\",\"id\":\"pgtest000001\",\"bild\":\"" + png + "\",\"text\":\"Hallo Welt\"}");
+        JsonObject p = b.warte("pg_post").getAsJsonObject("post");
+        assertEquals("PA", p.get("von").getAsString(), "auch ohne Freundschaft sichtbar");
+        b.senden("{\"t\":\"pg_like\",\"id\":\"pgtest000001\",\"an\":true}");
+        JsonObject m = a.warte("pg_mitteilung");
+        assertEquals("PB", m.get("von").getAsString());
+        b.senden("{\"t\":\"pg_bild\",\"id\":\"pgtest000001\"}");
+        assertEquals(png, b.warte("pg_bild").get("bild").getAsString());
+        b.senden("{\"t\":\"pg_profil\",\"name\":\"pb\"}");
+        assertEquals("PB", b.warte("pg_profil").get("name").getAsString(), "eigenes Profil gibt es immer");
+        assertTrue(Files.exists(ordner.resolve("pixelgram").resolve("pixelgram.json")), "ohne Supabase lokal gespeichert");
+    }
 }

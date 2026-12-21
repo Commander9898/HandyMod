@@ -22,8 +22,13 @@ public final class Rollbereich {
     private boolean ansEnde;
 
     public int beginnen(Zeichner z, int oben) {
+        return beginnen(z, oben, z.y + z.h - 6);
+    }
+
+    /** Wie {@link #beginnen(Zeichner, int)}, aber mit eigener Unterkante (z. B. über einer Leiste unten). */
+    public int beginnen(Zeichner z, int oben, int unten) {
         this.oben = oben;
-        this.unten = z.y + z.h - 6;
+        this.unten = unten;
         float faktor = 1f - (float) Math.exp(-20f * 0.016f);
         aktuell += (ziel - aktuell) * faktor;
         if (Math.abs(ziel - aktuell) < 0.3f) {

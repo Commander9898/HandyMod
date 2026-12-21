@@ -37,9 +37,27 @@ Handy → Messenger → oben links auf dein Bitmoji → Server: `ws://<adresse>:
   10 Minuten ohne Aktualisierung.
 - Ohne `wss://` sind die Nachrichten auf dem Weg nicht verschlüsselt. Wer den Relay betreibt, kann Nachrichten lesen.
 
+## Pixelgram (Posts für alle) dauerhaft speichern – Supabase
+
+Pixelgram-Posts, Likes, Kommentare und Profile sieht **jeder**, der mit demselben Relay verbunden ist. Ohne weitere
+Einstellung speichert der Relay sie im Ordner `relay-daten/pixelgram`. **Bei Render ist dieser Ordner nach jedem
+Neustart leer** – dafür gibt es Supabase (kostenlos):
+
+1. In Supabase dein Projekt öffnen → **SQL Editor** → **New query** → den Inhalt von `relay/supabase-pixelgram.sql`
+   einfügen → **Run**. (Legt die Tabellen und den privaten Bild-Speicher „pixelgram“ an. Mehrfach ausführen schadet nicht.)
+2. In Supabase → **Project Settings → API Keys**: die **Project URL** und einen **Secret key** (`sb_secret_…`,
+   früher „service_role“) kopieren. Den Secret key niemals in die Mod oder auf GitHub schreiben!
+3. Bei Render → dein Dienst `handymod-relay` → **Environment** → zwei Variablen anlegen:
+   - `SUPABASE_URL` = die Project URL (z. B. `https://abcd.supabase.co`)
+   - `SUPABASE_KEY` = der Secret key
+   - optional `HANDY_ADMINS` = deine Minecraft-Namen, Komma-getrennt – die dürfen jeden Post und Kommentar löschen
+4. Speichern – Render startet den Relay neu. Im Log steht dann `Pixelgram geladen: Supabase (…)`.
+
+Gemeldete Posts: Melden drei verschiedene Spieler einen Post, wird er für alle außer dem Autor ausgeblendet.
+
 ## Versionen
 
-Gruppenchats, Sprachnachrichten und Anrufe brauchen den Relay **ab 0.6**. Ältere Relays funktionieren weiter für Chat, Snaps
+Pixelgram braucht den Relay **ab 0.14** (Protokoll 6). Gruppenchats, Sprachnachrichten und Anrufe brauchen den Relay **ab 0.6**. Ältere Relays funktionieren weiter für Chat, Snaps
 und Storys; die Mod meldet dann „Server veraltet“. Ein Anruf braucht etwa 8 KB/s pro Richtung.
 
 ## Optionen
