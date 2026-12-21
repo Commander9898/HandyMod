@@ -93,24 +93,24 @@ public final class AnrufSeite implements Seite {
         z.rechteck(z.x, z.y, z.b, z.h, 0xFF000000);
         boolean klingelt = st == Anrufe.Zustand.KLINGELT;
         if (st == Anrufe.Zustand.VERBUNDEN) {
-            var tex = Video.gegenueberTextur();
-            if (tex != null && Video.gegenueberAktiv() && Anrufe.gegenueberKamera()) {
-                vollbild(z, tex, Video.texturBreite(), Video.texturHoehe(), z.x, z.y, z.b, z.h);
+            // Groß: der andere – oder, nach Antippen des kleinen Bildes, du selbst (wie bei WhatsApp/FaceTime)
+            if (getauscht) {
+                eigeneFlaeche(z, z.x, z.y, z.b, z.h, true);
             } else {
-                avatar(z, f, Anrufe.gegenueberKamera() ? "Verbinde Video …" : mit + " hat die Kamera aus");
+                gegenueberFlaeche(z, f, mit, z.x, z.y, z.b, z.h, true);
             }
-            // eigenes Bild klein oben rechts
+            // Klein oben rechts – antippen tauscht
             int pb = Math.max(36, z.b / 4);
             int ph = Math.round(pb / Video.VERHAELTNIS);
             int px = z.x + z.b - pb - 8;
             int py = z.y + 20;
             z.rechteck(px - 1, py - 1, pb + 2, ph + 2, 0xC0FFFFFF);
-            if (Anrufe.eigeneKamera()) {
-                eigenesBild(z, px, py, pb, ph);
+            if (getauscht) {
+                gegenueberFlaeche(z, f, mit, px, py, pb, ph, false);
             } else {
-                z.rechteck(px, py, pb, ph, 0xFF2C2C2E);
-                z.textKleinMitte("Kamera aus", px + pb / 2, py + ph / 2 - 2, 0.6f, 0xFFB0B8C4);
+                eigeneFlaeche(z, px, py, pb, ph, false);
             }
+            z.klickbar(px - 2, py - 2, pb + 4, ph + 4, () -> getauscht = !getauscht);
             // Name und Zeit oben links
             String kopf = (mit == null ? "" : mit) + " · " + zeit(Anrufe.dauerMs())
                     + (Video.gegenueberAktiv() ? " · " + Video.empfangFps() + " B/s" : "");
@@ -151,6 +151,36 @@ public final class AnrufSeite implements Seite {
         }
     }
 
+    private boolean getauscht;
+
+    /** Für Tests. */
+    public boolean getauscht() {
+        return getauscht;
+    }
+
+    private static void gegenueberFlaeche(Zeichner z, Freund f, String mit, int x, int y, int b, int h, boolean gross) {
+        var tex = Video.gegenueberTextur();
+        if (tex != null && Video.gegenueberAktiv() && Anrufe.gegenueberKamera()) {
+            vollbild(z, tex, Video.texturBreite(), Video.texturHoehe(), x, y, b, h);
+        } else if (gross) {
+            avatar(z, f, Anrufe.gegenueberKamera() ? "Verbinde Video …" : mit + " hat die Kamera aus");
+        } else {
+            z.rechteck(x, y, b, h, 0xFF2C2C2E);
+            int g = Math.min(b - 8, 22);
+            Bitmoji.kopf(z, f == null ? null : f.uuid(), f == null ? null : f.skin(), x + (b - g) / 2, y + h / 2 - g / 2 - 4, g, 0xFF3A3A3C);
+            z.textKleinMitte(Anrufe.gegenueberKamera() ? "…" : "Kamera aus", x + b / 2, y + h / 2 + g / 2, 0.55f, 0xFFB0B8C4);
+        }
+    }
+
+    private static void eigeneFlaeche(Zeichner z, int x, int y, int b, int h, boolean gross) {
+        if (Anrufe.eigeneKamera()) {
+            eigenesBild(z, x, y, b, h);
+        } else {
+            z.rechteck(x, y, b, h, gross ? 0xFF1C1C1E : 0xFF2C2C2E);
+            z.textKleinMitte("Kamera aus", x + b / 2, y + h / 2 - 2, gross ? 1f : 0.6f, 0xFFB0B8C4);
+        }
+    }
+
     private static void avatar(Zeichner z, Freund f, String text) {
         for (int i = 0; i < z.h; i += 4) {
             z.rechteck(z.x, z.y + i, z.b, Math.min(4, z.h - i), mischen(0xFF1E2A38, 0xFF0B0F14, i / (float) z.h));
@@ -164,7 +194,7 @@ public final class AnrufSeite implements Seite {
     }
 
     /** Bild so zeichnen, dass es die Fläche ganz füllt (Ränder werden abgeschnitten). */
-    private static void vollbild(Zeichner z, net.minecraft.resources.Identifier tex, int tb, int th, int x, int y, int b, int h) {
+    static void vollbild(Zeichner z, net.minecraft.resources.Identifier tex, int tb, int th, int x, int y, int b, int h) {
         float zielV = b / (float) h;
         float quelleV = tb / (float) th;
         float u0 = 0;
@@ -182,7 +212,7 @@ public final class AnrufSeite implements Seite {
     }
 
     /** Eigenes Kamerabild (Selfie gespiegelt, wie man es von Handys kennt). */
-    private static void eigenesBild(Zeichner z, int x, int y, int b, int h) {
+    static void eigenesBild(Zeichner z, int x, int y, int b, int h) {
         de.ja45.handy.erweiterung.kamera.KameraLive.sichtbar(Video.VERHAELTNIS);
         var bild = de.ja45.handy.erweiterung.kamera.KameraLive.sucherBild();
         int[] a = de.ja45.handy.erweiterung.kamera.KameraLive.ausschnitt();
@@ -221,7 +251,7 @@ public final class AnrufSeite implements Seite {
         z.g.nextStratum();
     }
 
-    private static void kleinerKnopf(Zeichner z, int cx, int y, int farbe, String text, Runnable aktion) {
+    static void kleinerKnopf(Zeichner z, int cx, int y, int farbe, String text, Runnable aktion) {
         z.kreis(cx, y + 12, 12f, farbe);
         int f = farbe == 0xFFFFFFFF ? 0xFF000000 : Farben.WEISS;
         switch (text) {
@@ -242,7 +272,7 @@ public final class AnrufSeite implements Seite {
         z.klickbar(cx - 14, y - 2, 28, 28, aktion);
     }
 
-    private static void knopf(Zeichner z, int cx, int y, int farbe, String text, Runnable aktion) {
+    static void knopf(Zeichner z, int cx, int y, int farbe, String text, Runnable aktion) {
         z.kreis(cx, y + 14, 15f, farbe);
         int textFarbe = farbe == 0xFFFFFFFF ? 0xFF000000 : Farben.WEISS;
         switch (text) {

@@ -64,6 +64,18 @@ class RelayServerTest {
             ws.sendText(json, true).join();
         }
 
+        JsonObject warte(String typ, java.util.function.Predicate<JsonObject> passt) throws InterruptedException {
+            long ende = System.currentTimeMillis() + 5000;
+            while (System.currentTimeMillis() < ende) {
+                JsonObject o = ein.poll(ende - System.currentTimeMillis(), TimeUnit.MILLISECONDS);
+                if (o != null && typ.equals(o.get("t").getAsString()) && passt.test(o)) {
+                    return o;
+                }
+            }
+            fail("Keine passende Nachricht vom Typ " + typ);
+            return null;
+        }
+
         JsonObject warte(String typ) throws InterruptedException {
             long ende = System.currentTimeMillis() + 5000;
             while (System.currentTimeMillis() < ende) {
@@ -140,6 +152,66 @@ class RelayServerTest {
         server = new RelayServer(0, ordner, true);
         server.starten();
         assertEquals(vorher, server.instanzFuerTest(), "gleiche Daten → gleiche Instanz");
+    }
+
+    @Test
+    void gruppenanruf() throws Exception {
+        Client a = new Client("CA");
+        Client b = new Client("CB");
+        Client c = new Client("CC");
+        Client x = new Client("CX");
+        befreunden(a, "CB", b, "CA");
+        befreunden(a, "CC", c, "CA");
+        a.senden("{\"t\":\"gruppe_neu\",\"name\":\"Crew\",\"mitglieder\":[\"CB\",\"CC\"]}");
+        String g = b.warte("gruppen").getAsJsonArray("liste").get(0).getAsJsonObject().get("id").getAsString();
+        c.warte("gruppen");
+        // Fremder darf nicht anrufen
+        x.senden("{\"t\":\"gruppenanruf_start\",\"gruppe\":\"" + g + "\",\"id\":\"fremd1\"}");
+        assertTrue(x.warte("fehler").get("text").getAsString().contains("nicht in dieser Gruppe"));
+        // A startet einen Videoanruf → B und C klingeln
+        a.senden("{\"t\":\"gruppenanruf_start\",\"gruppe\":\"" + g + "\",\"id\":\"ganruf01\",\"video\":true}");
+        JsonObject k = b.warte("gruppenanruf");
+        assertEquals("CA", k.get("von").getAsString());
+        assertEquals("Crew", k.get("name").getAsString());
+        assertTrue(k.get("video").getAsBoolean());
+        c.warte("gruppenanruf");
+        // B tritt bei → alle sehen 2 Teilnehmer
+        b.senden("{\"t\":\"gruppenanruf_beitreten\",\"id\":\"ganruf01\"}");
+        JsonObject st = c.warte("gruppenanruf_stand", o -> o.getAsJsonArray("teilnehmer").size() == 2);
+        assertEquals(g, st.get("gruppe").getAsString());
+        // Audio von A geht an B (mit Absender), nicht an C (nicht drin)
+        a.senden("{\"t\":\"audio\",\"id\":\"ganruf01\",\"d\":\"AAAA\"}");
+        JsonObject au = b.warte("audio");
+        assertEquals("CA", au.get("von").getAsString());
+        // C startet auch „einen Anruf“ → landet im laufenden
+        c.senden("{\"t\":\"gruppenanruf_start\",\"gruppe\":\"" + g + "\",\"id\":\"ganruf02\"}");
+        JsonObject st3 = a.warte("gruppenanruf_stand", o -> o.getAsJsonArray("teilnehmer").size() == 3);
+        assertEquals("ganruf01", st3.get("id").getAsString());
+        // Video von C an A und B
+        c.senden("{\"t\":\"video\",\"id\":\"ganruf01\",\"d\":\"BBBB\"}");
+        assertEquals("CC", a.warte("video").get("von").getAsString());
+        assertEquals("CC", b.warte("video").get("von").getAsString());
+        // Kamera aus / stumm wird im Stand gemeldet
+        b.senden("{\"t\":\"gruppenanruf_stumm\",\"id\":\"ganruf01\",\"an\":true}");
+        assertNotNull(a.warte("gruppenanruf_stand", o -> {
+            for (var e : o.getAsJsonArray("teilnehmer")) {
+                if (e.getAsJsonObject().get("name").getAsString().equals("CB") && e.getAsJsonObject().get("stumm").getAsBoolean()) {
+                    return true;
+                }
+            }
+            return false;
+        }));
+        // 1:1-Anruf an jemanden im Gruppenanruf: besetzt
+        Client d = new Client("CD");
+        befreunden(d, "CA", a, "CD");
+        d.senden("{\"t\":\"anruf\",\"an\":\"CA\",\"id\":\"einzel1\"}");
+        assertEquals("besetzt", d.warte("anruf_ende").get("grund").getAsString());
+        // B legt auf (Verbindung weg), A und C verlassen → vorbei
+        b.zu();
+        a.warte("gruppenanruf_stand", o -> o.getAsJsonArray("teilnehmer").size() == 2);
+        a.senden("{\"t\":\"gruppenanruf_verlassen\",\"id\":\"ganruf01\"}");
+        c.senden("{\"t\":\"gruppenanruf_verlassen\",\"id\":\"ganruf01\"}");
+        assertEquals("vorbei", a.warte("gruppenanruf_ende", o -> "vorbei".equals(o.get("grund").getAsString())).get("grund").getAsString());
     }
 
     @Test

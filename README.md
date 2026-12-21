@@ -85,6 +85,23 @@ Pushes ohne neue Version werden nur gebaut und getestet; die JAR liegt dann als 
 
 - Bei vielen Apps lässt sich der Startbildschirm mit dem Mausrad scrollen (auch im Inventar). Rechts zeigt ein Balken die Position, unten/oben blättert ein kleiner Pfeil eine Seite weiter.
 
+## Gruppenanrufe, Bildtausch und Audio-Einstellungen (0.13.0)
+**Gruppenanrufe** (wie WhatsApp, Snapchat und Discord): Im Gruppenchat oben auf Telefon oder Kamera tippen.
+- Alle anderen Mitglieder klingeln (auch als Pop-up oben rechts, wenn das Handy zu ist). Bis zu 8 Leute.
+- Kacheln für alle: Kamerabild oder Kopf, **grüner Rand beim Sprechen**, rotes Mikro-Symbol bei Stumm.
+  Eine Kachel antippen holt sie groß (die anderen klein darunter), nochmal antippen zurück zum Raster.
+- Unten: Stumm, Kamera an/aus, Kamera drehen, Auflegen. Bei vielen Leuten werden die Bilder automatisch kleiner.
+- Wer auflegt, kann im Gruppenchat über **„Beitreten“** jederzeit wieder rein; der Anruf endet, wenn alle weg sind.
+- Grüne Pille, Sperrbildschirm und Mitteilungszentrale führen auch zum Gruppenanruf zurück.
+- Braucht den aktuellen Messenger-Server (Protokoll 5).
+
+**Videoanruf (FaceTime):** Das kleine Bild oben rechts antippen tauscht groß und klein – nochmal tippen tauscht zurück.
+
+**Handy-Einstellungen › Audio & Mikrofon:**
+- Mikrofon und Ausgabe (Lautsprecher/Kopfhörer) auswählen; „Standard (System)“ nimmt das Gerät von Windows.
+- Mikrofon-Lautstärke 0–200 % mit „Mikrofon testen“ (Pegelbalken).
+- Lautstärke jedes Spielers einzeln (0–200 %) – gilt in Anrufen, Gruppenanrufen und bei Sprachnachrichten, nur bei dir.
+
 ## Kontakte, Gruppen und Nachrichten bleiben (0.12.0)
 Der kostenlose Messenger-Server bei Render verliert bei jedem Neustart seine Daten – und neu gestartet wurde er bei jedem
 Mod-Update (und nach längerer Pause). Darum waren Kontakte und Gruppen weg, und mit ihnen verschwanden die Chats aus der Liste.

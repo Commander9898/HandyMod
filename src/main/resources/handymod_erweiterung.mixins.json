@@ -33,7 +33,8 @@
     "VisualsWetterMixin",
     "VisualsHimmelMixin",
     "VisualsTabMixin",
-    "VisualsTotemMixin"
+    "VisualsTotemMixin",
+    "EinstellungenSeiteMixin"
   ],
   "injectors": {
     "defaultRequire": 1

@@ -112,6 +112,12 @@ public final class Sprachnachrichten {
     }
 
     public static void abspielen(String id, Path datei) {
+        abspielen(id, datei, null);
+    }
+
+    /** Abspielen mit der Lautstärke, die für den Sprecher eingestellt ist. */
+    public static void abspielen(String id, Path datei, String sprecher) {
+        float faktor = de.ja45.handy.erweiterung.messenger.ton.TonEinstellungen.spielerFaktor(sprecher);
         if (spielt(id)) {
             wiedergabe.stopp();
             spieltId = null;
@@ -127,7 +133,7 @@ public final class Sprachnachrichten {
             int blockBytes = Ton.BLOCK / 2;
             for (int i = 0; i < d.length; i += blockBytes) {
                 byte[] teil = java.util.Arrays.copyOfRange(d, i, Math.min(d.length, i + blockBytes));
-                w.einreihenWartend(dek.dekodieren(teil));
+                w.einreihenWartend(de.ja45.handy.erweiterung.messenger.ton.TonEinstellungen.verstaerken(dek.dekodieren(teil), faktor));
             }
             w.fertig();
             wiedergabe = w;

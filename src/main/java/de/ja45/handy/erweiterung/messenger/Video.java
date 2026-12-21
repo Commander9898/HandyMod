@@ -56,8 +56,18 @@ public final class Video {
     private Video() {
     }
 
+    private static volatile int grenze = -1;
+
+    /** Höchste Stufe (z. B. im großen Gruppenanruf); -1 = keine Grenze. */
+    static void stufeGrenze(int g) {
+        grenze = g;
+    }
+
     static int[] stufe() {
         int q = Relay.daten() == null ? 1 : Relay.daten().videoQualitaet;
+        if (grenze >= 0) {
+            q = Math.min(q, grenze);
+        }
         return STUFEN[Math.max(0, Math.min(STUFEN.length - 1, q))];
     }
 

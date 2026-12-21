@@ -74,7 +74,7 @@ public final class Ton {
                 if (testMikrofon != null) {
                     long naechster = System.nanoTime();
                     while (a.laeuft) {
-                        block.accept(testMikrofon.get());
+                        block.accept(TonEinstellungen.verstaerken(testMikrofon.get(), TonEinstellungen.mikrofonFaktor()));
                         naechster += 60_000_000L;
                         long warte = naechster - System.nanoTime();
                         if (warte > 0) {
@@ -86,9 +86,16 @@ public final class Ton {
                 AudioFormat fmt = null;
                 TargetDataLine l = null;
                 Exception letzter = null;
+                javax.sound.sampled.Mixer gewaehlt = TonEinstellungen.mixer(TonEinstellungen.daten().mikrofon);
+                for (int versuch = 0; versuch < 2 && l == null; versuch++) {
+                    javax.sound.sampled.Mixer m = versuch == 0 ? gewaehlt : null;
+                    if (versuch == 0 && m == null) {
+                        continue;
+                    }
                 for (AudioFormat f : FORMATE) {
                     try {
-                        l = (TargetDataLine) AudioSystem.getLine(new DataLine.Info(TargetDataLine.class, f));
+                        DataLine.Info info = new DataLine.Info(TargetDataLine.class, f);
+                        l = (TargetDataLine) (m != null ? m.getLine(info) : AudioSystem.getLine(info));
                         l.open(f, Umrechnen.bytesProBlock(f) * 4);
                         fmt = f;
                         break;
@@ -96,6 +103,7 @@ public final class Ton {
                         letzter = e;
                         l = null;
                     }
+                }
                 }
                 if (l == null) {
                     throw letzter != null ? letzter : new IllegalStateException("kein Format");
@@ -115,7 +123,8 @@ public final class Ton {
                     if (n < puffer.length) {
                         break;
                     }
-                    block.accept(Umrechnen.zuBlock(puffer, Math.round(fmt.getSampleRate()), fmt.getChannels()));
+                    block.accept(TonEinstellungen.verstaerken(Umrechnen.zuBlock(puffer, Math.round(fmt.getSampleRate()), fmt.getChannels()),
+                            TonEinstellungen.mikrofonFaktor()));
                 }
             } catch (Exception e) {
                 a.fehler = "Kein Mikrofon gefunden oder Zugriff verweigert.";
@@ -185,15 +194,23 @@ public final class Ton {
                 AudioFormat fmt = FORMAT;
                 if (testLautsprecher == null) {
                     Exception letzter = null;
-                    for (AudioFormat f : FORMATE) {
-                        try {
-                            l = (SourceDataLine) AudioSystem.getLine(new DataLine.Info(SourceDataLine.class, f));
-                            l.open(f, Umrechnen.bytesProBlock(f) * 6);
-                            fmt = f;
-                            break;
-                        } catch (Exception e) {
-                            letzter = e;
-                            l = null;
+                    javax.sound.sampled.Mixer gewaehlt = TonEinstellungen.mixer(TonEinstellungen.daten().ausgabe);
+                    for (int versuch = 0; versuch < 2 && l == null; versuch++) {
+                        javax.sound.sampled.Mixer m = versuch == 0 ? gewaehlt : null;
+                        if (versuch == 0 && m == null) {
+                            continue;
+                        }
+                        for (AudioFormat f : FORMATE) {
+                            try {
+                                DataLine.Info info = new DataLine.Info(SourceDataLine.class, f);
+                                l = (SourceDataLine) (m != null ? m.getLine(info) : AudioSystem.getLine(info));
+                                l.open(f, Umrechnen.bytesProBlock(f) * 6);
+                                fmt = f;
+                                break;
+                            } catch (Exception e) {
+                                letzter = e;
+                                l = null;
+                            }
                         }
                     }
                     if (l == null) {

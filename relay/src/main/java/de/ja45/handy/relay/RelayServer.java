@@ -30,8 +30,10 @@ import java.util.regex.Pattern;
  * Start: {@code java -jar handymod-relay.jar [--port 25580] [--daten ./relay-daten] [--offline]}
  */
 public final class RelayServer {
-    /** 3: Videoanrufe (FaceTime) mit Video-Bildern. */
-    static final int PROTOKOLL = 4;
+    /** 3: Videoanrufe (FaceTime) mit Video-Bildern. 4: Wiederherstellung. 5: Gruppenanrufe. */
+    static final int PROTOKOLL = 5;
+    /** Höchstens so viele Leute gleichzeitig in einem Gruppenanruf. */
+    static final int MAX_GRUPPENANRUF = 8;
     static final int MAX_VIDEO_BILD = 200_000; // Base64-Zeichen eines JPEG-Bildes
     static final int MAX_TEXT = 1000;
     static final int MAX_BILD = 2_500_000; // Base64-Zeichen (~1,8 MB PNG)
@@ -299,7 +301,11 @@ public final class RelayServer {
             return;
         }
         if (s.anruf != null) {
-            anrufEnde(s.anruf, "verbindung");
+            if (gruppenAnrufe.containsKey(s.anruf)) {
+                gruppenAnrufVerlassen(s, s.anruf);
+            } else {
+                anrufEnde(s.anruf, "verbindung");
+            }
         }
         boolean warAktuell = online.remove(s.uuid, s);
         if (warAktuell) {
@@ -365,9 +371,26 @@ public final class RelayServer {
             case "anruf" -> anruf(s, str(o, "an"), str(o, "id"), o.has("video") && o.get("video").getAsBoolean());
             case "anruf_annehmen" -> anrufAnnehmen(s, str(o, "id"));
             case "anruf_ablehnen", "anruf_ende" -> anrufEnde(str(o, "id"), t.equals("anruf_ablehnen") ? "abgelehnt" : "aufgelegt");
-            case "audio" -> audio(s, o);
-            case "video" -> video(s, o);
-            case "video_status" -> videoStatus(s, o);
+            case "audio" -> {
+                if (!gruppenAudio(s, o)) {
+                    audio(s, o);
+                }
+            }
+            case "video" -> {
+                if (!gruppenVideo(s, o)) {
+                    video(s, o);
+                }
+            }
+            case "video_status" -> {
+                if (!gruppenStatus(s, o)) {
+                    videoStatus(s, o);
+                }
+            }
+            case "gruppenanruf_start" -> gruppenAnrufStart(s, str(o, "gruppe"), str(o, "id"), o.has("video") && o.get("video").getAsBoolean());
+            case "gruppenanruf_beitreten" -> gruppenAnrufBeitreten(s, str(o, "id"));
+            case "gruppenanruf_verlassen" -> gruppenAnrufVerlassen(s, str(o, "id"));
+            case "gruppenanruf_ablehnen" -> { }
+            case "gruppenanruf_stumm" -> gruppenStumm(s, o);
             case "beobachten" -> beobachten(s, o);
             default -> fehler(s, "Unbekannt: " + t);
         }
@@ -1239,6 +1262,294 @@ public final class RelayServer {
         f.addProperty("id", id);
         f.addProperty("an", o.get("an").getAsBoolean());
         anderer.senden(f);
+    }
+
+    // ------------------------------------------------------------------ Gruppenanrufe
+
+    private static final class GruppenAnruf {
+        final String id;
+        final String gruppe;
+        final boolean video;
+        final long start = System.currentTimeMillis();
+        /** Teilnehmer in Beitrittsreihenfolge (UUID → Sitzung). */
+        final Map<String, Sitzung> drin = new java.util.LinkedHashMap<>();
+        final Map<String, Boolean> kamera = new java.util.HashMap<>();
+        final Map<String, Boolean> stumm = new java.util.HashMap<>();
+        String von;
+
+        GruppenAnruf(String id, String gruppe, boolean video) {
+            this.id = id;
+            this.gruppe = gruppe;
+            this.video = video;
+        }
+    }
+
+    private final Map<String, GruppenAnruf> gruppenAnrufe = new ConcurrentHashMap<>();
+
+    private GruppenAnruf laufenderInGruppe(String gruppe) {
+        for (GruppenAnruf g : gruppenAnrufe.values()) {
+            if (g.gruppe.equals(gruppe)) {
+                return g;
+            }
+        }
+        return null;
+    }
+
+    /** Anruf in einer Gruppe starten – läuft dort schon einer, tritt man ihm bei (wie bei WhatsApp/Discord). */
+    private void gruppenAnrufStart(Sitzung s, String gruppe, String id, boolean video) {
+        if (gruppe == null || id == null || !id.matches("[A-Za-z0-9_-]{4,64}") || anrufe.containsKey(id) || gruppenAnrufe.containsKey(id)) {
+            return;
+        }
+        Speicher.Gruppe g;
+        synchronized (this) {
+            g = speicher.gruppe(gruppe);
+            if (g == null || !g.mitglieder.contains(s.uuid)) {
+                fehler(s, "Du bist nicht in dieser Gruppe.");
+                return;
+            }
+        }
+        if (s.anruf != null) {
+            JsonObject e = obj("gruppenanruf_ende");
+            e.addProperty("id", id);
+            e.addProperty("grund", "besetzt");
+            s.senden(e);
+            return;
+        }
+        GruppenAnruf a;
+        boolean neu;
+        synchronized (gruppenAnrufe) {
+            a = laufenderInGruppe(gruppe);
+            neu = a == null;
+            if (neu) {
+                a = new GruppenAnruf(id, gruppe, video);
+                a.von = s.name;
+                gruppenAnrufe.put(id, a);
+            }
+        }
+        if (!neu) {
+            gruppenAnrufBeitreten(s, a.id);
+            return;
+        }
+        synchronized (a) {
+            a.drin.put(s.uuid, s);
+            a.kamera.put(s.uuid, video);
+            s.anruf = a.id;
+        }
+        // Alle anderen Mitglieder klingeln lassen
+        List<String> mitglieder;
+        synchronized (this) {
+            mitglieder = new ArrayList<>(g.mitglieder);
+        }
+        for (String u : mitglieder) {
+            Sitzung m = online.get(u);
+            if (m == null || m == s || m.anruf != null) {
+                continue;
+            }
+            JsonObject k = obj("gruppenanruf");
+            k.addProperty("id", a.id);
+            k.addProperty("gruppe", g.id);
+            k.addProperty("name", g.name);
+            k.addProperty("von", s.name);
+            if (video) {
+                k.addProperty("video", true);
+            }
+            m.senden(k);
+        }
+        stand(a);
+    }
+
+    private void gruppenAnrufBeitreten(Sitzung s, String id) {
+        GruppenAnruf a = id == null ? null : gruppenAnrufe.get(id);
+        if (a == null) {
+            JsonObject e = obj("gruppenanruf_ende");
+            e.addProperty("id", id == null ? "" : id);
+            e.addProperty("grund", "vorbei");
+            s.senden(e);
+            return;
+        }
+        synchronized (this) {
+            Speicher.Gruppe g = speicher.gruppe(a.gruppe);
+            if (g == null || !g.mitglieder.contains(s.uuid)) {
+                return;
+            }
+        }
+        if (s.anruf != null && !s.anruf.equals(a.id)) {
+            fehler(s, "Du bist schon in einem Anruf.");
+            return;
+        }
+        synchronized (a) {
+            if (a.drin.size() >= MAX_GRUPPENANRUF && !a.drin.containsKey(s.uuid)) {
+                JsonObject e = obj("gruppenanruf_ende");
+                e.addProperty("id", a.id);
+                e.addProperty("grund", "voll");
+                s.senden(e);
+                return;
+            }
+            a.drin.put(s.uuid, s);
+            a.kamera.putIfAbsent(s.uuid, a.video);
+            s.anruf = a.id;
+        }
+        stand(a);
+    }
+
+    private void gruppenAnrufVerlassen(Sitzung s, String id) {
+        GruppenAnruf a = id == null ? null : gruppenAnrufe.get(id);
+        if (a == null) {
+            return;
+        }
+        boolean leer;
+        synchronized (a) {
+            if (a.drin.remove(s.uuid) == null) {
+                return;
+            }
+            a.kamera.remove(s.uuid);
+            a.stumm.remove(s.uuid);
+            leer = a.drin.isEmpty();
+        }
+        if (id.equals(s.anruf)) {
+            s.anruf = null;
+        }
+        JsonObject e = obj("gruppenanruf_ende");
+        e.addProperty("id", id);
+        e.addProperty("grund", "verlassen");
+        s.senden(e);
+        if (leer) {
+            gruppenAnrufe.remove(id);
+            // Mitglieder, die noch klingeln oder das Banner sehen: vorbei
+            List<String> mitglieder;
+            synchronized (this) {
+                Speicher.Gruppe g = speicher.gruppe(a.gruppe);
+                mitglieder = g == null ? List.of() : new ArrayList<>(g.mitglieder);
+            }
+            JsonObject v = obj("gruppenanruf_ende");
+            v.addProperty("id", id);
+            v.addProperty("grund", "vorbei");
+            for (String u : mitglieder) {
+                senden(u, v);
+            }
+        } else {
+            stand(a);
+        }
+    }
+
+    /** Wer gerade drin ist – an alle Teilnehmer und alle Mitglieder der Gruppe (für „Anruf läuft · Beitreten“). */
+    private void stand(GruppenAnruf a) {
+        JsonObject o = obj("gruppenanruf_stand");
+        o.addProperty("id", a.id);
+        o.addProperty("gruppe", a.gruppe);
+        o.addProperty("video", a.video);
+        o.addProperty("seit", a.start);
+        JsonArray t = new JsonArray();
+        synchronized (a) {
+            for (Map.Entry<String, Sitzung> e : a.drin.entrySet()) {
+                JsonObject p = new JsonObject();
+                p.addProperty("name", e.getValue().name);
+                p.addProperty("uuid", e.getKey());
+                p.addProperty("kamera", a.kamera.getOrDefault(e.getKey(), false));
+                p.addProperty("stumm", a.stumm.getOrDefault(e.getKey(), false));
+                t.add(p);
+            }
+        }
+        o.add("teilnehmer", t);
+        List<String> mitglieder;
+        synchronized (this) {
+            Speicher.Gruppe g = speicher.gruppe(a.gruppe);
+            mitglieder = g == null ? List.of() : new ArrayList<>(g.mitglieder);
+        }
+        for (String u : mitglieder) {
+            senden(u, o);
+        }
+    }
+
+    private List<Sitzung> andere(GruppenAnruf a, Sitzung s) {
+        synchronized (a) {
+            if (!a.drin.containsKey(s.uuid)) {
+                return null;
+            }
+            List<Sitzung> l = new ArrayList<>();
+            for (Sitzung x : a.drin.values()) {
+                if (x != s) {
+                    l.add(x);
+                }
+            }
+            return l;
+        }
+    }
+
+    private boolean gruppenAudio(Sitzung s, JsonObject o) {
+        String id = str(o, "id");
+        GruppenAnruf a = id == null ? null : gruppenAnrufe.get(id);
+        if (a == null) {
+            return false;
+        }
+        String d = str(o, "d");
+        List<Sitzung> an = andere(a, s);
+        if (an == null || d == null || d.length() > 8000) {
+            return true;
+        }
+        JsonObject f = obj("audio");
+        f.addProperty("id", id);
+        f.addProperty("d", d);
+        f.addProperty("von", s.name);
+        for (Sitzung x : an) {
+            x.senden(f);
+        }
+        return true;
+    }
+
+    private boolean gruppenVideo(Sitzung s, JsonObject o) {
+        String id = str(o, "id");
+        GruppenAnruf a = id == null ? null : gruppenAnrufe.get(id);
+        if (a == null) {
+            return false;
+        }
+        String d = str(o, "d");
+        List<Sitzung> an = andere(a, s);
+        if (an == null || d == null || d.length() > MAX_VIDEO_BILD) {
+            return true;
+        }
+        JsonObject f = obj("video");
+        f.addProperty("id", id);
+        f.addProperty("d", d);
+        f.addProperty("von", s.name);
+        for (Sitzung x : an) {
+            x.sendenVideo(f);
+        }
+        return true;
+    }
+
+    private boolean gruppenStatus(Sitzung s, JsonObject o) {
+        String id = str(o, "id");
+        GruppenAnruf a = id == null ? null : gruppenAnrufe.get(id);
+        if (a == null) {
+            return false;
+        }
+        if (!o.has("an")) {
+            return true;
+        }
+        synchronized (a) {
+            if (!a.drin.containsKey(s.uuid)) {
+                return true;
+            }
+            a.kamera.put(s.uuid, o.get("an").getAsBoolean());
+        }
+        stand(a);
+        return true;
+    }
+
+    private void gruppenStumm(Sitzung s, JsonObject o) {
+        String id = str(o, "id");
+        GruppenAnruf a = id == null ? null : gruppenAnrufe.get(id);
+        if (a == null || !o.has("an")) {
+            return;
+        }
+        synchronized (a) {
+            if (!a.drin.containsKey(s.uuid)) {
+                return;
+            }
+            a.stumm.put(s.uuid, o.get("an").getAsBoolean());
+        }
+        stand(a);
     }
 
     // ------------------------------------------------------------------ Family Link

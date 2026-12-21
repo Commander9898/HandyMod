@@ -146,7 +146,7 @@ public final class Anrufe {
 
     /** Ruft an; {@code mitVideo} = FaceTime-Videoanruf. */
     public static void anrufen(String name, boolean mitVideo) {
-        if (zustand != Zustand.KEINER || !Relay.angemeldet()) {
+        if (zustand != Zustand.KEINER || GruppenAnruf.aktiv() || !Relay.angemeldet()) {
             meldung = !Relay.angemeldet() ? "Nicht mit dem Messenger-Server verbunden." : "Es läuft schon ein Anruf.";
             return;
         }
@@ -206,7 +206,7 @@ public final class Anrufe {
         String rid = Relay.str(o, "id");
         switch (t) {
             case "anruf" -> {
-                if (zustand != Zustand.KEINER) {
+                if (zustand != Zustand.KEINER || GruppenAnruf.aktiv()) {
                     JsonObject b = Relay.obj("anruf_ablehnen");
                     b.addProperty("id", rid);
                     Relay.senden(b);
@@ -302,6 +302,8 @@ public final class Anrufe {
             synchronized (Anrufe.class) {
                 s = dekodierer.dekodieren(k);
             }
+            s = de.ja45.handy.erweiterung.messenger.ton.TonEinstellungen.verstaerken(s,
+                    de.ja45.handy.erweiterung.messenger.ton.TonEinstellungen.spielerFaktor(mit));
             pegelAnderer = Ton.pegel(s);
             wiedergabe.einreihen(s);
         } catch (IllegalArgumentException ignored) {

@@ -302,14 +302,14 @@ public final class Zentrale {
 
     /** Grüne Pille oben, solange ein Anruf läuft und gerade eine andere Seite offen ist (wie beim iPhone). */
     private static void anrufPille(Zeichner z, HandyAnzeige handy) {
-        var st = de.ja45.handy.erweiterung.messenger.Anrufe.zustand();
-        if (st == de.ja45.handy.erweiterung.messenger.Anrufe.Zustand.KEINER
-                || handy.aktuelle() instanceof de.ja45.handy.erweiterung.messenger.AnrufSeite) {
+        if (!de.ja45.handy.erweiterung.messenger.AnrufRueckkehr.aktiv()
+                || handy.aktuelle() instanceof de.ja45.handy.erweiterung.messenger.AnrufSeite
+                || handy.aktuelle() instanceof de.ja45.handy.erweiterung.messenger.GruppenAnrufSeite) {
             return;
         }
-        String t = st == de.ja45.handy.erweiterung.messenger.Anrufe.Zustand.VERBUNDEN
-                ? de.ja45.handy.erweiterung.messenger.AnrufSeite.zeit(de.ja45.handy.erweiterung.messenger.Anrufe.dauerMs())
-                : st == de.ja45.handy.erweiterung.messenger.Anrufe.Zustand.KLINGELT ? de.ja45.handy.erweiterung.messenger.Anrufe.mit() : "…";
+        String t = de.ja45.handy.erweiterung.messenger.AnrufRueckkehr.verbunden()
+                ? de.ja45.handy.erweiterung.messenger.AnrufSeite.zeit(de.ja45.handy.erweiterung.messenger.AnrufRueckkehr.dauerMs())
+                : de.ja45.handy.erweiterung.messenger.AnrufRueckkehr.klingelt() ? de.ja45.handy.erweiterung.messenger.AnrufRueckkehr.titel() : "…";
         int w = z.font.width(t) + 20;
         z.rund(z.x + 4, z.y + 2, w, 11, 5.5f, 0xFF30D158);
         de.ja45.handy.erweiterung.musik.Symbole.telefon(z, z.x + 11, z.y + 7.5f, 7, 0xFFFFFFFF);
@@ -319,15 +319,8 @@ public final class Zentrale {
 
     /** Karte „Laufender Anruf“ (Sperrbildschirm und Mitteilungszentrale). Liefert das Ende. */
     private static int anrufKarte(Zeichner z, int x, int y, int b) {
-        var st = de.ja45.handy.erweiterung.messenger.Anrufe.zustand();
-        String mit = de.ja45.handy.erweiterung.messenger.Anrufe.mit();
-        boolean video = de.ja45.handy.erweiterung.messenger.Anrufe.video();
-        String zeile = switch (st) {
-            case VERBUNDEN -> (video ? "FaceTime · " : "Anruf · ")
-                    + de.ja45.handy.erweiterung.messenger.AnrufSeite.zeit(de.ja45.handy.erweiterung.messenger.Anrufe.dauerMs());
-            case KLINGELT -> video ? "FaceTime-Video eingehend" : "Ruft dich an";
-            default -> "Ruft an …";
-        };
+        String mit = de.ja45.handy.erweiterung.messenger.AnrufRueckkehr.titel();
+        String zeile = de.ja45.handy.erweiterung.messenger.AnrufRueckkehr.zeile();
         int h = 34;
         boolean ueber = z.ueber(x, y, b, h);
         z.rund(x, y, b, h, 9f, ueber ? 0xF038C060 : 0xE030A050);

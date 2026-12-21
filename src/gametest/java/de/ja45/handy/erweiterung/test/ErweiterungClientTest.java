@@ -142,6 +142,11 @@ public final class ErweiterungClientTest implements FabricClientGameTest {
                 bericht();
                 return;
             }
+            if (System.getenv("HANDY_NUR_AUDIO") != null) {
+                audioEinstellungenTest(ctx);
+                bericht();
+                return;
+            }
             if (System.getenv("HANDY_NUR_SERVERLISTE") != null) {
                 serverListeTest(ctx);
                 bericht();
@@ -922,6 +927,9 @@ public final class ErweiterungClientTest implements FabricClientGameTest {
 
             // 5o7) Server-Info: Spielerliste
             serverListeTest(ctx);
+
+            // 5o8) Audio-Einstellungen
+            audioEinstellungenTest(ctx);
 
             // 5p) Spaß-Apps
             spassTest(ctx, welt);
@@ -1796,6 +1804,271 @@ public final class ErweiterungClientTest implements FabricClientGameTest {
         ctx.waitTicks(2);
     }
 
+    /** Im FaceTime-Anruf: kleines Bild antippen tauscht groß/klein, nochmal tippen tauscht zurück. */
+    private void tauschTest(ClientGameTestContext ctx) {
+        String altBed = ctx.computeOnClient(mc -> HandyMod.einstellungen().bedienen);
+        var seite = ctx.computeOnClient(mc -> HandyMod.anzeige().aktuelle());
+        ctx.runOnClient(mc -> {
+            HandyMod.einstellungen().bedienen = "umschalten";
+            mc.setScreen(new de.ja45.handy.mod.ui.BedienScreen(HandyMod.anzeige()));
+        });
+        ctx.waitTicks(5);
+        float faktor = ctx.computeOnClient(mc -> ((de.ja45.handy.erweiterung.mixin.HandyAnzeigeZugriff) (Object) HandyMod.anzeige()).handyErweiterung$faktor());
+        float[] klein = flaechen(ctx).stream().filter(t -> t[2] < 70 * faktor && t[3] / t[2] > 1.55f && t[3] / t[2] < 2.0f)
+                .min(java.util.Comparator.comparingDouble((float[] t) -> t[1])).orElse(null);
+        if (klein != null) {
+            mausKlick(ctx, klein);
+        }
+        ctx.waitTicks(5);
+        boolean getauscht = seite instanceof de.ja45.handy.erweiterung.messenger.AnrufSeite a && a.getauscht();
+        ctx.takeScreenshot("snap_19c_facetime_getauscht");
+        pruefen("FaceTime: kleines Bild antippen macht dich groß", klein != null && getauscht);
+        if (klein != null) {
+            mausKlick(ctx, klein);
+        }
+        ctx.waitTicks(3);
+        pruefen("FaceTime: nochmal antippen tauscht zurück", seite instanceof de.ja45.handy.erweiterung.messenger.AnrufSeite a2 && !a2.getauscht());
+        ctx.runOnClient(mc -> {
+            mc.setScreen(null);
+            HandyMod.einstellungen().bedienen = altBed;
+        });
+        ctx.waitTicks(2);
+    }
+
+    private static String adpcmBlock(int hz, float lautstaerke) {
+        short[] s = new short[960];
+        for (int i = 0; i < 960; i++) {
+            s[i] = (short) (Math.sin(i * 2 * Math.PI * hz / 16000) * 9000 * lautstaerke);
+        }
+        return java.util.Base64.getEncoder().encodeToString(new de.ja45.handy.erweiterung.messenger.ton.Adpcm().kodieren(s, 960));
+    }
+
+    /** Gruppenanruf mit Max und Lena: Klingeln, Annehmen per Maus, Stimmen gemischt, Videokacheln, Fokus, Stumm, Lautstärke, Beitreten. */
+    private void gruppenAnrufTest(ClientGameTestContext ctx, String ich, TestFreund max, TestFreund lena, String gid) throws Exception {
+        java.util.concurrent.atomic.AtomicInteger bl = new java.util.concurrent.atomic.AtomicInteger();
+        java.util.concurrent.atomic.AtomicReference<Float> pg = new java.util.concurrent.atomic.AtomicReference<>(0f);
+        de.ja45.handy.erweiterung.messenger.ton.Ton.testLautsprecher = blk -> {
+            bl.incrementAndGet();
+            pg.set(Math.max(pg.get(), de.ja45.handy.erweiterung.messenger.ton.Ton.pegel(blk)));
+        };
+        String altBed = ctx.computeOnClient(mc -> HandyMod.einstellungen().bedienen);
+        ctx.runOnClient(mc -> {
+            HandyMod.anzeige().home();
+            HandyMod.einstellungen().bedienen = "umschalten";
+            mc.setScreen(new de.ja45.handy.mod.ui.BedienScreen(HandyMod.anzeige()));
+        });
+        max.senden("{\"t\":\"gruppenanruf_start\",\"gruppe\":\"" + gid + "\",\"id\":\"grpanruf01\",\"video\":true}");
+        ctx.waitTicks(20);
+        boolean klingelt = ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.messenger.GruppenAnruf.zustand()
+                == de.ja45.handy.erweiterung.messenger.GruppenAnruf.Zustand.KLINGELT
+                && "Bauteam".equals(de.ja45.handy.erweiterung.messenger.GruppenAnruf.gruppenName())
+                && "Max".equals(de.ja45.handy.erweiterung.messenger.GruppenAnruf.von()));
+        pruefen("Gruppenanruf: klingelt bei dir (Bauteam, von Max)", klingelt);
+        ctx.runOnClient(mc -> {
+            if (!(HandyMod.anzeige().aktuelle() instanceof de.ja45.handy.erweiterung.messenger.GruppenAnrufSeite)) {
+                HandyIntegration.oeffnen(new de.ja45.handy.erweiterung.messenger.GruppenAnrufSeite());
+            }
+        });
+        ctx.waitTicks(5);
+        ctx.takeScreenshot("grp_01_klingelt");
+        float faktor = ctx.computeOnClient(mc -> ((de.ja45.handy.erweiterung.mixin.HandyAnzeigeZugriff) (Object) HandyMod.anzeige()).handyErweiterung$faktor());
+        float[] annehmen = flaechen(ctx).stream().filter(t -> Math.abs(t[2] - 32 * faktor) < 1 && Math.abs(t[3] - 32 * faktor) < 1)
+                .max(java.util.Comparator.comparingDouble((float[] t) -> t[0])).orElse(null);
+        if (annehmen != null) {
+            mausKlick(ctx, annehmen);
+        }
+        ctx.waitTicks(10);
+        pruefen("Gruppenanruf: per Maus angenommen", ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.messenger.GruppenAnruf.zustand()
+                == de.ja45.handy.erweiterung.messenger.GruppenAnruf.Zustand.VERBUNDEN));
+        var st2 = max.warte("gruppenanruf_stand", o -> o.getAsJsonArray("teilnehmer").size() == 2);
+        pruefen("Gruppenanruf: Server meldet 2 Teilnehmer", st2 != null);
+        lena.senden("{\"t\":\"gruppenanruf_beitreten\",\"id\":\"grpanruf01\"}");
+        ctx.waitTicks(10);
+        String blau = de.ja45.handy.erweiterung.messenger.Video.testbild(0xFF2A6BE0);
+        String gruen = de.ja45.handy.erweiterung.messenger.Video.testbild(0xFF30C060);
+        String tonMax = adpcmBlock(440, 1f);
+        String tonLena = adpcmBlock(660, 1f);
+        bl.set(0);
+        pg.set(0f);
+        for (int i = 0; i < 25; i++) {
+            max.senden("{\"t\":\"audio\",\"id\":\"grpanruf01\",\"d\":\"" + tonMax + "\"}");
+            lena.senden("{\"t\":\"audio\",\"id\":\"grpanruf01\",\"d\":\"" + tonLena + "\"}");
+            if (i % 3 == 0) {
+                max.senden("{\"t\":\"video\",\"id\":\"grpanruf01\",\"d\":\"" + blau + "\"}");
+                lena.senden("{\"t\":\"video\",\"id\":\"grpanruf01\",\"d\":\"" + gruen + "\"}");
+            }
+            Thread.sleep(55);
+            ctx.waitTick();
+        }
+        ctx.waitTicks(10);
+        ergebnisZeile("Gruppenanruf: " + bl.get() + " gemischte Blöcke abgespielt, Spitzenpegel " + String.format("%.2f", pg.get()));
+        pruefen("Gruppenanruf: Stimmen von Max und Lena werden gemischt abgespielt", bl.get() >= 10 && pg.get() > 0.3f);
+        pruefen("Gruppenanruf: 2 andere Teilnehmer", ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.messenger.GruppenAnruf.andere().size()) == 2);
+        pruefen("Gruppenanruf: Videobilder von Max und Lena kommen an", ctx.computeOnClient(mc -> {
+            var a = de.ja45.handy.erweiterung.messenger.GruppenAnruf.kanal("Max");
+            var b = de.ja45.handy.erweiterung.messenger.GruppenAnruf.kanal("Lena");
+            return a != null && a.aktiv() && b != null && b.aktiv();
+        }));
+        var meinTon = max.warte("audio", o -> o.has("von") && ich.equals(o.get("von").getAsString()));
+        pruefen("Gruppenanruf: dein Mikrofon geht an die anderen", meinTon != null);
+        var meinBild = lena.warte("video", o -> o.has("von") && ich.equals(o.get("von").getAsString()));
+        pruefen("Gruppenanruf: dein Kamerabild geht an die anderen", meinBild != null);
+        lena.senden("{\"t\":\"gruppenanruf_stumm\",\"id\":\"grpanruf01\",\"an\":true}");
+        for (int i = 0; i < 6; i++) {
+            max.senden("{\"t\":\"video\",\"id\":\"grpanruf01\",\"d\":\"" + blau + "\"}");
+            lena.senden("{\"t\":\"video\",\"id\":\"grpanruf01\",\"d\":\"" + gruen + "\"}");
+            ctx.waitTicks(4);
+        }
+        pruefen("Gruppenanruf: Lena ist stumm (wird angezeigt)", ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.messenger.GruppenAnruf.andere()
+                .stream().anyMatch(t -> t.name().equals("Lena") && t.stumm())));
+        ctx.takeScreenshot("grp_02_raster");
+        // Max antippen → groß
+        var seite = ctx.computeOnClient(mc -> HandyMod.anzeige().aktuelle());
+        java.util.List<float[]> kacheln = flaechen(ctx).stream().filter(t -> t[3] > 60 * faktor && t[2] > 40 * faktor)
+                .sorted(java.util.Comparator.comparingDouble((float[] t) -> t[1]).thenComparingDouble(t -> t[0])).toList();
+        if (kacheln.size() >= 2) {
+            mausKlick(ctx, kacheln.get(1));
+        }
+        for (int i = 0; i < 4; i++) {
+            max.senden("{\"t\":\"video\",\"id\":\"grpanruf01\",\"d\":\"" + blau + "\"}");
+            ctx.waitTicks(4);
+        }
+        String fokus = seite instanceof de.ja45.handy.erweiterung.messenger.GruppenAnrufSeite gs ? gs.fokus() : null;
+        ctx.takeScreenshot("grp_03_fokus");
+        pruefen("Gruppenanruf: Kachel antippen holt sie groß (" + fokus + ", " + kacheln.size() + " Kacheln)", fokus != null && !fokus.isEmpty());
+        // Lautstärke pro Spieler: Max auf 0 % → nur noch Stille von Max
+        ctx.runOnClient(mc -> de.ja45.handy.erweiterung.messenger.ton.TonEinstellungen.spielerSetzen("Max", 0));
+        ctx.waitTicks(10);
+        pg.set(0f);
+        for (int i = 0; i < 12; i++) {
+            max.senden("{\"t\":\"audio\",\"id\":\"grpanruf01\",\"d\":\"" + tonMax + "\"}");
+            Thread.sleep(55);
+            ctx.waitTick();
+        }
+        ctx.waitTicks(8);
+        float leise = pg.get();
+        ctx.runOnClient(mc -> de.ja45.handy.erweiterung.messenger.ton.TonEinstellungen.spielerSetzen("Max", 100));
+        pruefen("Gruppenanruf: Max auf 0 % ist bei dir stumm (Pegel " + String.format("%.3f", leise) + ")", leise < 0.02f);
+        // Kamera aus wird gemeldet
+        ctx.runOnClient(mc -> de.ja45.handy.erweiterung.messenger.GruppenAnruf.kameraUmschalten());
+        var kAus = max.warte("gruppenanruf_stand", o -> {
+            for (var e : o.getAsJsonArray("teilnehmer")) {
+                var p = e.getAsJsonObject();
+                if (p.get("name").getAsString().equals(ich) && !p.get("kamera").getAsBoolean()) {
+                    return true;
+                }
+            }
+            return false;
+        });
+        pruefen("Gruppenanruf: deine Kamera aus wird allen gemeldet", kAus != null);
+        // Verlassen → Max und Lena bleiben drin; im Gruppenchat „Beitreten“
+        ctx.runOnClient(mc -> de.ja45.handy.erweiterung.messenger.GruppenAnruf.verlassen());
+        ctx.waitTicks(10);
+        ctx.runOnClient(mc -> HandyIntegration.oeffnen(new de.ja45.handy.erweiterung.messenger.ChatSeite("#" + gid)));
+        ctx.waitTicks(10);
+        ctx.takeScreenshot("grp_04_beitreten");
+        boolean banner = ctx.computeOnClient(mc -> {
+            var l = de.ja45.handy.erweiterung.messenger.GruppenAnruf.laufend(gid);
+            return l != null && l.teilnehmer().size() == 2 && !de.ja45.handy.erweiterung.messenger.GruppenAnruf.aktiv();
+        });
+        pruefen("Gruppenanruf: nach dem Verlassen läuft er für die anderen weiter (Beitreten im Chat)", banner);
+        float maxB = (float) flaechen(ctx).stream().mapToDouble(t -> t[2]).max().orElse(0);
+        float[] beitreten = flaechen(ctx).stream().filter(t -> Math.abs(t[3] - 22 * faktor) < 1 && t[2] >= maxB - 1)
+                .min(java.util.Comparator.comparingDouble((float[] t) -> t[1])).orElse(null);
+        if (beitreten != null) {
+            mausKlick(ctx, beitreten);
+        }
+        ctx.waitTicks(10);
+        pruefen("Gruppenanruf: „Beitreten“ im Gruppenchat per Maus", beitreten != null && ctx.computeOnClient(mc ->
+                de.ja45.handy.erweiterung.messenger.GruppenAnruf.zustand() == de.ja45.handy.erweiterung.messenger.GruppenAnruf.Zustand.VERBUNDEN));
+        pruefen("Gruppenanruf: wieder 3 Teilnehmer", max.warte("gruppenanruf_stand", o -> o.getAsJsonArray("teilnehmer").size() == 3) != null);
+        // Alle gehen → Anruf vorbei
+        ctx.runOnClient(mc -> de.ja45.handy.erweiterung.messenger.GruppenAnruf.verlassen());
+        max.senden("{\"t\":\"gruppenanruf_verlassen\",\"id\":\"grpanruf01\"}");
+        lena.senden("{\"t\":\"gruppenanruf_verlassen\",\"id\":\"grpanruf01\"}");
+        ctx.waitTicks(15);
+        pruefen("Gruppenanruf: vorbei, wenn alle weg sind", ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.messenger.GruppenAnruf.laufend(gid) == null
+                && !de.ja45.handy.erweiterung.messenger.GruppenAnruf.aktiv()));
+        ctx.runOnClient(mc -> {
+            mc.setScreen(null);
+            HandyMod.einstellungen().bedienen = altBed;
+            HandyMod.anzeige().home();
+        });
+        ctx.waitTicks(3);
+    }
+
+    /** Handy-Einstellungen › Audio & Mikrofon: Zeile da, Mikrofon testen, Mikrofon-Lautstärke wirkt. */
+    private void audioEinstellungenTest(ClientGameTestContext ctx) {
+        String altBed = ctx.computeOnClient(mc -> HandyMod.einstellungen().bedienen);
+        de.ja45.handy.erweiterung.messenger.ton.Ton.testMikrofon = () -> {
+            short[] s = new short[960];
+            for (int i = 0; i < 960; i++) {
+                s[i] = (short) (Math.sin(i * 2 * Math.PI * 300 / 16000) * 4000);
+            }
+            return s;
+        };
+        ctx.runOnClient(mc -> {
+            de.ja45.handy.erweiterung.mitteilungen.Mitteilungen.bannerWeg();
+            HandyMod.anzeige().home();
+            HandyIntegration.oeffnen(new de.ja45.handy.mod.ui.seiten.EinstellungenSeite());
+            HandyMod.einstellungen().bedienen = "umschalten";
+            mc.setScreen(new de.ja45.handy.mod.ui.BedienScreen(HandyMod.anzeige()));
+        });
+        ctx.waitTicks(10);
+        ctx.takeScreenshot("audio_01_einstellungen");
+        // Zeilen der Einstellungen von oben nach unten: „Audio & Mikrofon“ ist die nach „Töne“
+        float faktor = ctx.computeOnClient(mc -> ((de.ja45.handy.erweiterung.mixin.HandyAnzeigeZugriff) (Object) HandyMod.anzeige()).handyErweiterung$faktor());
+        boolean geoeffnet = false;
+        for (float[] t : flaechen(ctx).stream().filter(t -> t[2] > 120 * faktor && t[3] > 12 * faktor && t[3] < 30 * faktor)
+                .sorted(java.util.Comparator.comparingDouble((float[] t) -> -t[1])).toList()) {
+            mausKlick(ctx, t);
+            ctx.waitTicks(3);
+            if (ctx.computeOnClient(mc -> HandyMod.anzeige().aktuelle() instanceof de.ja45.handy.erweiterung.messenger.ton.AudioSeite)) {
+                geoeffnet = true;
+                break;
+            }
+            ctx.runOnClient(mc -> {
+                if (!(HandyMod.anzeige().aktuelle() instanceof de.ja45.handy.mod.ui.seiten.EinstellungenSeite)) {
+                    HandyMod.anzeige().zurueck();
+                }
+            });
+            ctx.waitTicks(2);
+        }
+        pruefen("Audio: Zeile „Audio & Mikrofon“ in den Handy-Einstellungen öffnet die Seite", geoeffnet);
+        if (!geoeffnet) {
+            ctx.runOnClient(mc -> HandyIntegration.oeffnen(new de.ja45.handy.erweiterung.messenger.ton.AudioSeite()));
+            ctx.waitTicks(3);
+        }
+        // „Mikrofon testen“ = erster Schalter
+        float[] schalter = flaechen(ctx).stream().filter(t -> Math.abs(t[2] - 32 * faktor) < 1 && Math.abs(t[3] - 22 * faktor) < 1)
+                .min(java.util.Comparator.comparingDouble((float[] t) -> t[1])).orElse(null);
+        if (schalter != null) {
+            mausKlick(ctx, schalter);
+        }
+        ctx.runOnClient(mc -> de.ja45.handy.erweiterung.messenger.ton.TonEinstellungen.daten().mikrofonProzent = 100);
+        ctx.waitTicks(10);
+        float normal = ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.messenger.ton.MikrofonTest.pegel());
+        ctx.runOnClient(mc -> de.ja45.handy.erweiterung.messenger.ton.TonEinstellungen.daten().mikrofonProzent = 200);
+        ctx.waitTicks(10);
+        float laut = ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.messenger.ton.MikrofonTest.pegel());
+        ctx.takeScreenshot("audio_02_seite");
+        ctx.runOnClient(mc -> de.ja45.handy.erweiterung.messenger.ton.TonEinstellungen.daten().mikrofonProzent = 100);
+        ergebnisZeile("Audio: Mikrofon-Pegel 100 % = " + String.format("%.2f", normal) + ", 200 % = " + String.format("%.2f", laut));
+        pruefen("Audio: „Mikrofon testen“ per Maus zeigt Pegel", schalter != null && normal > 0.1f);
+        pruefen("Audio: Mikrofon-Lautstärke 200 % macht lauter", laut > normal * 1.6f);
+        int geraete = ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.messenger.ton.TonEinstellungen.mikrofone().size()
+                + de.ja45.handy.erweiterung.messenger.ton.TonEinstellungen.ausgaben().size());
+        ergebnisZeile("Audio: " + geraete + " Audiogeräte im Test-System gefunden (ohne Soundkarte meist 0)");
+        ctx.runOnClient(mc -> {
+            mc.setScreen(null);
+            HandyMod.einstellungen().bedienen = altBed;
+            HandyMod.anzeige().home();
+        });
+        ctx.waitTicks(15);
+        pruefen("Audio: Mikrofontest stoppt, wenn die Seite zu ist", !ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.messenger.ton.MikrofonTest.laeuft()));
+        de.ja45.handy.erweiterung.messenger.ton.Ton.testMikrofon = null;
+    }
+
     private void messengerExtras(ClientGameTestContext ctx, String adresse, String ich, TestFreund max) throws Exception {
         TestFreund lena = new TestFreund(adresse, "Lena");
         lena.senden("{\"t\":\"anfrage\",\"an\":\"" + ich + "\"}");
@@ -1935,6 +2208,7 @@ public final class ErweiterungClientTest implements FabricClientGameTest {
                 + de.ja45.handy.erweiterung.messenger.Video.bilderVerworfen());
         ctx.takeScreenshot("snap_19b_facetime_eigenes_bild");
         pruefen("FaceTime: eigenes Bild ist Selfie-Kamera", ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.kamera.KameraLive.selfie()));
+        tauschTest(ctx);
         ctx.runOnClient(mc -> de.ja45.handy.erweiterung.messenger.Anrufe.kameraUmschalten());
         var status = max.warte("video_status");
         pruefen("FaceTime: Kamera aus wird dem Freund gemeldet", status != null && !status.get("an").getAsBoolean());
@@ -1952,6 +2226,7 @@ public final class ErweiterungClientTest implements FabricClientGameTest {
         ctx.runOnClient(mc -> HandyIntegration.oeffnen(new de.ja45.handy.erweiterung.messenger.MessengerSeite(1)));
         ctx.waitTicks(10);
         ctx.takeScreenshot("snap_21_leiste_unten");
+        gruppenAnrufTest(ctx, ich, max, lena, gid);
         de.ja45.handy.erweiterung.messenger.ton.Ton.testMikrofon = null;
         de.ja45.handy.erweiterung.messenger.ton.Ton.testLautsprecher = null;
         lena.ws.abort();

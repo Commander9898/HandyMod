@@ -247,6 +247,10 @@ public final class Relay {
     }
 
     /** Kann der verbundene Server Videoanrufe (Relay ab Protokoll 3)? */
+    public static boolean serverGruppenanruf() {
+        return serverProtokoll >= 5;
+    }
+
     public static boolean serverVideo() {
         return serverProtokoll >= 3;
     }
@@ -463,10 +467,18 @@ public final class Relay {
             }
         }
         if ("audio".equals(t)) {
-            Anrufe.audioEmpfangen(str(o, "id"), str(o, "d"));
+            if (o.has("von") && GruppenAnruf.istId(str(o, "id"))) {
+                GruppenAnruf.audioEmpfangen(str(o, "von"), str(o, "d"));
+            } else {
+                Anrufe.audioEmpfangen(str(o, "id"), str(o, "d"));
+            }
             return;
         }
         if ("video".equals(t)) {
+            if (o.has("von") && GruppenAnruf.istId(str(o, "id"))) {
+                GruppenAnruf.videoEmpfangen(str(o, "von"), str(o, "d"));
+                return;
+            }
             Anrufe.videoEmpfangen(str(o, "id"), str(o, "d"));
             return;
         }
@@ -679,6 +691,7 @@ public final class Relay {
                 }
             }
             case "anruf", "anruf_klingelt", "anruf_verbunden", "anruf_ende", "video_status" -> Anrufe.nachricht(t, o);
+            case "gruppenanruf", "gruppenanruf_stand", "gruppenanruf_ende" -> GruppenAnruf.nachricht(t, o);
             case "standort" -> {
                 String n = str(o, "von");
                 Freund.Standort st = o.has("aus") ? null : standort(o.getAsJsonObject("standort"));

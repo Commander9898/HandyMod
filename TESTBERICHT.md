@@ -254,6 +254,25 @@ Gesamt: **178 von 178** Prüfungen im Spieltest.
 
 Gesamt: **186 von 186**.
 
+## Gruppenanrufe, Bildtausch, Audio-Einstellungen (0.13.0)
+
+| Geprüft | Wie | Ergebnis |
+|---|---|---|
+| Gruppenanruf klingelt, per Maus annehmen | Max startet über Test-Freund, echter Mausklick auf „Annehmen“ | ✅ |
+| Stimmen mehrerer Leute gemischt | Max und Lena senden Töne, Mischer spielt sie zusammen ab | ✅ |
+| Videobilder aller Teilnehmer, eigenes Mikro und Kamerabild gehen raus | Test-Freunde empfangen Audio und Video | ✅ |
+| Stumm-Anzeige, Kachel antippen macht sie groß | Lena stumm, Mausklick auf Max-Kachel | ✅ |
+| Lautstärke pro Spieler (0 %) | Max auf 0 % gestellt, Pegel 0,000 | ✅ |
+| Verlassen, „Beitreten“ im Gruppenchat, Ende wenn alle weg | Banner per Maus, danach wieder 3 Teilnehmer | ✅ |
+| FaceTime: kleines Bild antippen tauscht groß/klein, nochmal zurück | echter Mausklick | ✅ |
+| Einstellungen › Audio & Mikrofon, Mikrofon-Lautstärke, Mikrofontest | Pegel 0,35 bei 100 %, 0,71 bei 200 %, Test stoppt beim Verlassen | ✅ |
+| Server: Gruppenanruf (Klingeln, Beitreten, voll, Weiterleitung, Ende) | Relay-Test `gruppenanruf` | ✅ |
+| Mischer und Audio-Einstellungen | JUnit `MischerTest` | ✅ |
+
+Nicht automatisch prüfbar: Die Testumgebung hat keine echten Audiogeräte, daher ist die Auswahl von Mikrofon/Lautsprecher nur bis zur Liste getestet (sie fällt sauber auf „Standard“ zurück).
+
+Gesamt: **267 von 267** Prüfungen im Spieltest (mit geladenem MCEF), **124 JUnit-Tests** und **16 Relay-Tests** grün.
+
 ## Kontakte, Gruppen und Nachrichten nach Server-Neustart (0.12.0)
 
 | Prüfung | Wo | Ergebnis |

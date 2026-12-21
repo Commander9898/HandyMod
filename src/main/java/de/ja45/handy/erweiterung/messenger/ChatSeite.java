@@ -89,6 +89,34 @@ public final class ChatSeite implements Seite {
             Relay.offenerChat(null);
             HandyIntegration.oeffnen(MessengerSeite.kameraFuer(schluessel));
         });
+        if (gruppe && g != null) {
+            // Gruppenanruf: Sprache und Video (wie bei WhatsApp)
+            int ax = kx - 20;
+            z.kreis(ax + 8, y + 8, 8f, 0xFFF0F0F2);
+            de.ja45.handy.erweiterung.musik.Symbole.telefon(z, ax + 8, y + 8, 10, 0xFF16191C);
+            z.klickbar(ax - 1, y - 1, 18, 18, () -> {
+                GruppenAnruf.starten(g.id(), false);
+                if (GruppenAnruf.aktiv()) {
+                    HandyIntegration.oeffnen(new GruppenAnrufSeite());
+                } else if (GruppenAnruf.meldung() != null) {
+                    de.ja45.handy.erweiterung.mitteilungen.Mitteilungen.hinzufuegen("Messenger", "app_messenger", "Anruf nicht möglich",
+                            GruppenAnruf.meldung(), null);
+                }
+            });
+            int vx = ax - 20;
+            z.kreis(vx + 8, y + 8, 8f, 0xFFF0F0F2);
+            z.rund(vx + 3, y + 5, 7, 6, 1.5f, 0xFF16191C);
+            de.ja45.handy.erweiterung.musik.Symbole.dreieck(z, vx + 12, y + 8, 4f, false, 0xFF16191C);
+            z.klickbar(vx - 1, y - 1, 18, 18, () -> {
+                GruppenAnruf.starten(g.id(), true);
+                if (GruppenAnruf.aktiv()) {
+                    HandyIntegration.oeffnen(new GruppenAnrufSeite());
+                } else if (GruppenAnruf.meldung() != null) {
+                    de.ja45.handy.erweiterung.mitteilungen.Mitteilungen.hinzufuegen("Messenger", "app_messenger", "Anruf nicht möglich",
+                            GruppenAnruf.meldung(), null);
+                }
+            });
+        }
         if (!gruppe) {
             int ax = kx - 20;
             z.kreis(ax + 8, y + 8, 8f, 0xFFF0F0F2);
@@ -109,6 +137,33 @@ public final class ChatSeite implements Seite {
         }
         y += 22;
         z.rechteck(z.x, y, z.b, 1, 0xFFEDEDF0);
+        // Gruppenanruf läuft (ohne dich): Banner „Beitreten“ wie bei WhatsApp
+        GruppenAnruf.Laufend laeuft = g == null ? null : GruppenAnruf.laufend(g.id());
+        if (laeuft != null && !laeuft.teilnehmer().isEmpty() && !(GruppenAnruf.aktiv() && laeuft.id().equals(GruppenAnruf.id()))) {
+            int bh = 22;
+            z.rechteck(z.x, y + 1, z.b, bh, 0xFFE8F8EC);
+            de.ja45.handy.erweiterung.musik.Symbole.telefon(z, z.x + 12, y + 1 + bh / 2f, 9, 0xFF1F9D45);
+            String t = (laeuft.video() ? "Video" : "Anruf") + " · " + laeuft.teilnehmer().size() + " dabei";
+            z.text(z.gekuerzt(t, z.b - 80), z.x + 22, y + 8, 0xFF16191C);
+            int px = z.x + z.b - 58;
+            z.rund(px, y + 5, 52, 14, 7f, 0xFF30D158);
+            z.textMitte("Beitreten", px + 26, y + 8, 0xFFFFFFFF);
+            final String gid = g.id();
+            z.klickbar(z.x, y + 1, z.b, bh, () -> {
+                GruppenAnruf.beitreten(gid);
+                if (GruppenAnruf.aktiv()) {
+                    HandyIntegration.oeffnen(new GruppenAnrufSeite());
+                }
+            });
+            y += bh + 1;
+        } else if (GruppenAnruf.aktiv() && g != null && g.id().equals(GruppenAnruf.gruppe())) {
+            // Du bist im Anruf dieser Gruppe: zurück in die Anruf-Ansicht
+            int bh = 18;
+            z.rechteck(z.x, y + 1, z.b, bh, 0xFF30D158);
+            z.textMitte("Zurück zum Anruf · " + AnrufSeite.zeit(GruppenAnruf.dauerMs()), z.x + z.b / 2, y + 6, 0xFFFFFFFF);
+            z.klickbar(z.x, y + 1, z.b, bh, AnrufRueckkehr::zurueck);
+            y += bh + 1;
+        }
         // Nachrichten
         int eingabeH = 22;
         Zeichner inhalt = new Zeichner(z.g, z.x, z.y, z.b, z.h - eingabeH - 4, z.mausX, z.mausY, z.faktor, z.ziele());
@@ -265,7 +320,8 @@ public final class ChatSeite implements Seite {
         }
         z.textRechts(AnrufSeite.zeit(n.dauer), x + b - 5, y + 5, 0xFF6B6F76);
         java.nio.file.Path p = Relay.ordner().resolve("audio").resolve(n.audio);
-        rolle.klickbar(z, x, y, b, 18, () -> Sprachnachrichten.abspielen(n.id, p));
+        String sprecher = n.vonMir ? null : n.von != null ? n.von : (schluessel.startsWith("#") ? null : schluessel);
+        rolle.klickbar(z, x, y, b, 18, () -> Sprachnachrichten.abspielen(n.id, p, sprecher));
     }
 
     static void gruppenBild(Zeichner z, Relay.Gruppe g, int x, int y, int groesse) {

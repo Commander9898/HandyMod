@@ -23,7 +23,57 @@ public final class AnrufRueckkehr {
 
     /** Läuft gerade ein Anruf (klingelt, wählt oder verbunden)? */
     public static boolean aktiv() {
-        return Anrufe.zustand() != Anrufe.Zustand.KEINER;
+        return Anrufe.zustand() != Anrufe.Zustand.KEINER || GruppenAnruf.aktiv();
+    }
+
+    static boolean istAnrufSeite(Seite s) {
+        return s instanceof AnrufSeite || s instanceof GruppenAnrufSeite;
+    }
+
+    private static Seite neueSeite() {
+        return GruppenAnruf.aktiv() ? new GruppenAnrufSeite() : new AnrufSeite();
+    }
+
+    /** Titel für Pille/Karte: Name des Gesprächspartners oder der Gruppe. */
+    public static String titel() {
+        if (GruppenAnruf.aktiv()) {
+            return GruppenAnruf.gruppenName() == null ? "Gruppenanruf" : GruppenAnruf.gruppenName();
+        }
+        return Anrufe.mit();
+    }
+
+    public static boolean klingelt() {
+        return GruppenAnruf.aktiv() ? GruppenAnruf.zustand() == GruppenAnruf.Zustand.KLINGELT
+                : Anrufe.zustand() == Anrufe.Zustand.KLINGELT;
+    }
+
+    public static boolean verbunden() {
+        return GruppenAnruf.aktiv() ? GruppenAnruf.zustand() == GruppenAnruf.Zustand.VERBUNDEN
+                : Anrufe.zustand() == Anrufe.Zustand.VERBUNDEN;
+    }
+
+    public static boolean video() {
+        return GruppenAnruf.aktiv() ? GruppenAnruf.video() : Anrufe.video();
+    }
+
+    public static long dauerMs() {
+        return GruppenAnruf.aktiv() ? GruppenAnruf.dauerMs() : Anrufe.dauerMs();
+    }
+
+    /** Zweite Zeile der Karte, z. B. „Anruf · 0:42“ oder „Gruppenanruf · 3 dabei · 1:10“. */
+    public static String zeile() {
+        if (GruppenAnruf.aktiv()) {
+            if (GruppenAnruf.zustand() == GruppenAnruf.Zustand.KLINGELT) {
+                return (GruppenAnruf.von() == null ? "" : GruppenAnruf.von() + " ruft die Gruppe an");
+            }
+            return (GruppenAnruf.video() ? "Gruppen-Video · " : "Gruppenanruf · ") + (GruppenAnruf.andere().size() + 1) + " dabei · "
+                    + AnrufSeite.zeit(GruppenAnruf.dauerMs());
+        }
+        return switch (Anrufe.zustand()) {
+            case VERBUNDEN -> (Anrufe.video() ? "FaceTime · " : "Anruf · ") + AnrufSeite.zeit(Anrufe.dauerMs());
+            case KLINGELT -> Anrufe.video() ? "FaceTime-Video eingehend" : "Ruft dich an";
+            default -> "Ruft an …";
+        };
     }
 
     /** Vom Anruf-Bildschirm bei jedem Bild: Ansicht merken. */
@@ -31,7 +81,7 @@ public final class AnrufRueckkehr {
     static void merken(HandyAnzeige a) {
         try {
             Deque<Seite> d = ((HandyAnzeigeZugriff) (Object) a).handyErweiterung$stapel();
-            if (d == null || d.isEmpty() || !(d.peek() instanceof AnrufSeite)) {
+            if (d == null || d.isEmpty() || !istAnrufSeite(d.peek())) {
                 return;
             }
             List<Seite> l = new ArrayList<>(d);
@@ -50,7 +100,7 @@ public final class AnrufRueckkehr {
             return;
         }
         de.ja45.handy.erweiterung.mitteilungen.Zentrale.schliessen();
-        if (a.aktuelle() instanceof AnrufSeite) {
+        if (istAnrufSeite(a.aktuelle())) {
             return;
         }
         if (!a.offen()) {
@@ -59,9 +109,12 @@ public final class AnrufRueckkehr {
         Deque<Seite> d = ((HandyAnzeigeZugriff) (Object) a).handyErweiterung$stapel();
         List<Seite> l = gemerkt;
         d.clear();
-        if (l == null || l.isEmpty() || !(l.get(l.size() - 1) instanceof AnrufSeite)) {
+        // Gemerkte Ansicht passt nicht zum laufenden Anruf (z. B. Gruppenanruf statt Einzelanruf): neu öffnen
+        boolean passt = l != null && !l.isEmpty() && (GruppenAnruf.aktiv() ? l.get(l.size() - 1) instanceof GruppenAnrufSeite
+                : l.get(l.size() - 1) instanceof AnrufSeite);
+        if (!passt) {
             d.push(new StartSeite());
-            d.push(new AnrufSeite());
+            d.push(neueSeite());
             return;
         }
         if (!(l.get(0) instanceof StartSeite)) {

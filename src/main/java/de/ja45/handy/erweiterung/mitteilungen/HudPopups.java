@@ -60,7 +60,9 @@ public final class HudPopups {
             return;
         }
         AKTIV.removeIf(m -> jetzt - m.zeit() > DAUER_MS || Mitteilungen.nichtStoeren());
-        boolean anruf = Anrufe.zustand() == Anrufe.Zustand.KLINGELT;
+        boolean gruppe = de.ja45.handy.erweiterung.messenger.GruppenAnruf.zustand()
+                == de.ja45.handy.erweiterung.messenger.GruppenAnruf.Zustand.KLINGELT;
+        boolean anruf = Anrufe.zustand() == Anrufe.Zustand.KLINGELT || gruppe;
         if (AKTIV.isEmpty() && !anruf) {
             return;
         }
@@ -70,7 +72,10 @@ public final class HudPopups {
         String taste = HandyMod.taste() == null ? "" : HandyMod.taste().getTranslatedKeyMessage().getString();
         if (anruf) {
             // Eingehender Anruf bleibt stehen, bis angenommen/abgelehnt wird
-            karte(z, rechts - BREITE, y, "app_messenger", "MESSENGER", Anrufe.mit() + (Anrufe.video() ? " – FaceTime-Video" : " ruft an"),
+            String titel = gruppe ? de.ja45.handy.erweiterung.messenger.GruppenAnruf.gruppenName() + " – "
+                    + (de.ja45.handy.erweiterung.messenger.GruppenAnruf.video() ? "Gruppen-Video" : "Gruppenanruf")
+                    : Anrufe.mit() + (Anrufe.video() ? " – FaceTime-Video" : " ruft an");
+            karte(z, rechts - BREITE, y, "app_messenger", "MESSENGER", titel,
                     taste.isEmpty() ? "Handy öffnen zum Annehmen" : "Handy öffnen [" + taste + "] zum Annehmen", 1f, true);
             y += HOEHE + 4;
         }
