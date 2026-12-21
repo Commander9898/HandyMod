@@ -51,7 +51,10 @@ public final class FotoSeite implements Seite {
             return;
         }
         if (wahl != null) {
-            wahl.zeichnen(z, () -> wahl = null, this::senden);
+            wahl.zeichnen(z, () -> wahl = null, this::senden, () -> {
+                wahl = null;
+                HandyIntegration.oeffnen(new de.ja45.handy.erweiterung.pixelgram.NeuerPostSeite(pfad));
+            });
             return;
         }
         int y = z.y + z.h - 30;

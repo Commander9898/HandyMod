@@ -256,6 +256,16 @@ public final class Relay {
         return serverProtokoll >= 5;
     }
 
+    /** Kann der verbundene Server Pixelgram (Relay ab Protokoll 6)? */
+    public static boolean serverPixelgram() {
+        return serverProtokoll >= 6;
+    }
+
+    /** Pixelgram-Anfrage an den Relay. */
+    public static void pixelgramSenden(JsonObject o) {
+        senden(o);
+    }
+
     public static boolean serverVideo() {
         return serverProtokoll >= 3;
     }
@@ -491,6 +501,10 @@ public final class Relay {
             bildSpeichern("stories", str(o, "id"), str(o, "bild"));
             return;
         }
+        if ("pg_bild".equals(t)) {
+            de.ja45.handy.erweiterung.pixelgram.Pixelgram.bildEmpfangen(str(o, "id"), str(o, "bild"));
+            return;
+        }
         Minecraft.getInstance().execute(() -> verarbeiten(o));
     }
 
@@ -570,6 +584,7 @@ public final class Relay {
                     senden(obj("standort_aus"));
                 }
                 wartendeSenden();
+                de.ja45.handy.erweiterung.pixelgram.Pixelgram.verbunden();
                 if (wiederherstellung) {
                     wiederherstellenSchicken();
                 }
@@ -724,7 +739,10 @@ public final class Relay {
                 }
             }
             default -> {
-                // pong und Unbekanntes
+                if (t.startsWith("pg_")) {
+                    de.ja45.handy.erweiterung.pixelgram.Pixelgram.verarbeiten(t, o);
+                }
+                // sonst pong und Unbekanntes
             }
         }
     }

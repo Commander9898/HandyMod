@@ -78,6 +78,14 @@ public final class ErweiterungsApps {
                         + "Der erste Tipp ist immer sicher. Drei Stufen mit Bestzeit.", "0,9 MB", 1400),
                 MinesweeperSeite::new);
 
+        app(new EinfacheApp(de.ja45.handy.erweiterung.pixelgram.Pixelgram.APP_ID, "Pixelgram", "Fotos posten, liken, kommentieren",
+                "Wie Instagram, nur im Handy: Mach ein Foto mit der Snap-Kamera (mit Filtern, Stickern und Text) oder nimm eins aus "
+                        + "der Galerie und poste es mit Bildunterschrift. Alle, die die HandyMod haben und mit demselben Server verbunden "
+                        + "sind, sehen deine Beiträge – nicht nur Freunde – und können sie liken (auch per Doppelklick) und kommentieren. "
+                        + "Im Profil stehen deine Beschreibung und alle deine Beiträge. Unpassendes kannst du melden.",
+                de.ja45.handy.erweiterung.pixelgram.Pixelgram.SYMBOL, HandyErweiterung.version(), "2,6 MB", "Soziale Netzwerke", 1800,
+                () -> oeffnen(de.ja45.handy.erweiterung.pixelgram.Pixelgram.APP_ID)),
+                de.ja45.handy.erweiterung.pixelgram.PixelgramSeite::new);
         app(new EinfacheApp("musik", "Musik", "Alle Schallplatten-Lieder, nur für dich",
                 "Spielt die Lieder aller Minecraft-Schallplatten ab – nur auf deinem Client, mit Pause, Weiter, Zufall und "
                         + "Wiederholen. Lautstärke über den Regler „Plattenspieler“. Die Hintergrundmusik macht solange Pause.",

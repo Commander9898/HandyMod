@@ -364,6 +364,14 @@ final class Pixelgram {
         a.addProperty("id", id);
         a.add("liste", l);
         aus.an(uuid, a);
+        // den Beitrag selbst auch – z. B. wenn er aus einer Mitteilung heraus geöffnet wird
+        PixelgramLager.Post p;
+        synchronized (this) {
+            p = posts.get(id);
+        }
+        if (p != null && (!versteckt(id) || p.uuid.equals(uuid))) {
+            aus.an(uuid, postNachricht(p, uuid));
+        }
     }
 
     private void kommentarLoeschen(String uuid, String name, String id, String kid) throws IOException {
