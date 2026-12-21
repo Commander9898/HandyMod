@@ -1345,6 +1345,79 @@ public final class ErweiterungClientTest implements FabricClientGameTest {
         pruefen("Relay verbunden (für Family Link)", ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.messenger.Relay.angemeldet()));
     }
 
+    /**
+     * Server startet ohne alte Daten neu (wie bei Render nach jedem Update): Kontakte, Gruppen und Nachrichten
+     * müssen bleiben und wiederhergestellt werden, sobald die Freunde wieder online sind.
+     */
+    private void relayNeustartTest(ClientGameTestContext ctx, String adresse, String ich, TestFreund maxAlt) throws Exception {
+        String relayJar = System.getenv("HANDY_RELAY_JAR");
+        java.util.List<String[]> gruppenVorher = ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.messenger.Relay.gruppen().stream()
+                .map(g -> new String[] {g.id(), g.name()}).toList());
+        int nachrichtenVorher = ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.messenger.Relay.chat("Max").nachrichten.size());
+        maxAlt.ws.abort();
+        relayProzess.destroyForcibly();
+        relayProzess.waitFor(10, java.util.concurrent.TimeUnit.SECONDS);
+        java.nio.file.Path daten = java.nio.file.Files.createTempDirectory("relay-neu");
+        relayProzess = new ProcessBuilder(java.nio.file.Path.of(System.getProperty("java.home"), "bin", "java").toString(), "-jar",
+                relayJar, "--offline", "--port", String.valueOf(relayPort), "--daten", daten.toString()).redirectErrorStream(true)
+                .redirectOutput(daten.resolve("log.txt").toFile()).start();
+        Process neu = relayProzess;
+        Runtime.getRuntime().addShutdownHook(new Thread(neu::destroy));
+        Thread.sleep(2500);
+        ctx.runOnClient(mc -> de.ja45.handy.erweiterung.messenger.Relay.serverSetzen(adresse));
+        for (int i = 0; i < 40 && !ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.messenger.Relay.angemeldet()); i++) {
+            ctx.waitTicks(5);
+        }
+        ctx.waitTicks(10);
+        boolean maxDa = ctx.computeOnClient(mc -> {
+            var f = de.ja45.handy.erweiterung.messenger.Relay.freund("Max");
+            return f != null && de.ja45.handy.erweiterung.messenger.Relay.wartet(f);
+        });
+        pruefen("Server-Neustart ohne Daten: Kontakt Max bleibt (wartet auf Max)", maxDa);
+        pruefen("Server-Neustart ohne Daten: Nachrichten bleiben (" + nachrichtenVorher + ")", nachrichtenVorher > 0
+                && ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.messenger.Relay.chat("Max").nachrichten.size()) == nachrichtenVorher);
+        boolean gruppenDa = ctx.computeOnClient(mc -> gruppenVorher.stream().allMatch(g ->
+                de.ja45.handy.erweiterung.messenger.Relay.gruppe(g[0]) != null));
+        pruefen("Server-Neustart ohne Daten: " + gruppenVorher.size() + " Gruppe(n) bleiben mit derselben Id", !gruppenVorher.isEmpty() && gruppenDa);
+        ctx.runOnClient(mc -> {
+            HandyMod.anzeige().home();
+            HandyIntegration.oeffnen(new de.ja45.handy.erweiterung.messenger.MessengerSeite(0));
+        });
+        ctx.waitTicks(8);
+        ctx.takeScreenshot("snap_30_nach_server_neustart");
+        // Max kommt online und schickt seine Kopie
+        TestFreund max = new TestFreund(adresse, "Max");
+        String ichUuid = java.util.UUID.nameUUIDFromBytes(("OfflinePlayer:" + ich).getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString();
+        String maxUuid = java.util.UUID.nameUUIDFromBytes("OfflinePlayer:Max".getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString();
+        StringBuilder gr = new StringBuilder();
+        for (String[] g : gruppenVorher) {
+            if (gr.length() > 0) {
+                gr.append(',');
+            }
+            gr.append("{\"id\":\"").append(g[0]).append("\",\"name\":\"").append(g[1]).append("\",\"mitglieder\":[\"")
+                    .append(ichUuid).append("\",\"").append(maxUuid).append("\"]}");
+        }
+        max.senden("{\"t\":\"wiederherstellen\",\"freunde\":[\"" + ichUuid + "\"],\"gruppen\":[" + gr + "]}");
+        max.warte("wiederhergestellt");
+        ctx.waitTicks(20);
+        boolean wieder = ctx.computeOnClient(mc -> {
+            var f = de.ja45.handy.erweiterung.messenger.Relay.freund("Max");
+            return f != null && !de.ja45.handy.erweiterung.messenger.Relay.wartet(f) && f.online();
+        });
+        pruefen("Server-Neustart ohne Daten: Freundschaft mit Max ist wiederhergestellt", wieder);
+        boolean maxInGruppe = ctx.computeOnClient(mc -> gruppenVorher.stream().allMatch(g -> {
+            var gruppe = de.ja45.handy.erweiterung.messenger.Relay.gruppe(g[0]);
+            return gruppe != null && gruppe.mitglieder().stream().anyMatch(m -> m.name().equals("Max"));
+        }));
+        pruefen("Server-Neustart ohne Daten: Max ist wieder in der Gruppe", maxInGruppe);
+        max.senden("{\"t\":\"nachricht\",\"an\":\"" + ich + "\",\"id\":\"nachNeustart1\",\"text\":\"Wieder da!\"}");
+        ctx.waitTicks(20);
+        pruefen("Server-Neustart ohne Daten: neue Nachricht kommt an, alte sind noch da", ctx.computeOnClient(mc ->
+                de.ja45.handy.erweiterung.messenger.Relay.chat("Max").nachrichten.size()) == nachrichtenVorher + 1);
+        ctx.takeScreenshot("snap_31_wiederhergestellt");
+        max.ws.abort();
+    }
+
     private void messengerTest(ClientGameTestContext ctx, TestSingleplayerContext welt,
             String relayJar) {
         relayStarten(ctx);
@@ -1531,7 +1604,7 @@ public final class ErweiterungClientTest implements FabricClientGameTest {
             pruefen("Family Link: Protokollzeile kommt über den Relay an", fl != null && fl.get("zeile").getAsString().equals("§fl-test")
                     && fl.get("von").getAsString().equals(ich));
             messengerKnoepfe(ctx);
-            max.ws.abort();
+            relayNeustartTest(ctx, adresse, ich, max);
         } catch (Exception e) {
             pruefen("Messenger-Test ohne Ausnahme (" + e + ")", false);
         } finally {

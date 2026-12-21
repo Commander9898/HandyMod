@@ -31,7 +31,7 @@ import java.util.regex.Pattern;
  */
 public final class RelayServer {
     /** 3: Videoanrufe (FaceTime) mit Video-Bildern. */
-    static final int PROTOKOLL = 3;
+    static final int PROTOKOLL = 4;
     static final int MAX_VIDEO_BILD = 200_000; // Base64-Zeichen eines JPEG-Bildes
     static final int MAX_TEXT = 1000;
     static final int MAX_BILD = 2_500_000; // Base64-Zeichen (~1,8 MB PNG)
@@ -336,6 +336,7 @@ public final class RelayServer {
         switch (t) {
             case "ping" -> s.senden(obj("pong"));
             case "freunde" -> freundesliste(s);
+            case "wiederherstellen" -> wiederherstellen(s, o);
             case "anfrage" -> anfrage(s, str(o, "an"));
             case "annehmen" -> annehmen(s, str(o, "von"));
             case "ablehnen" -> ablehnen(s, str(o, "von"));
@@ -410,6 +411,9 @@ public final class RelayServer {
         w.addProperty("name", p.name());
         w.addProperty("uuid", p.uuid());
         w.addProperty("offline", offline);
+        synchronized (this) {
+            w.addProperty("instanz", speicher.instanz());
+        }
         if (p.skin() != null) {
             w.addProperty("skin", p.skin());
         }
@@ -455,7 +459,9 @@ public final class RelayServer {
         List<String> fr;
         Set<String> eingehend;
         Set<String> gesendet;
+        Set<String> wartend;
         synchronized (this) {
+            wartend = speicher.wartend(s.uuid);
             fr = speicher.freunde(s.uuid);
             eingehend = speicher.eingehend(s.uuid);
             gesendet = speicher.gesendet(s.uuid);
@@ -473,6 +479,11 @@ public final class RelayServer {
         o.add("liste", liste);
         o.add("anfragen", ein);
         o.add("gesendet", aus);
+        JsonArray wa = new JsonArray();
+        for (String u : wartend) {
+            wa.add(u);
+        }
+        o.add("wartend", wa);
         s.senden(o);
     }
 
@@ -566,6 +577,7 @@ public final class RelayServer {
                 return;
             }
             speicher.entfreunden(s.uuid, b.uuid);
+            speicher.anspruchWeg(s.uuid, b.uuid);
             // auch die Family-Link-Freigabe zurücknehmen, sonst entsteht die Freundschaft sofort wieder
             Set<String> auto = new HashSet<>(speicher.automatischNamen(s.uuid));
             auto.remove(b.name.toLowerCase(java.util.Locale.ROOT));
@@ -898,6 +910,82 @@ public final class RelayServer {
 
     // ------------------------------------------------------------------ Gruppen
 
+    private static final Pattern UUID_TEXT = Pattern.compile("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}");
+    private static final Pattern GRUPPEN_ID = Pattern.compile("[0-9a-zA-Z_-]{4,40}");
+
+    /**
+     * Nach einem Server-Neustart ohne alte Daten: Der Client schickt seine gespeicherte Kopie von Freunden und Gruppen.
+     * Freundschaften entstehen nur, wenn beide Seiten sie melden; Gruppen bekommen ihre alte Id zurück.
+     */
+    synchronized String instanzFuerTest() {
+        return speicher.instanz();
+    }
+
+    private void wiederherstellen(Sitzung s, JsonObject o) {
+        Set<String> neueFreunde = new java.util.LinkedHashSet<>();
+        Set<String> gruppenGeaendert = new java.util.LinkedHashSet<>();
+        synchronized (this) {
+            if (o.has("freunde") && o.get("freunde").isJsonArray()) {
+                int n = 0;
+                for (JsonElement e : o.getAsJsonArray("freunde")) {
+                    if (++n > 500) {
+                        break;
+                    }
+                    String u = e.isJsonPrimitive() ? e.getAsString() : null;
+                    if (u != null && UUID_TEXT.matcher(u).matches() && speicher.anspruchFreund(s.uuid, u.toLowerCase(java.util.Locale.ROOT))) {
+                        neueFreunde.add(u.toLowerCase(java.util.Locale.ROOT));
+                    }
+                }
+            }
+            if (o.has("gruppen") && o.get("gruppen").isJsonArray()) {
+                int n = 0;
+                for (JsonElement e : o.getAsJsonArray("gruppen")) {
+                    if (++n > 100 || !e.isJsonObject()) {
+                        break;
+                    }
+                    JsonObject g = e.getAsJsonObject();
+                    String id = str(g, "id");
+                    String name = str(g, "name");
+                    if (id == null || !GRUPPEN_ID.matcher(id).matches() || name == null || name.isBlank() || name.length() > 40) {
+                        continue;
+                    }
+                    Set<String> m = new java.util.LinkedHashSet<>();
+                    if (g.has("mitglieder") && g.get("mitglieder").isJsonArray()) {
+                        for (JsonElement me : g.getAsJsonArray("mitglieder")) {
+                            String u = me.isJsonPrimitive() ? me.getAsString() : null;
+                            if (u != null && UUID_TEXT.matcher(u).matches() && m.size() < MAX_GRUPPE) {
+                                m.add(u.toLowerCase(java.util.Locale.ROOT));
+                            }
+                        }
+                    }
+                    Speicher.Gruppe gr = speicher.anspruchGruppe(s.uuid, id, name.strip(), m);
+                    if (gr != null) {
+                        gruppenGeaendert.add(gr.id);
+                    }
+                }
+            }
+            aenderung = true;
+        }
+        freundesliste(s);
+        for (String u : neueFreunde) {
+            liste(u);
+        }
+        Set<String> anGruppen = new java.util.LinkedHashSet<>();
+        synchronized (this) {
+            for (String id : gruppenGeaendert) {
+                Speicher.Gruppe g = speicher.gruppe(id);
+                if (g != null) {
+                    anGruppen.addAll(g.mitglieder);
+                }
+            }
+        }
+        anGruppen.add(s.uuid);
+        for (String u : anGruppen) {
+            gruppenSchicken(u);
+        }
+        s.senden(obj("wiederhergestellt"));
+    }
+
     private void gruppenSchicken(String uuid) {
         Sitzung s = online.get(uuid);
         if (s == null) {
@@ -982,6 +1070,7 @@ public final class RelayServer {
             if (g == null || !g.mitglieder.remove(s.uuid)) {
                 return;
             }
+            speicher.gruppeErwartetWeg(id, s.uuid);
             if (g.mitglieder.isEmpty()) {
                 speicher.gruppeLoeschen(id);
             }

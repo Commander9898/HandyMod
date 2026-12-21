@@ -24,6 +24,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.Executors;
@@ -96,6 +97,67 @@ public final class Relay {
         }
         datei = new JsonDatei<>(ordner.resolve("messenger.json"), MessengerDaten.class, MessengerDaten::new);
         daten = datei.laden().pruefen();
+        // Kontakte und Gruppen aus der Kopie zeigen, auch bevor der Server antwortet
+        kopieAnwenden(false);
+    }
+
+    /** Läuft gerade eine Wiederherstellung (Server ohne alte Daten)? */
+    private static volatile boolean wiederherstellung;
+    /** UUIDs (klein) von Freunden aus der Kopie, die der Server (noch) nicht kennt. */
+    private static volatile Set<String> wartend = Set.of();
+
+    /** Freund aus der Kopie, der nach einem Server-Neustart noch nicht wiederhergestellt ist? */
+    public static boolean wartet(Freund f) {
+        return f != null && f.uuid() != null && wartend.contains(f.uuid().toString().toLowerCase(Locale.ROOT));
+    }
+
+    /** Freunde/Gruppen aus der gespeicherten Kopie übernehmen (offline angezeigt). */
+    private static void kopieAnwenden(boolean nurWennLeer) {
+        if (nurWennLeer && (!freunde.isEmpty() || !gruppen.isEmpty())) {
+            return;
+        }
+        List<Freund> fl = new ArrayList<>();
+        for (MessengerDaten.KopieFreund k : daten.kopieFreunde) {
+            fl.add(new Freund(k.name, MessengerKopie.uuid(k.uuid), k.skin, false, 0, null));
+        }
+        fl.sort((a1, b1) -> a1.name().compareToIgnoreCase(b1.name()));
+        freunde = Collections.unmodifiableList(fl);
+        List<Gruppe> gl = new ArrayList<>();
+        for (MessengerDaten.KopieGruppe g : daten.kopieGruppen) {
+            List<Freund> m = new ArrayList<>();
+            for (MessengerDaten.KopieFreund k : g.mitglieder) {
+                m.add(new Freund(k.name, MessengerKopie.uuid(k.uuid), k.skin, false, 0, null));
+            }
+            gl.add(new Gruppe(g.id, g.name, m));
+        }
+        gruppen = Collections.unmodifiableList(gl);
+    }
+
+    private static MessengerDaten.KopieFreund kopie(Freund f) {
+        return new MessengerDaten.KopieFreund(f.uuid().toString(), f.name(), f.skin());
+    }
+
+    private static void wiederherstellenSchicken() {
+        JsonObject o = obj("wiederherstellen");
+        com.google.gson.JsonArray fr = new com.google.gson.JsonArray();
+        for (MessengerDaten.KopieFreund k : daten.kopieFreunde) {
+            fr.add(k.uuid);
+        }
+        o.add("freunde", fr);
+        com.google.gson.JsonArray gr = new com.google.gson.JsonArray();
+        for (MessengerDaten.KopieGruppe g : daten.kopieGruppen) {
+            JsonObject e = new JsonObject();
+            e.addProperty("id", g.id);
+            e.addProperty("name", g.name);
+            com.google.gson.JsonArray m = new com.google.gson.JsonArray();
+            for (MessengerDaten.KopieFreund k : g.mitglieder) {
+                m.add(k.uuid);
+            }
+            e.add("mitglieder", m);
+            gr.add(e);
+        }
+        o.add("gruppen", gr);
+        senden(o);
     }
 
     public static Path ordner() {
@@ -473,6 +535,13 @@ public final class Relay {
         switch (t) {
             case "willkommen" -> {
                 ich = str(o, "name");
+                String inst = str(o, "instanz");
+                wiederherstellung = MessengerKopie.wiederherstellen(inst, daten);
+                if (inst != null) {
+                    daten.instanz = inst;
+                    daten.kopieServer = daten.server;
+                    speichern();
+                }
                 PRAESENZ.clear();
                 ichSkin = str(o, "skin");
                 zustand = Zustand.ANGEMELDET;
@@ -484,13 +553,55 @@ public final class Relay {
                     senden(obj("standort_aus"));
                 }
                 wartendeSenden();
+                if (wiederherstellung) {
+                    wiederherstellenSchicken();
+                }
             }
+            case "wiederhergestellt" -> wiederherstellung = false;
             case "fehler" -> {
                 fehler = str(o, "text");
                 Mitteilungen.hinzufuegen("Messenger", "app_messenger", "Messenger", fehler, null);
             }
             case "freunde" -> {
-                freunde = liste(o.getAsJsonArray("liste"));
+                List<Freund> vomServer = liste(o.getAsJsonArray("liste"));
+                List<String> warteListe = new ArrayList<>();
+                if (o.has("wartend")) {
+                    for (JsonElement e : o.getAsJsonArray("wartend")) {
+                        warteListe.add(e.getAsString());
+                    }
+                }
+                if (o.has("wartend") || wiederherstellung) {
+                    List<MessengerDaten.KopieFreund> sk = new ArrayList<>();
+                    for (Freund f : vomServer) {
+                        sk.add(kopie(f));
+                    }
+                    List<MessengerDaten.KopieFreund> neu = MessengerKopie.freunde(sk, warteListe, daten.kopieFreunde, wiederherstellung);
+                    Set<String> serverUuids = new java.util.HashSet<>();
+                    for (Freund f : vomServer) {
+                        serverUuids.add(f.uuid().toString().toLowerCase(Locale.ROOT));
+                    }
+                    List<Freund> alle = new ArrayList<>(vomServer);
+                    Set<String> w = new java.util.HashSet<>();
+                    for (MessengerDaten.KopieFreund k : neu) {
+                        if (!serverUuids.contains(k.uuid.toLowerCase(Locale.ROOT))) {
+                            alle.add(new Freund(k.name, MessengerKopie.uuid(k.uuid), k.skin, false, 0, null));
+                            w.add(k.uuid.toLowerCase(Locale.ROOT));
+                        }
+                    }
+                    alle.sort((a1, b1) -> a1.name().compareToIgnoreCase(b1.name()));
+                    vomServer = Collections.unmodifiableList(alle);
+                    wartend = w;
+                    daten.kopieFreunde = new ArrayList<>(neu);
+                } else {
+                    wartend = Set.of();
+                    List<MessengerDaten.KopieFreund> sk = new ArrayList<>();
+                    for (Freund f : vomServer) {
+                        sk.add(kopie(f));
+                    }
+                    daten.kopieFreunde = sk;
+                }
+                speichern();
+                freunde = vomServer;
                 anfragen = liste(o.getAsJsonArray("anfragen"));
                 List<String> g = new ArrayList<>();
                 for (Freund f : liste(o.getAsJsonArray("gesendet"))) {
@@ -538,6 +649,26 @@ public final class Relay {
                     c.gruppe = str(g, "id");
                     c.name = str(g, "name");
                 }
+                List<MessengerDaten.KopieGruppe> sk = new ArrayList<>();
+                for (Gruppe g : l) {
+                    MessengerDaten.KopieGruppe k = new MessengerDaten.KopieGruppe();
+                    k.id = g.id();
+                    k.name = g.name();
+                    for (Freund f : g.mitglieder()) {
+                        k.mitglieder.add(kopie(f));
+                    }
+                    sk.add(k);
+                }
+                List<MessengerDaten.KopieGruppe> neu = MessengerKopie.gruppen(sk, daten.kopieGruppen, wiederherstellung);
+                for (MessengerDaten.KopieGruppe k : neu.subList(sk.size(), neu.size())) {
+                    List<Freund> m = new ArrayList<>();
+                    for (MessengerDaten.KopieFreund kf : k.mitglieder) {
+                        m.add(new Freund(kf.name, MessengerKopie.uuid(kf.uuid), kf.skin, false, 0, null));
+                    }
+                    l.add(new Gruppe(k.id, k.name, m));
+                }
+                daten.kopieGruppen = new ArrayList<>(neu);
+                speichern();
                 gruppen = Collections.unmodifiableList(l);
             }
             case "gruppe_neu" -> {

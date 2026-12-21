@@ -254,6 +254,17 @@ Gesamt: **178 von 178** Prüfungen im Spieltest.
 
 Gesamt: **186 von 186**.
 
+## Kontakte, Gruppen und Nachrichten nach Server-Neustart (0.12.0)
+
+| Prüfung | Wo | Ergebnis |
+|---|---|---|
+| Kopie zusammenführen, wann wiederhergestellt wird (neue Server-Daten, gleiche Adresse) | JUnit `MessengerKopieTest` | ✅ |
+| Server: Freundschaft nur bei gegenseitiger Meldung, Gruppe behält Id, Fremde kommen nicht rein, Entfernen bleibt entfernt | Relay-Test `wiederherstellenNachNeustartOhneDaten` | ✅ |
+| Gleiche Server-Daten → gleiche Instanz | Relay-Test `instanzBleibtNachNeustart` | ✅ |
+| Echter Relay-Neustart mit leerem Ordner: Kontakt, 6 Nachrichten und Gruppe bleiben; Max kommt online → Freundschaft und Gruppe zurück, neue Nachricht kommt an | In-Game | ✅ |
+
+Gesamt: **242 von 242** Prüfungen im Spieltest (mit geladenem MCEF), **120 JUnit-Tests** + 15 Relay-Tests grün.
+
 ## Zurück zum Anruf (0.11.3)
 
 | Prüfung | Wo | Ergebnis |

@@ -10,3 +10,7 @@ services:
     dockerContext: .
     healthCheckPath: /
     autoDeploy: true
+    # Nur neu bauen/starten, wenn sich der Relay selbst ändert – sonst würde jedes Mod-Update den Server neu starten.
+    buildFilter:
+      paths:
+        - relay/**

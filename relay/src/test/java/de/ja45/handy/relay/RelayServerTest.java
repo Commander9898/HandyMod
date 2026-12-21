@@ -90,6 +90,59 @@ class RelayServerTest {
     }
 
     @Test
+    void wiederherstellenNachNeustartOhneDaten() throws Exception {
+        // Server hat (wie nach einem Render-Neustart) keine Daten mehr; die Clients schicken ihre Kopie.
+        String a = Mojang.offlineUuid("RA");
+        String b = Mojang.offlineUuid("RB");
+        String c = Mojang.offlineUuid("RC");
+        String gruppe = "{\"id\":\"abcd1234abcd1234\",\"name\":\"Bauteam\",\"mitglieder\":[\"" + a + "\",\"" + b + "\"]}";
+        Client ra = new Client("RA");
+        ra.senden("{\"t\":\"wiederherstellen\",\"freunde\":[\"" + b + "\"],\"gruppen\":[" + gruppe + "]}");
+        JsonObject f1 = ra.warte("freunde");
+        assertEquals(0, f1.getAsJsonArray("liste").size(), "noch nicht befreundet – B hat sich nicht gemeldet");
+        assertEquals(b, f1.getAsJsonArray("wartend").get(0).getAsString());
+        JsonObject g1 = ra.warte("gruppen");
+        assertEquals("abcd1234abcd1234", g1.getAsJsonArray("liste").get(0).getAsJsonObject().get("id").getAsString(), "Gruppe behält ihre Id");
+        ra.warte("wiederhergestellt");
+        // C behauptet, mit A befreundet und in der Gruppe zu sein – darf nicht klappen
+        Client rc = new Client("RC");
+        rc.senden("{\"t\":\"wiederherstellen\",\"freunde\":[\"" + a + "\"],\"gruppen\":[{\"id\":\"abcd1234abcd1234\",\"name\":\"x\",\"mitglieder\":[\"" + c + "\"]}]}");
+        assertEquals(0, rc.warte("freunde").getAsJsonArray("liste").size());
+        assertEquals(0, rc.warte("gruppen").getAsJsonArray("liste").size(), "fremde Gruppe nicht betretbar");
+        rc.warte("wiederhergestellt");
+        // B meldet sich: jetzt gegenseitig → Freunde, und B kommt zurück in die Gruppe
+        Client rb = new Client("RB");
+        rb.senden("{\"t\":\"wiederherstellen\",\"freunde\":[\"" + a + "\"],\"gruppen\":[" + gruppe + "]}");
+        JsonObject f2 = rb.warte("freunde");
+        assertEquals("RA", f2.getAsJsonArray("liste").get(0).getAsJsonObject().get("name").getAsString());
+        JsonObject g2 = rb.warte("gruppen");
+        assertEquals(2, g2.getAsJsonArray("liste").get(0).getAsJsonObject().getAsJsonArray("mitglieder").size());
+        JsonObject f3 = ra.warte("freunde");
+        boolean hatB = false;
+        for (var e : f3.getAsJsonArray("liste")) {
+            hatB |= e.getAsJsonObject().get("name").getAsString().equals("RB");
+        }
+        assertTrue(hatB, "A bekommt B als Freund zurück");
+        // nach dem Entfernen entsteht die Freundschaft nicht durch eine alte Kopie wieder
+        ra.senden("{\"t\":\"entfernen\",\"name\":\"RB\"}");
+        ra.warte("freunde");
+        rb.senden("{\"t\":\"wiederherstellen\",\"freunde\":[\"" + a + "\"]}");
+        JsonObject f4 = rb.warte("freunde");
+        assertEquals(0, f4.getAsJsonArray("liste").size());
+    }
+
+    @Test
+    void instanzBleibtNachNeustart() throws Exception {
+        Client x = new Client("IX");
+        x.zu();
+        String vorher = server.instanzFuerTest();
+        server.stoppen();
+        server = new RelayServer(0, ordner, true);
+        server.starten();
+        assertEquals(vorher, server.instanzFuerTest(), "gleiche Daten → gleiche Instanz");
+    }
+
+    @Test
     void statusSeiteImBrowser() throws Exception {
         HttpResponse<String> r = HttpClient.newHttpClient().send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + server.port() + "/")).build(),
                 HttpResponse.BodyHandlers.ofString());

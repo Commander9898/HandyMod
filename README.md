@@ -85,6 +85,19 @@ Pushes ohne neue Version werden nur gebaut und getestet; die JAR liegt dann als 
 
 - Bei vielen Apps lässt sich der Startbildschirm mit dem Mausrad scrollen (auch im Inventar). Rechts zeigt ein Balken die Position, unten/oben blättert ein kleiner Pfeil eine Seite weiter.
 
+## Kontakte, Gruppen und Nachrichten bleiben (0.12.0)
+Der kostenlose Messenger-Server bei Render verliert bei jedem Neustart seine Daten – und neu gestartet wurde er bei jedem
+Mod-Update (und nach längerer Pause). Darum waren Kontakte und Gruppen weg, und mit ihnen verschwanden die Chats aus der Liste.
+- **Das Handy merkt sich jetzt Kontakte und Gruppen selbst** (neben den Nachrichten, die schon immer auf deinem PC lagen).
+  Sie stehen sofort in der Chat-Liste, auch bevor der Server antwortet.
+- **Merkt das Handy, dass der Server frisch ohne Daten ist**, schickt es seine Kopie. Eine Freundschaft kommt zurück, sobald
+  **beide** Seiten sie gemeldet haben – bis dahin steht beim Kontakt „Kommt zurück, sobald … online ist“. Gruppen bekommen ihre
+  alte Id zurück; wer laut Kopie Mitglied war, wird beim nächsten Online-Sein wieder aufgenommen. Fremde können sich so weder
+  als Freund eintragen noch in Gruppen einschleichen.
+- **Der Server startet nicht mehr bei jedem Mod-Update neu**, nur noch, wenn sich der Server-Code selbst ändert.
+- Was nicht geht: Nachrichten, die gerade auf dem Server auf einen Offline-Freund warteten, sind bei einem Neustart weg
+  (die eigenen bleiben bei dir als „Wird gesendet“ stehen). Storys sind ebenfalls weg.
+
 ## Zurück zum Anruf (0.11.3)
 Wer während eines Anrufs (auch FaceTime) die Anruf-Ansicht verlässt, kommt jetzt immer wieder genau dorthin zurück, wo er war –
 samt der Seiten darunter (z. B. Messenger › Anruf, „Zurück“ funktioniert wie vorher):

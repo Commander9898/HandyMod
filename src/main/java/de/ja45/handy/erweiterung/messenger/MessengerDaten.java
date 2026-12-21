@@ -14,6 +14,37 @@ public final class MessengerDaten {
     public boolean geist = false;
     /** Videoanrufe: 0 = Datensparen, 1 = Normal, 2 = Hoch. */
     public int videoQualitaet = 1;
+    /**
+     * Kopie von Freunden und Gruppen (vom Server), damit sie einen Server-Neustart ohne Daten überleben:
+     * Dann schickt der Client sie zurück, und der Server stellt sie wieder her.
+     */
+    public String instanz = "";
+    /** Server-Adresse, zu der die Kopie gehört. */
+    public String kopieServer = "";
+    public List<KopieFreund> kopieFreunde = new ArrayList<>();
+    public List<KopieGruppe> kopieGruppen = new ArrayList<>();
+
+    public static final class KopieFreund {
+        public String uuid;
+        public String name;
+        public String skin;
+
+        public KopieFreund() {
+        }
+
+        public KopieFreund(String uuid, String name, String skin) {
+            this.uuid = uuid;
+            this.name = name;
+            this.skin = skin;
+        }
+    }
+
+    public static final class KopieGruppe {
+        public String id;
+        public String name;
+        public List<KopieFreund> mitglieder = new ArrayList<>();
+    }
+
     /** Chats nach Freundesname (klein) */
     public Map<String, Chat> chats = new HashMap<>();
 
@@ -51,6 +82,26 @@ public final class MessengerDaten {
             chats = new HashMap<>();
         }
         chats.values().removeIf(c -> c == null || c.name == null);
+        if (instanz == null) {
+            instanz = "";
+        }
+        if (kopieServer == null) {
+            kopieServer = "";
+        }
+        if (kopieFreunde == null) {
+            kopieFreunde = new ArrayList<>();
+        }
+        kopieFreunde.removeIf(f -> f == null || f.uuid == null || f.name == null);
+        if (kopieGruppen == null) {
+            kopieGruppen = new ArrayList<>();
+        }
+        kopieGruppen.removeIf(g -> g == null || g.id == null || g.name == null);
+        for (KopieGruppe g : kopieGruppen) {
+            if (g.mitglieder == null) {
+                g.mitglieder = new ArrayList<>();
+            }
+            g.mitglieder.removeIf(f -> f == null || f.uuid == null || f.name == null);
+        }
         for (Chat c : chats.values()) {
             if (c.nachrichten == null) {
                 c.nachrichten = new ArrayList<>();

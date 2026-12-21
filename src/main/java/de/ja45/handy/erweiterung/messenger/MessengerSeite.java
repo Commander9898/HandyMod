@@ -379,6 +379,10 @@ public final class MessengerSeite implements Seite {
         String status;
         int farbe;
         boolean voll;
+        if (Relay.wartet(f)) {
+            z.text(z.gekuerzt("Kommt zurück, sobald " + f.name() + " online ist", b - 40), sx, sy, 0xFFFF9F0A);
+            return;
+        }
         if (Relay.tippt(f.name())) {
             status = "tippt …";
             farbe = BLAU;

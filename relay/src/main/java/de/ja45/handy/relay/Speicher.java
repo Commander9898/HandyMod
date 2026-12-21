@@ -51,6 +51,12 @@ final class Speicher {
         Map<String, Set<String>> automatisch = new HashMap<>();
         Map<String, List<JsonObject>> warteschlange = new HashMap<>();
         List<Story> stories = new ArrayList<>();
+        /** Kennung dieses Datenbestands – neu, wenn der Server ohne alte Daten startet (z. B. nach einem Neustart bei Render). */
+        String instanz;
+        /** Wiederherstellung: UUID → UUIDs, die dieser Spieler laut seiner Kopie als Freunde hatte (wartet auf Gegenseite). */
+        Map<String, Set<String>> anspruch = new HashMap<>();
+        /** Wiederhergestellte Gruppe → UUIDs, die laut der Kopie des Wiederherstellers Mitglied waren. */
+        Map<String, Set<String>> gruppenErwartet = new HashMap<>();
     }
 
     static final int MAX_WARTESCHLANGE = 300;
@@ -96,6 +102,92 @@ final class Speicher {
         }
         if (d.gruppen == null) {
             d.gruppen = new HashMap<>();
+        }
+        if (d.anspruch == null) {
+            d.anspruch = new HashMap<>();
+        }
+        if (d.gruppenErwartet == null) {
+            d.gruppenErwartet = new HashMap<>();
+        }
+        if (d.instanz == null || d.instanz.isBlank()) {
+            d.instanz = java.util.HexFormat.of().formatHex(new java.security.SecureRandom().generateSeed(8));
+        }
+    }
+
+    String instanz() {
+        return d.instanz;
+    }
+
+    // ------------------------------------------------------------------ Wiederherstellung
+
+    /**
+     * Ein Spieler meldet aus seiner Kopie: „X war mein Freund“. Befreundet werden beide erst, wenn auch X das meldet
+     * (beide haben früher zugestimmt). Liefert true, wenn daraus jetzt eine Freundschaft wurde.
+     */
+    boolean anspruchFreund(String von, String an) {
+        if (von.equals(an) || befreundet(von, an)) {
+            return false;
+        }
+        Set<String> gegen = d.anspruch.get(an);
+        if (gegen != null && gegen.remove(von)) {
+            if (gegen.isEmpty()) {
+                d.anspruch.remove(an);
+            }
+            befreunden(von, an);
+            return true;
+        }
+        Set<String> eigen = d.anspruch.computeIfAbsent(von, k -> new LinkedHashSet<>());
+        if (eigen.size() < 500) {
+            eigen.add(an);
+        }
+        return false;
+    }
+
+    Set<String> wartend(String uuid) {
+        return new LinkedHashSet<>(d.anspruch.getOrDefault(uuid, Set.of()));
+    }
+
+    void anspruchWeg(String a, String b) {
+        for (String[] p : new String[][] {{a, b}, {b, a}}) {
+            Set<String> s = d.anspruch.get(p[0]);
+            if (s != null) {
+                s.remove(p[1]);
+                if (s.isEmpty()) {
+                    d.anspruch.remove(p[0]);
+                }
+            }
+        }
+    }
+
+    /**
+     * Gruppe aus einer Kopie wiederherstellen: fehlt sie, entsteht sie neu (mit derselben Id); sonst wird der Spieler
+     * nur aufgenommen, wenn er laut der Kopie, mit der die Gruppe wiederhergestellt wurde, dazugehörte.
+     * Liefert die Gruppe, wenn sich etwas geändert hat.
+     */
+    Gruppe anspruchGruppe(String von, String id, String name, Set<String> mitglieder) {
+        Gruppe g = d.gruppen.get(id);
+        if (g == null) {
+            g = gruppeNeu(id, name, von, Set.of());
+            Set<String> erwartet = new LinkedHashSet<>(mitglieder);
+            erwartet.add(von);
+            d.gruppenErwartet.put(id, erwartet);
+            return g;
+        }
+        if (g.mitglieder.contains(von)) {
+            return null;
+        }
+        Set<String> erwartet = d.gruppenErwartet.get(id);
+        if (erwartet != null && erwartet.contains(von)) {
+            g.mitglieder.add(von);
+            return g;
+        }
+        return null;
+    }
+
+    void gruppeErwartetWeg(String id, String uuid) {
+        Set<String> e = d.gruppenErwartet.get(id);
+        if (e != null) {
+            e.remove(uuid);
         }
     }
 
@@ -270,6 +362,7 @@ final class Speicher {
 
     void gruppeLoeschen(String id) {
         d.gruppen.remove(id);
+        d.gruppenErwartet.remove(id);
     }
 
     List<Gruppe> gruppenVon(String uuid) {
