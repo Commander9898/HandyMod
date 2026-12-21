@@ -75,7 +75,11 @@ public final class ChatSeite implements Seite {
         } else {
             Bitmoji.kopf(z, f == null ? null : f.uuid(), f == null ? null : f.skin(), z.x + 18, y, 16, 0xFFF0F0F2);
         }
-        z.text(z.gekuerzt(titel(), z.b - 92), z.x + 40, y, 0xFF16191C);
+        String kopf = z.gekuerzt(titel(), z.b - (gruppe ? 92 : 118));
+        z.text(kopf, z.x + 40, y, 0xFF16191C);
+        if (!gruppe) {
+            Flammen.anzeigen(z, schluessel, z.x + 40 + z.font.width(kopf) + 4, y, 0xFF16191C);
+        }
         String unter;
         boolean tippt = Relay.tippt(schluessel);
         if (gruppe) {
@@ -84,7 +88,14 @@ public final class ChatSeite implements Seite {
         } else {
             unter = tippt ? "tippt …" : f == null ? "kein Freund" : f.online() ? "online" : "zuletzt " + MessengerSeite.vor(f.zuletzt());
         }
-        z.textKleinMitte(unter, z.x + 40 + Math.round(z.font.width(unter) * 0.35f), y + 10, 0.7f, tippt ? MessengerSeite.BLAU : 0xFF8E8E93);
+        String fehlt = gruppe || tippt ? null : Flammen.laeuftAb(schluessel) ? Flammen.fehlt(schluessel) : null;
+        if (fehlt != null) {
+            unter = fehlt.equals("du") ? "Schick noch einen Snap!" : fehlt.equals("ihr beide") ? "Schickt euch Snaps!" : fehlt + " muss noch snappen";
+            if (z.font.width(unter) * 0.7f > z.b - 112) {
+                unter = "Flamme in Gefahr!";
+            }
+        }
+        z.textKleinMitte(unter, z.x + 40 + Math.round(z.font.width(unter) * 0.35f), y + 10, 0.7f, tippt ? MessengerSeite.BLAU : fehlt != null ? 0xFFFF8A1F : 0xFF8E8E93);
         // Anruf (nur 1:1) und Kamera
         int kx = z.x + z.b - 24;
         z.kreis(kx + 8, y + 8, 8f, 0xFFF0F0F2);

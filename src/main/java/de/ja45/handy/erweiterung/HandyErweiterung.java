@@ -78,6 +78,7 @@ public final class HandyErweiterung implements ClientModInitializer {
             de.ja45.handy.erweiterung.werkzeuge.uhr.Uhr.tick();
             de.ja45.handy.erweiterung.messenger.Relay.tick();
             de.ja45.handy.erweiterung.messenger.Anrufe.tick();
+            de.ja45.handy.erweiterung.messenger.Flammen.tick();
             de.ja45.handy.erweiterung.messenger.GruppenAnruf.tick();
             de.ja45.handy.erweiterung.messenger.AnrufRueckkehr.tick();
             de.ja45.handy.erweiterung.messenger.ton.MikrofonTest.tick();

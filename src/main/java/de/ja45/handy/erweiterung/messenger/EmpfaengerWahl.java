@@ -91,7 +91,11 @@ final class EmpfaengerWahl {
             z.kreis(x + 19, y + 9, 7f, MessengerSeite.LILA);
             z.textMitte("+", x + 19, y + 5, Farben.WEISS);
         }
-        z.text(z.gekuerzt(name, b - 70), x + 32, y + 5, 0xFF16191C);
+        String angezeigt = z.gekuerzt(name, b - 96);
+        z.text(angezeigt, x + 32, y + 5, 0xFF16191C);
+        if (f != null) {
+            Flammen.anzeigen(z, f.name(), x + 32 + z.font.width(angezeigt) + 4, y + 5, 0xFF16191C);
+        }
         haken(z, x + b - 16, y + 9, an);
         z.klickbar(x, y, b, 20, aktion);
     }

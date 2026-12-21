@@ -62,7 +62,9 @@ public final class FreundeSeite implements Seite {
         for (Freund f : Relay.freunde()) {
             Bausteine.karte(z, x, y, b, 24);
             Bitmoji.kopf(z, f.uuid(), f.skin(), x + 5, y + 4, 16, 0);
-            z.text(z.gekuerzt(f.name(), b - 80), x + 26, y + 8, Farben.TEXT);
+            String angezeigt = z.gekuerzt(f.name(), b - 110);
+            z.text(angezeigt, x + 26, y + 8, Farben.TEXT);
+            Flammen.anzeigen(z, f.name(), x + 26 + z.font.width(angezeigt) + 4, y + 8, Farben.TEXT);
             boolean frage = f.name().equals(entfernenFrage);
             String t = frage ? "Wirklich?" : "Entfernen";
             int pb = Bausteine.pillenBreite(z, t);

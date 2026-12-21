@@ -369,7 +369,9 @@ public final class MessengerSeite implements Seite {
             z.kreis(x + 22, y + 24, 3f, Farben.WEISS);
             z.kreis(x + 22, y + 24, 2.2f, GRUEN);
         }
-        z.text(z.gekuerzt(f.name(), b - 40), x + 32, y + 6, 0xFF16191C);
+        String angezeigt = z.gekuerzt(f.name(), b - 70);
+        z.text(angezeigt, x + 32, y + 6, 0xFF16191C);
+        Flammen.anzeigen(z, f.name(), x + 32 + z.font.width(angezeigt) + 4, y + 6, 0xFF16191C);
         MessengerDaten.Chat c = Relay.chat(f.name());
         MessengerDaten.Nachricht letzte = c.nachrichten.isEmpty() ? null : c.nachrichten.get(c.nachrichten.size() - 1);
         int sy = y + 17;

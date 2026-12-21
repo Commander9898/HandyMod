@@ -98,6 +98,10 @@ public final class Relay {
         }
         datei = new JsonDatei<>(ordner.resolve("messenger.json"), MessengerDaten.class, MessengerDaten::new);
         daten = datei.laden().pruefen();
+        if (!daten.flammenAufgebaut) {
+            Flammen.aufbauen(daten);
+            datei.speichern(daten);
+        }
         // Kontakte und Gruppen aus der Kopie zeigen, auch bevor der Server antwortet
         kopieAnwenden(false);
     }
@@ -779,6 +783,9 @@ public final class Relay {
         n.zeit = o.has("zeit") ? o.get("zeit").getAsLong() : System.currentTimeMillis();
         c.nachrichten.add(n);
         c.zuletzt = n.zeit;
+        if (gruppe == null && n.bild != null) {
+            Flammen.snap(von, false, n.zeit);
+        }
         TIPPT.remove(gruppe != null ? schluessel : von.toLowerCase(Locale.ROOT));
         if (schluessel.toLowerCase(Locale.ROOT).equals(offenerChat) && System.currentTimeMillis() < offenerBis) {
             gelesenMelden(schluessel);
@@ -876,6 +883,9 @@ public final class Relay {
         MessengerDaten.Chat c = chat(an);
         c.nachrichten.add(n);
         c.zuletzt = n.zeit;
+        if (n.bild != null) {
+            Flammen.snap(an, true, n.zeit);
+        }
         speichern();
         uebertragen(an, n);
     }

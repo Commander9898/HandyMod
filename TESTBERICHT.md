@@ -254,6 +254,17 @@ Gesamt: **178 von 178** Prüfungen im Spieltest.
 
 Gesamt: **186 von 186**.
 
+## Flammen (0.13.2)
+
+| Geprüft | Wie | Ergebnis |
+|---|---|---|
+| Snap hin und zurück am selben Tag zählt | echter Snap-Austausch mit Test-Freund Max | ✅ |
+| 12 Tage am Stück: „Max 12🔥“ in der Chatliste | Verlauf gesetzt, Screenshot | ✅ |
+| 22:30 Uhr ohne Snaps von heute: Sanduhr + Mitteilung | Uhr umgestellt | ✅ |
+| Nur beide zusammen zählen, Lücke beginnt neu, verspäteter Snap, Tageswechsel um Mitternacht | JUnit `FlammenTest` | ✅ |
+
+Gesamt: **286 von 286** Prüfungen im Spieltest (mit geladenem MCEF), **129 JUnit-Tests** und **16 Relay-Tests** grün.
+
 ## Snap bearbeiten und verschicken (0.13.1)
 
 | Geprüft | Wie | Ergebnis |

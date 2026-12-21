@@ -1551,6 +1551,41 @@ public final class ErweiterungClientTest implements FabricClientGameTest {
             pruefen("Snap gesendet: danach „Gesendet ✓“", gesendetGesehen);
             pruefen("Messenger: fertiger Snap in der Galerie gespeichert", ctx.computeOnClient(mc ->
                     de.ja45.handy.erweiterung.messenger.SnapKamera.galerie().size() == vorher + 1));
+            // Flammen (Snapstreaks)
+            pruefen("Flammen: Snap hin und zurück zählt heute als Tag (" + ctx.computeOnClient(mc ->
+                    de.ja45.handy.erweiterung.messenger.Flammen.tage("Max")) + ")", ctx.computeOnClient(mc ->
+                    de.ja45.handy.erweiterung.messenger.Flammen.tage("Max") >= 1));
+            ctx.runOnClient(mc -> {
+                de.ja45.handy.erweiterung.messenger.Flammen.testSetzen("Max", 12, 0);
+                HandyMod.anzeige().home();
+                HandyIntegration.oeffnen(new de.ja45.handy.erweiterung.messenger.MessengerSeite(0));
+            });
+            ctx.waitTicks(15);
+            ctx.takeScreenshot("flamme_01_chatliste");
+            pruefen("Flammen: 12 Tage am Stück", ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.messenger.Flammen.tage("Max") == 12));
+            ctx.runOnClient(mc -> {
+                de.ja45.handy.erweiterung.messenger.Flammen.testSetzen("Max", 7, 1);
+                long spaet = java.time.LocalDate.now(java.time.ZoneId.of("Europe/Berlin")).atTime(22, 30)
+                        .atZone(java.time.ZoneId.of("Europe/Berlin")).toInstant().toEpochMilli();
+                de.ja45.handy.erweiterung.messenger.Flammen.testUhr(spaet);
+                de.ja45.handy.erweiterung.messenger.Flammen.testPruefen();
+                HandyIntegration.oeffnen(new de.ja45.handy.erweiterung.messenger.ChatSeite("Max"));
+            });
+            ctx.waitTicks(15);
+            ctx.takeScreenshot("flamme_02_sanduhr");
+            pruefen("Flammen: um 22:30 ohne Snaps von heute läuft sie ab (Sanduhr)", ctx.computeOnClient(mc ->
+                    de.ja45.handy.erweiterung.messenger.Flammen.laeuftAb("Max")
+                            && de.ja45.handy.erweiterung.messenger.Flammen.tage("Max") == 7));
+            pruefen("Flammen: Mitteilung „Flamme erlischt bald“", ctx.computeOnClient(mc ->
+                    de.ja45.handy.erweiterung.mitteilungen.Mitteilungen.alle().stream().anyMatch(m -> m.titel().contains("Flamme mit Max"))));
+            ctx.runOnClient(mc -> de.ja45.handy.erweiterung.mitteilungen.Mitteilungen.bannerWeg());
+            ctx.waitTicks(5);
+            ctx.takeScreenshot("flamme_03_chatkopf");
+            ctx.runOnClient(mc -> {
+                de.ja45.handy.erweiterung.messenger.Flammen.testUhr(null);
+                de.ja45.handy.erweiterung.messenger.Flammen.testSetzen("Max", 0, 0);
+                HandyMod.anzeige().home();
+            });
             java.nio.file.Path snap = ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.messenger.SnapKamera.galerie().get(0));
             ctx.runOnClient(mc -> {
                 mc.setScreen(null);

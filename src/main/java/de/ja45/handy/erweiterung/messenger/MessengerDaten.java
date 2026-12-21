@@ -45,6 +45,11 @@ public final class MessengerDaten {
         public List<KopieFreund> mitglieder = new ArrayList<>();
     }
 
+    /** Flammen (Snapstreaks) nach Freundesname (klein). */
+    public Map<String, Flammen.Daten> flammen = new HashMap<>();
+    /** true, sobald die Flammen einmal aus dem alten Verlauf aufgebaut wurden. */
+    public boolean flammenAufgebaut;
+
     /** Chats nach Freundesname (klein) */
     public Map<String, Chat> chats = new HashMap<>();
 
@@ -80,6 +85,21 @@ public final class MessengerDaten {
         }
         if (chats == null) {
             chats = new HashMap<>();
+        }
+        if (flammen == null) {
+            flammen = new HashMap<>();
+        }
+        flammen.values().removeIf(f -> f == null);
+        for (Flammen.Daten f : flammen.values()) {
+            if (f.ich == null) {
+                f.ich = new ArrayList<>();
+            }
+            if (f.er == null) {
+                f.er = new ArrayList<>();
+            }
+            if (f.beide == null) {
+                f.beide = new ArrayList<>();
+            }
         }
         chats.values().removeIf(c -> c == null || c.name == null);
         if (instanz == null) {

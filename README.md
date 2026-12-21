@@ -85,6 +85,16 @@ Pushes ohne neue Version werden nur gebaut und getestet; die JAR liegt dann als 
 
 - Bei vielen Apps lässt sich der Startbildschirm mit dem Mausrad scrollen (auch im Inventar). Rechts zeigt ein Balken die Position, unten/oben blättert ein kleiner Pfeil eine Seite weiter.
 
+## Flammen wie bei Snapchat (0.13.2)
+- Schickt ihr euch an einem Tag **beide** mindestens einen **Snap** (Foto – Text und Sprachnachrichten zählen nicht),
+  zählt der Tag. Ab **3 Tagen** am Stück steht hinter dem Namen die Flamme mit Zahl, z. B. „Max 12🔥“.
+- Zu sehen in der Chatliste, im Chat oben, bei „Senden an …“ und unter „Meine Freunde“.
+- Ein Tag geht bis **Mitternacht deutscher Zeit** – für alle gleich, damit beide dieselbe Zahl sehen.
+- Fehlt heute noch ein Snap und sind es weniger als 4 Stunden bis Mitternacht, erscheint die **Sanduhr** ⌛, im Chat steht,
+  wer noch snappen muss, und es kommt einmal eine Mitteilung „Flamme mit … erlischt bald“ (Tippen öffnet die Kamera für ihn).
+- Vergeht ein ganzer Tag ohne Snaps von euch beiden, ist die Flamme weg. Gruppen haben keine Flammen.
+- Snaps von vor dem Update werden einmalig mitgezählt.
+
 ## Snap bearbeiten und verschicken wie bei Snapchat (0.13.1)
 - Die Kamera zeigt vor dem Foto nur noch Filter, Kamera drehen und (bei Selfies) Zubehör.
 - Nach dem Auslösen öffnet sich **Bearbeiten**: rechts **T** (Text), **☺** (Sticker), **⌚** (Uhrzeit/Koordinaten), **↶** (letztes/ausgewähltes weg).
