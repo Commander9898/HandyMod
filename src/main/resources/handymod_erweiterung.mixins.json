@@ -6,6 +6,7 @@
   "client": [
     "AbstractContainerScreenZugriff",
     "CameraSelfieMixin",
+    "MausTasteMixin",
     "GameRendererKameraMixin",
     "GameRendererZugriff",
     "GuiRendererMixin",

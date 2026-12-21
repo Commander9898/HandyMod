@@ -18,43 +18,56 @@ import net.minecraft.client.Screenshot;
 import net.minecraft.client.renderer.RenderPipelines;
 
 /**
- * Kamera des Messengers: Filter, Selfie-Zubehör, Sticker, Text und Infos. Alles, was im Sucher zu sehen ist,
- * landet genauso im gespeicherten Foto. Positionen sind relativ zum Sucher (0..1).
+ * Kamera des Messengers: Filter und Selfie-Zubehör live im Sucher. Sticker, Text und Infos kommen erst nach dem Foto
+ * im {@link SnapEditor} dazu. Positionen sind relativ zum Bild (0..1).
  */
 public final class SnapKamera {
-    public enum Art { STICKER, TEXT }
+    public enum Art { STICKER, TEXT, UHR, KOORD }
 
-    public record Element(Art art, String inhalt, float x, float y) {
+    /** Ein Element auf dem fertigen Foto. Mitte (x, y) relativ zum Bild (0..1), Größe als Faktor. */
+    public static final class Element {
+        public final Art art;
+        public String inhalt;
+        public float x;
+        public float y;
+        public float groesse = 1f;
+
+        public Element(Art art, String inhalt, float x, float y) {
+            this.art = art;
+            this.inhalt = inhalt;
+            this.x = x;
+            this.y = y;
+        }
+
+        Element kopie() {
+            Element e = new Element(art, inhalt, x, y);
+            e.groesse = groesse;
+            return e;
+        }
     }
 
     public static final String[] STICKER = {"st_herz", "st_stern", "st_feuer", "st_blitz", "st_diamant", "st_smiley", "st_lol"};
     public static final String[] ZUBEHOER = {"zub_hut", "zub_brille", "zub_krone"};
     public static final String[] ZUBEHOER_NAMEN = {"Zylinder", "Sonnenbrille", "Krone"};
     static final float STICKER_H = 0.16f;
+    public static final float MIN_GROESSE = 0.3f;
+    public static final float MAX_GROESSE = 5f;
     private static final DateTimeFormatter DATEI = DateTimeFormatter.ofPattern("'snap_'yyyyMMdd_HHmmss");
 
     public static Filter filter = Filter.NORMAL;
     public static String zubehoer;
-    public static String beschriftung = "";
-    public static boolean uhrzeit;
-    public static boolean koordinaten;
-    public static final List<Element> ELEMENTE = new ArrayList<>();
 
     private SnapKamera() {
     }
 
     /** Für Tests: alles, was man im Sucher ändern kann, als Text. */
     public static String zustandsText() {
-        return zubehoer + "/" + beschriftung + "/" + uhrzeit + "/" + koordinaten + "/" + ELEMENTE.size();
+        return String.valueOf(zubehoer);
     }
 
     public static void zuruecksetzen() {
         filter = Filter.NORMAL;
         zubehoer = null;
-        beschriftung = "";
-        uhrzeit = false;
-        koordinaten = false;
-        ELEMENTE.clear();
     }
 
     // ------------------------------------------------------------------ Geometrie
@@ -94,12 +107,12 @@ public final class SnapKamera {
         return new float[] {0.5f, cy, w / verhaeltnis, h};
     }
 
-    static String uhrzeitText() {
+    public static String uhrzeitText() {
         LocalTime t = LocalTime.now();
         return String.format("%d:%02d", t.getHour(), t.getMinute());
     }
 
-    static String koordinatenText() {
+    public static String koordinatenText() {
         var p = Minecraft.getInstance().player;
         return p == null ? "" : "X " + p.getBlockX() + "  Y " + p.getBlockY() + "  Z " + p.getBlockZ();
     }
@@ -142,29 +155,155 @@ public final class SnapKamera {
                 sprite(z, zubehoer, p, sx + r[0] * sb, sy + r[1] * sh, r[2] * sb, r[3] * sh);
             }
         }
-        for (Element e : ELEMENTE) {
-            if (e.art() == Art.STICKER) {
-                Bilder.Pixel p = Bilder.sprite(e.inhalt());
-                float h = STICKER_H * sh;
-                float w = h * p.breite() / p.hoehe();
-                sprite(z, e.inhalt(), p, sx + e.x() * sb, sy + e.y() * sh, w, h);
+    }
+
+    // ------------------------------------------------------------------ Elemente (Bearbeiten nach dem Foto)
+
+    /** Höhe eines Elements als Anteil der Bildhöhe (bei Text: Schrifthöhe). */
+    static float hoehe(Element e) {
+        float basis = switch (e.art) {
+            case STICKER -> STICKER_H;
+            case TEXT -> 0.035f;
+            case UHR -> 0.065f;
+            case KOORD -> 0.028f;
+        };
+        return basis * e.groesse;
+    }
+
+    /** {breite, höhe} des Elements in Bildpunkten eines Bildes der Höhe {@code bildH}; {@code textBreite} misst 1 Zeichenhöhe = 8. */
+    static float[] masse(Element e, float bildH, java.util.function.ToIntFunction<String> textBreite) {
+        float h = hoehe(e) * bildH;
+        if (e.art == Art.STICKER) {
+            Bilder.Pixel p = Bilder.sprite(e.inhalt);
+            return new float[] {h * p.breite() / p.hoehe(), h};
+        }
+        float sk = h / 8f;
+        float w = textBreite.applyAsInt(e.inhalt) * sk;
+        if (e.art == Art.TEXT) {
+            return new float[] {w + h * 1.2f, h * 1.8f};
+        }
+        return new float[] {w, h};
+    }
+
+    /** Zeichnet ein Element in einen Bildbereich auf dem Bildschirm. */
+    static void zeichneElement(Zeichner z, Element e, int bx, int by, int bb, int bh) {
+        float cx = bx + e.x * bb;
+        float cy = by + e.y * bh;
+        float[] m = masse(e, bh, t -> z.font.width(t));
+        float th = hoehe(e) * bh;
+        switch (e.art) {
+            case STICKER -> sprite(z, e.inhalt, Bilder.sprite(e.inhalt), cx, cy, m[0], m[1]);
+            case TEXT -> {
+                z.rund(cx - m[0] / 2, cy - m[1] / 2, m[0], m[1], Math.min(m[1] / 2, 6f), 0x99000000);
+                textGui(z, e.inhalt, Math.round(cx - (m[0] - th * 1.2f) / 2), Math.round(cy - th / 2), th / 8f, 0xFFFFFFFF);
+            }
+            default -> textGui(z, e.inhalt, Math.round(cx - m[0] / 2), Math.round(cy - m[1] / 2), th / 8f, 0xFFFFFFFF);
+        }
+    }
+
+    /** Rechnet ein Element in das Pixelfeld ein (für das fertige Foto). */
+    static void einrechnen(int[] aus, int w, int h, Element e) {
+        float cx = e.x * w;
+        float cy = e.y * h;
+        if (e.art == Art.STICKER) {
+            Bilder.Pixel p = Bilder.sprite(e.inhalt);
+            float sh = hoehe(e) * h;
+            einfuegen(aus, w, h, p, cx, cy, sh * p.breite() / p.hoehe(), sh);
+            return;
+        }
+        float th = hoehe(e) * h;
+        int sk = Math.max(1, Math.round(th / 8f));
+        int tb = Pixelschrift.breite(e.inhalt, sk);
+        int tx = Math.round(cx - tb / 2f);
+        int ty = Math.round(cy - 4 * sk);
+        if (e.art == Art.TEXT) {
+            int pad = Math.round(th * 0.6f);
+            int bh = Math.round(th * 1.8f);
+            int x0 = tx - pad;
+            int y0 = Math.round(cy - bh / 2f);
+            for (int y = Math.max(0, y0); y < Math.min(h, y0 + bh); y++) {
+                for (int x = Math.max(0, x0); x < Math.min(w, x0 + tb + 2 * pad); x++) {
+                    aus[y * w + x] = mischen(aus[y * w + x], 0xFF000000, 0.6f);
+                }
+            }
+        } else {
+            Pixelschrift.schreiben(aus, w, h, e.inhalt, tx + sk, ty + sk, sk, 0xFF3F3F3F);
+        }
+        Pixelschrift.schreiben(aus, w, h, e.inhalt, tx, ty, sk, 0xFFFFFFFF);
+    }
+
+    /**
+     * Fertiges Foto: Rohbild + Elemente, als neues Bild in der Galerie gespeichert. {@code fertig} läuft im Spiel-Thread
+     * (bei einem Fehler mit {@code null}).
+     */
+    public static void fertigstellen(Path roh, List<Element> elemente, Consumer<Path> fertig) {
+        List<Element> kopie = new ArrayList<>();
+        for (Element e : elemente) {
+            if (e.inhalt != null && !e.inhalt.isBlank()) {
+                kopie.add(e.kopie());
+                if (e.art == Art.STICKER) {
+                    Bilder.sprite(e.inhalt); // im Spiel-Thread laden
+                }
             }
         }
-        if (uhrzeit) {
-            float h = 0.09f * sh;
-            textGui(z, uhrzeitText(), sx + Math.round(0.05f * sb), sy + Math.round(0.05f * sh), h / 8f, 0xFFFFFFFF);
+        Path ordner = Relay.ordner().resolve("galerie");
+        java.util.concurrent.CompletableFuture.runAsync(() -> {
+            Path ergebnis = null;
+            try (var in = Files.newInputStream(roh); NativeImage img = NativeImage.read(in)) {
+                int w = img.getWidth();
+                int h = img.getHeight();
+                int[] aus = new int[w * h];
+                for (int y = 0; y < h; y++) {
+                    for (int x = 0; x < w; x++) {
+                        aus[y * w + x] = img.getPixel(x, y) | 0xFF000000;
+                    }
+                }
+                for (Element e : kopie) {
+                    einrechnen(aus, w, h, e);
+                }
+                ergebnis = speichern(ordner, aus, w, h);
+            } catch (Exception ex) {
+                HandyErweiterung.LOG.warn("[HandyErweiterung] Snap konnte nicht fertiggestellt werden", ex);
+            }
+            Path p = ergebnis;
+            Minecraft.getInstance().execute(() -> fertig.accept(p));
+        });
+    }
+
+    private static Path speichern(Path ordner, int[] aus, int w, int h) throws Exception {
+        Files.createDirectories(ordner);
+        Path ziel = ordner.resolve(LocalDateTime.now().format(DATEI) + ".png");
+        for (int i = 2; Files.exists(ziel); i++) {
+            ziel = ordner.resolve(LocalDateTime.now().format(DATEI) + "_" + i + ".png");
         }
-        if (koordinaten) {
-            float h = 0.04f * sh;
-            textGui(z, koordinatenText(), sx + Math.round(0.05f * sb), sy + Math.round((uhrzeit ? 0.16f : 0.05f) * sh), h / 8f, 0xFFFFFFFF);
+        try (NativeImage img = new NativeImage(w, h, false)) {
+            for (int y = 0; y < h; y++) {
+                for (int x = 0; x < w; x++) {
+                    img.setPixel(x, y, aus[y * w + x]);
+                }
+            }
+            img.writeToFile(ziel);
         }
-        if (!beschriftung.isEmpty()) {
-            int bh = Math.round(0.085f * sh);
-            int by = sy + Math.round(0.72f * sh) - bh / 2;
-            z.rechteck(sx, by, sb, bh, 0x99000000);
-            float sk = Math.min(bh * 0.6f / 8f, (sb - 8) / (float) Math.max(1, z.font.width(beschriftung)));
-            int tb = Math.round(z.font.width(beschriftung) * sk);
-            textGui(z, beschriftung, sx + (sb - tb) / 2, by + Math.round((bh - 8 * sk) / 2), sk, 0xFFFFFFFF);
+        return ziel;
+    }
+
+    /** Ordner für noch nicht fertige Fotos (wird beim Start geleert). */
+    static Path rohOrdner() {
+        return Relay.ordner().resolve("snap_roh");
+    }
+
+    /** Alte Rohbilder wegräumen. */
+    public static void rohAufraeumen() {
+        try (var s = Files.list(rohOrdner())) {
+            s.forEach(p -> {
+                try {
+                    Files.deleteIfExists(p);
+                } catch (Exception ignored) {
+                    // egal
+                }
+            });
+        } catch (Exception ignored) {
+            // kein Ordner
         }
     }
 
@@ -185,7 +324,7 @@ public final class SnapKamera {
 
     // ------------------------------------------------------------------ Auslösen
 
-    /** Foto aufnehmen, alles einrechnen, in der Galerie speichern; {@code fertig} läuft im Spiel-Thread. */
+    /** Foto aufnehmen (mit Filter und Zubehör) als Rohbild zum Bearbeiten; {@code fertig} läuft im Spiel-Thread. */
     public static boolean ausloesen(Consumer<Path> fertig) {
         TextureTarget bild = KameraLive.sucherBild();
         int[] a = KameraLive.ausschnitt();
@@ -202,16 +341,11 @@ public final class SnapKamera {
             zubRahmen = zubehoerRahmen(a[2] / (float) a[3], p.breite(), p.hoehe());
         }
         final float[] zr = zubRahmen;
-        List<Element> elemente = new ArrayList<>(ELEMENTE);
-        String text = beschriftung;
-        String uhr = uhrzeit ? uhrzeitText() : null;
-        String koord = koordinaten ? koordinatenText() : null;
         // Sprites vorher im Spiel-Thread laden
         if (zub != null) {
             Bilder.sprite(zub);
         }
-        elemente.forEach(e -> Bilder.sprite(e.inhalt()));
-        Path ordner = Relay.ordner().resolve("galerie");
+        Path ordner = rohOrdner();
         Screenshot.takeScreenshot(bild, voll -> java.util.concurrent.CompletableFuture.runAsync(() -> {
             try (voll) {
                 int vw = voll.getWidth();
@@ -236,45 +370,7 @@ public final class SnapKamera {
                 if (zr != null) {
                     einfuegen(aus, w, h, Bilder.sprite(zub), zr[0] * w, zr[1] * h, zr[2] * w, zr[3] * h);
                 }
-                for (Element e : elemente) {
-                    Bilder.Pixel p = Bilder.sprite(e.inhalt());
-                    float sh = STICKER_H * h;
-                    einfuegen(aus, w, h, p, e.x() * w, e.y() * h, sh * p.breite() / p.hoehe(), sh);
-                }
-                if (uhr != null) {
-                    Pixelschrift.schreiben(aus, w, h, uhr, Math.round(0.05f * w), Math.round(0.05f * h), Math.max(1, Math.round(0.09f * h / 8f)), 0xFFFFFFFF);
-                }
-                if (koord != null) {
-                    Pixelschrift.schreiben(aus, w, h, koord, Math.round(0.05f * w), Math.round((uhr != null ? 0.16f : 0.05f) * h),
-                            Math.max(1, Math.round(0.04f * h / 8f)), 0xFFFFFFFF);
-                }
-                if (!text.isEmpty()) {
-                    int bh = Math.round(0.085f * h);
-                    int by = Math.round(0.72f * h) - bh / 2;
-                    for (int y = Math.max(0, by); y < Math.min(h, by + bh); y++) {
-                        for (int x = 0; x < w; x++) {
-                            aus[y * w + x] = mischen(aus[y * w + x], 0xFF000000, 0.6f);
-                        }
-                    }
-                    int sk = Math.max(1, Math.round(bh * 0.6f / 8f));
-                    while (sk > 1 && Pixelschrift.breite(text, sk) > w - 8) {
-                        sk--;
-                    }
-                    int tb = Pixelschrift.breite(text, sk);
-                    Pixelschrift.schreiben(aus, w, h, text, (w - tb) / 2, by + (bh - 8 * sk) / 2, sk, 0xFFFFFFFF);
-                }
-                Path ziel = ordner.resolve(LocalDateTime.now().format(DATEI) + ".png");
-                for (int i = 2; Files.exists(ziel); i++) {
-                    ziel = ordner.resolve(LocalDateTime.now().format(DATEI) + "_" + i + ".png");
-                }
-                try (NativeImage img = new NativeImage(w, h, false)) {
-                    for (int y = 0; y < h; y++) {
-                        for (int x = 0; x < w; x++) {
-                            img.setPixel(x, y, aus[y * w + x]);
-                        }
-                    }
-                    img.writeToFile(ziel);
-                }
+                Path ziel = speichern(ordner, aus, w, h);
                 Path fertigPfad = ziel;
                 Minecraft.getInstance().execute(() -> fertig.accept(fertigPfad));
             } catch (Exception e) {

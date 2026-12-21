@@ -48,6 +48,11 @@ public final class ChatSeite implements Seite {
 
     @Override
     public void zeichnen(Zeichner z, HandyAnzeige anzeige) {
+        inhaltZeichnen(z, anzeige);
+        SnapVersand.banner(z, z.y + z.h - 52);
+    }
+
+    private void inhaltZeichnen(Zeichner z, HandyAnzeige anzeige) {
         Relay.offenerChat(schluessel);
         z.rechteck(z.x, z.y, z.b, z.h, 0xFFFFFFFF);
         MessengerDaten.Chat c = Relay.chat(schluessel);

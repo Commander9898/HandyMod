@@ -85,6 +85,15 @@ Pushes ohne neue Version werden nur gebaut und getestet; die JAR liegt dann als 
 
 - Bei vielen Apps lässt sich der Startbildschirm mit dem Mausrad scrollen (auch im Inventar). Rechts zeigt ein Balken die Position, unten/oben blättert ein kleiner Pfeil eine Seite weiter.
 
+## Snap bearbeiten und verschicken wie bei Snapchat (0.13.1)
+- Die Kamera zeigt vor dem Foto nur noch Filter, Kamera drehen und (bei Selfies) Zubehör.
+- Nach dem Auslösen öffnet sich **Bearbeiten**: rechts **T** (Text), **☺** (Sticker), **⌚** (Uhrzeit/Koordinaten), **↶** (letztes/ausgewähltes weg).
+- Jedes Element lässt sich antippen, **verschieben** (ziehen), **größer/kleiner** machen (Griff unten rechts ziehen oder Mausrad)
+  und **löschen**: × am Element, auf den Mülleimer ziehen, ↶ oder Entf. Text nochmal antippen = Text ändern.
+- „Speichern“ legt das fertige Bild in der Galerie ab, × verwirft das Foto.
+- Nach „Senden“ geht es sofort zurück zur Chatliste (oder in den Chat, aus dem man kam). Unten dreht sich ein Kreisel
+  „Snap wird gesendet …“, bis der Server ihn bestätigt, dann „Snap gesendet ✓“. Der Snap landet zusätzlich in der Galerie.
+
 ## Gruppenanrufe, Bildtausch und Audio-Einstellungen (0.13.0)
 **Gruppenanrufe** (wie WhatsApp, Snapchat und Discord): Im Gruppenchat oben auf Telefon oder Kamera tippen.
 - Alle anderen Mitglieder klingeln (auch als Pop-up oben rechts, wenn das Handy zu ist). Bis zu 8 Leute.

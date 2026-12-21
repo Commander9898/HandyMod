@@ -254,6 +254,20 @@ Gesamt: **178 von 178** Prüfungen im Spieltest.
 
 Gesamt: **186 von 186**.
 
+## Snap bearbeiten und verschicken (0.13.1)
+
+| Geprüft | Wie | Ergebnis |
+|---|---|---|
+| Kamera vor dem Foto ohne Sticker/Text/Info-Knöpfe | Tippflächen gezählt: nur „Kamera drehen“ | ✅ |
+| Nach dem Auslösen öffnet sich „Bearbeiten“, Foto noch nicht in der Galerie | Auslösen, Seite und Galerie geprüft | ✅ |
+| Sticker per Maus einfügen | echter Mausklick auf ☺ und Sticker | ✅ |
+| Verschieben, am Griff vergrößern, Mausrad verkleinert | echtes Ziehen mit gedrückter Maus | ✅ |
+| Löschen: auf den Mülleimer ziehen, × am Element | echte Maus | ✅ |
+| Senden: zurück zur Chatliste, Kreisel „wird gesendet …“, dann „Gesendet ✓“ | Snap und Story kommen bei Max an | ✅ |
+| Fertiges Bild mit Filter, Sticker und Text in der Galerie | Bild ausgelesen | ✅ |
+
+Gesamt: **282 von 282** Prüfungen im Spieltest (mit geladenem MCEF), **124 JUnit-Tests** und **16 Relay-Tests** grün.
+
 ## Gruppenanrufe, Bildtausch, Audio-Einstellungen (0.13.0)
 
 | Geprüft | Wie | Ergebnis |

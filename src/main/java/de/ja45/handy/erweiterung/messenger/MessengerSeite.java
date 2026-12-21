@@ -6,7 +6,6 @@ import de.ja45.handy.erweiterung.ui.Bausteine;
 import de.ja45.handy.erweiterung.ui.Rollbereich;
 import de.ja45.handy.erweiterung.werkzeuge.karte.Kartenbild;
 import de.ja45.handy.erweiterung.werkzeuge.karte.Navigation;
-import de.ja45.handy.mod.ui.Eingabe;
 import de.ja45.handy.mod.ui.Farben;
 import de.ja45.handy.mod.ui.HandyAnzeige;
 import de.ja45.handy.mod.ui.Seite;
@@ -32,7 +31,7 @@ public final class MessengerSeite implements Seite {
     /** Höhe der Leiste unten; die unteren 10 Einheiten bleiben für den Home-Balken frei. */
     static final int NAV = 36;
 
-    public enum Werkzeug { KEINS, STICKER, TEXT, ZUBEHOER, INFO }
+    public enum Werkzeug { KEINS, ZUBEHOER }
 
     private static int seite = 1;
     private static float versatz = 0f;
@@ -42,9 +41,7 @@ public final class MessengerSeite implements Seite {
 
     private final Rollbereich chatRolle = new Rollbereich();
     private final Rollbereich karteRolle = new Rollbereich();
-    private final Eingabe text = new Eingabe(40, "Text aufs Bild …");
     private Werkzeug werkzeug = Werkzeug.KEINS;
-    private String gewaehlterSticker;
     private boolean ziehen;
     private int zugStartX;
     private boolean gedrueckt;
@@ -129,6 +126,7 @@ public final class MessengerSeite implements Seite {
         }
         gewischt = false;
         leiste(z, inhaltH);
+        SnapVersand.banner(z, z.y + inhaltH - 22);
     }
 
     private float aktuell;
@@ -414,7 +412,9 @@ public final class MessengerSeite implements Seite {
             farbe = snap ? ROT : BLAU;
             voll = false;
         }
-        if (voll) {
+        if (letzte != null && letzte.vonMir && "wartet".equals(letzte.status) && Relay.angemeldet()) {
+            SnapVersand.kreisel(z, sx + 3, sy + 4, 3f, farbe);
+        } else if (voll) {
             z.rund(sx, sy + 1, 6, 6, 1f, farbe);
         } else {
             z.rund(sx, sy + 1, 6, 6, 1f, farbe);
@@ -469,17 +469,6 @@ public final class MessengerSeite implements Seite {
 
     private void kamera(Zeichner z) {
         SnapKamera.sucher(z, z.x, z.y, z.b, z.h);
-        // Tippen aufs Bild setzt den gewählten Sticker
-        if (gewaehlterSticker != null) {
-            String st = gewaehlterSticker;
-            z.klickbar(z.x, z.y + 20, z.b - 30, z.h - 80, () -> {
-                float fx = (z.mausX - z.x) / (float) z.b;
-                float fy = (z.mausY - z.y) / (float) z.h;
-                SnapKamera.ELEMENTE.add(new SnapKamera.Element(SnapKamera.Art.STICKER, st, fx, fy));
-                gewaehlterSticker = null;
-                werkzeug = Werkzeug.KEINS;
-            });
-        }
         // oben: Empfänger
         if (kameraFuer != null) {
             String t = "an " + kameraFuer;
@@ -499,49 +488,13 @@ public final class MessengerSeite implements Seite {
             }
         });
         wy += 22;
-        knopf(z, wx, wy, "T", werkzeug == Werkzeug.TEXT, () -> {
-            werkzeug = werkzeug == Werkzeug.TEXT ? Werkzeug.KEINS : Werkzeug.TEXT;
-            text.setzen(SnapKamera.beschriftung);
-            text.fokus(werkzeug == Werkzeug.TEXT);
-        });
-        wy += 22;
-        knopf(z, wx, wy, "☺", werkzeug == Werkzeug.STICKER, () -> werkzeug = werkzeug == Werkzeug.STICKER ? Werkzeug.KEINS : Werkzeug.STICKER);
-        wy += 22;
         if (KameraLive.selfie()) {
             knopf(z, wx, wy, "♛", werkzeug == Werkzeug.ZUBEHOER || SnapKamera.zubehoer != null,
                     () -> werkzeug = werkzeug == Werkzeug.ZUBEHOER ? Werkzeug.KEINS : Werkzeug.ZUBEHOER);
             wy += 22;
         }
-        knopf(z, wx, wy, "⌚", werkzeug == Werkzeug.INFO, () -> werkzeug = werkzeug == Werkzeug.INFO ? Werkzeug.KEINS : Werkzeug.INFO);
-        wy += 22;
-        if (!SnapKamera.ELEMENTE.isEmpty() || !SnapKamera.beschriftung.isEmpty()) {
-            knopf(z, wx, wy, "↶", false, () -> {
-                if (!SnapKamera.ELEMENTE.isEmpty()) {
-                    SnapKamera.ELEMENTE.remove(SnapKamera.ELEMENTE.size() - 1);
-                } else {
-                    SnapKamera.beschriftung = "";
-                    text.leeren();
-                }
-            });
-        }
-        // Werkzeug-Felder
-        switch (werkzeug) {
-            case STICKER -> stickerAuswahl(z);
-            case ZUBEHOER -> zubehoerAuswahl(z);
-            case INFO -> infoAuswahl(z);
-            case TEXT -> {
-                int ty = z.y + Math.round(z.h * 0.72f) - 9;
-                text.zeichnen(z, z.x + 6, ty, z.b - 34, 18);
-                SnapKamera.beschriftung = text.text();
-            }
-            default -> {
-            }
-        }
-        if (gewaehlterSticker != null) {
-            String t = "Tippe aufs Bild";
-            int pb = z.font.width(t) + 12;
-            z.rund(z.x + (z.b - pb) / 2f, z.y + z.h / 2f - 6, pb, 13, 6.5f, 0xB0000000);
-            z.textMitte(t, z.x + z.b / 2, z.y + z.h / 2 - 3, GELB);
+        if (werkzeug == Werkzeug.ZUBEHOER) {
+            zubehoerAuswahl(z);
         }
         // unten: Filter und Auslöser
         filterLeiste(z, z.y + z.h - 64);
@@ -566,12 +519,9 @@ public final class MessengerSeite implements Seite {
     private long blitz;
 
     private void ausloesen() {
-        text.fokus(false);
-        if (werkzeug == Werkzeug.TEXT) {
-            werkzeug = Werkzeug.KEINS;
-        }
+        werkzeug = Werkzeug.KEINS;
         String an = kameraFuer;
-        boolean ok = SnapKamera.ausloesen(p -> HandyIntegration.oeffnen(new FotoSeite(p, true, an)));
+        boolean ok = SnapKamera.ausloesen(p -> HandyIntegration.oeffnen(new SnapEditor(p, an)));
         if (ok) {
             blitz = System.currentTimeMillis();
         }
@@ -617,31 +567,6 @@ public final class MessengerSeite implements Seite {
         }
     }
 
-    private void stickerAuswahl(Zeichner z) {
-        int n = SnapKamera.STICKER.length;
-        int g = 22;
-        int pb = Math.min(z.b - 40, n * (g + 4) + 6);
-        int spalten = Math.max(1, (pb - 6) / (g + 4));
-        int zeilen = (n + spalten - 1) / spalten;
-        int px = z.x + 8;
-        int py = z.y + 40;
-        z.rund(px, py, pb, zeilen * (g + 4) + 6, 8f, 0xD0101012);
-        for (int i = 0; i < n; i++) {
-            int sx = px + 5 + (i % spalten) * (g + 4);
-            int sy = py + 5 + (i / spalten) * (g + 4);
-            String st = SnapKamera.STICKER[i];
-            Bilder.Pixel p = Bilder.sprite(st);
-            int w = Math.round(g * Math.min(1f, p.breite() / (float) p.hoehe()));
-            int h = Math.round(g * Math.min(1f, p.hoehe() / (float) p.breite()));
-            z.g.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, Bilder.spriteId(st), sx + (g - w) / 2, sy + (g - h) / 2,
-                    0f, 0f, w, h, p.breite(), p.hoehe(), p.breite(), p.hoehe());
-            z.klickbar(sx, sy, g, g, () -> {
-                gewaehlterSticker = st;
-                werkzeug = Werkzeug.KEINS;
-            });
-        }
-    }
-
     private void zubehoerAuswahl(Zeichner z) {
         int px = z.x + 8;
         int py = z.y + 40;
@@ -669,19 +594,6 @@ public final class MessengerSeite implements Seite {
                 werkzeug = Werkzeug.KEINS;
             });
         }
-    }
-
-    private void infoAuswahl(Zeichner z) {
-        int px = z.x + 8;
-        int py = z.y + 40;
-        int pb = z.b - 42;
-        z.rund(px, py, pb, 42, 8f, 0xD0101012);
-        z.text("Uhrzeit", px + 8, py + 8, Farben.WEISS);
-        Bausteine.schalter(z, "snap_uhr", px + pb - 30, py + 5, SnapKamera.uhrzeit, true, null);
-        z.klickbar(px, py, pb, 20, () -> SnapKamera.uhrzeit = !SnapKamera.uhrzeit);
-        z.text("Koordinaten", px + 8, py + 27, Farben.WEISS);
-        Bausteine.schalter(z, "snap_koord", px + pb - 30, py + 24, SnapKamera.koordinaten, true, null);
-        z.klickbar(px, py + 20, pb, 20, () -> SnapKamera.koordinaten = !SnapKamera.koordinaten);
     }
 
     // ================================================================== Karte
@@ -810,39 +722,6 @@ public final class MessengerSeite implements Seite {
             return karteRolle.rad(delta);
         }
         return false;
-    }
-
-    @Override
-    public boolean taste(int taste, int mods, HandyAnzeige anzeige) {
-        if (seite == 1 && werkzeug == Werkzeug.TEXT && text.fokus()) {
-            if (taste == GLFW.GLFW_KEY_ENTER || taste == GLFW.GLFW_KEY_KP_ENTER) {
-                text.fokus(false);
-                werkzeug = Werkzeug.KEINS;
-                return true;
-            }
-            return text.taste(taste, mods);
-        }
-        return false;
-    }
-
-    @Override
-    public boolean zeichen(String zeichen, HandyAnzeige anzeige) {
-        return seite == 1 && werkzeug == Werkzeug.TEXT && text.fokus() && text.zeichen(zeichen);
-    }
-
-    @Override
-    public boolean textAktiv() {
-        return seite == 1 && werkzeug == Werkzeug.TEXT && text.fokus();
-    }
-
-    @Override
-    public void fokusLoesen() {
-        text.fokus(false);
-    }
-
-    /** Für Tests: Werkzeugzustand. */
-    public void testSticker(String name, float x, float y) {
-        SnapKamera.ELEMENTE.add(new SnapKamera.Element(SnapKamera.Art.STICKER, name, x, y));
     }
 
     static String klein(String s) {

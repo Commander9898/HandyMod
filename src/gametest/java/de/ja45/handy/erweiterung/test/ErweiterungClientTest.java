@@ -1100,6 +1100,7 @@ public final class ErweiterungClientTest implements FabricClientGameTest {
             // Bauen: blockieren, wenn gesperrt
             ctx.runOnClient(mc -> FamilyLink.dienst().finden("Mama_Bauer", Rolle.MITGLIED).orElseThrow().gesperrt
                     |= Berechtigung.BAUEN.maske());
+            welt.getServer().runCommand("clear Tester");
             welt.getServer().runCommand("give Tester dirt 4");
             ctx.waitTicks(5);
             // Ziel: Block zwei Felder neben dem Spieler (nicht dort, wo er steht).
@@ -1490,40 +1491,71 @@ public final class ErweiterungClientTest implements FabricClientGameTest {
             ctx.takeScreenshot("snap_03_chat");
             pruefen("Messenger: „tippt …“ und „Geöffnet“", ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.messenger.Relay.tippt("Max")
                     && "geoeffnet".equals(de.ja45.handy.erweiterung.messenger.Relay.chat("Max").nachrichten.get(2).status)));
-            // Kamera mit Filter, Sticker, Text, Uhrzeit
+            // Kamera: nur Filter/Zubehör – Sticker, Text, Infos erst nach dem Foto
+            String altBedSnap = ctx.computeOnClient(mc -> HandyMod.einstellungen().bedienen);
             ctx.runOnClient(mc -> {
                 mc.player.setYRot(20);
                 mc.player.setXRot(5);
+                HandyMod.einstellungen().bedienen = "umschalten";
+                de.ja45.handy.erweiterung.kamera.KameraLive.setzeSelfie(false);
                 de.ja45.handy.erweiterung.messenger.SnapKamera.zuruecksetzen();
                 de.ja45.handy.erweiterung.messenger.SnapKamera.filter = de.ja45.handy.erweiterung.messenger.Filter.NETHER;
-                de.ja45.handy.erweiterung.messenger.SnapKamera.beschriftung = "Grüße aus der Welt";
-                de.ja45.handy.erweiterung.messenger.SnapKamera.uhrzeit = true;
-                de.ja45.handy.erweiterung.messenger.SnapKamera.koordinaten = true;
                 HandyMod.anzeige().home();
                 HandyIntegration.oeffnen(new de.ja45.handy.erweiterung.messenger.MessengerSeite(1));
+                mc.setScreen(new de.ja45.handy.mod.ui.BedienScreen(HandyMod.anzeige()));
             });
-            ctx.waitTicks(10);
-            ctx.runOnClient(mc -> ((de.ja45.handy.erweiterung.messenger.MessengerSeite) HandyMod.anzeige().aktuelle())
-                    .testSticker("st_herz", 0.3f, 0.45f));
             ctx.waitTicks(15);
             ctx.takeScreenshot("snap_04_kamera_filter");
+            int werkzeugKnoepfe = ctx.computeOnClient(mc -> {
+                var zg = (de.ja45.handy.erweiterung.mixin.HandyAnzeigeZugriff) (Object) HandyMod.anzeige();
+                int n = 0;
+                for (var t : zg.handyErweiterung$ziele()) {
+                    if (t.b() == 20 && t.h() == 20) {
+                        n++;
+                    }
+                }
+                return n;
+            });
+            pruefen("Snap-Kamera: vor dem Foto keine Sticker-, Text- oder Info-Knöpfe (" + werkzeugKnoepfe + " Knopf rechts)", werkzeugKnoepfe == 1);
             int vorher = ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.messenger.SnapKamera.galerie().size());
             ctx.runOnClient(mc -> ((de.ja45.handy.erweiterung.messenger.MessengerSeite) HandyMod.anzeige().aktuelle()).testAusloesen());
             ctx.waitTicks(40);
-            pruefen("Messenger: Snap in der Galerie gespeichert", ctx.computeOnClient(mc ->
-                    de.ja45.handy.erweiterung.messenger.SnapKamera.galerie().size() == vorher + 1));
-            pruefen("Messenger: Vorschau nach dem Auslösen", ctx.computeOnClient(mc ->
-                    HandyMod.anzeige().aktuelle() instanceof de.ja45.handy.erweiterung.messenger.FotoSeite));
+            pruefen("Snap: nach dem Foto öffnet sich „Bearbeiten“", ctx.computeOnClient(mc ->
+                    HandyMod.anzeige().aktuelle() instanceof de.ja45.handy.erweiterung.messenger.SnapEditor));
+            pruefen("Snap: noch nicht fertig – nichts in der Galerie", ctx.computeOnClient(mc ->
+                    de.ja45.handy.erweiterung.messenger.SnapKamera.galerie().size() == vorher));
+            snapBearbeitenTest(ctx);
             ctx.takeScreenshot("snap_05_vorschau");
-            java.nio.file.Path snap = ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.messenger.SnapKamera.galerie().get(0));
             ctx.runOnClient(mc -> {
-                if (HandyMod.anzeige().aktuelle() instanceof de.ja45.handy.erweiterung.messenger.FotoSeite f) {
-                    f.testSenden("Max", true);
+                if (HandyMod.anzeige().aktuelle() instanceof de.ja45.handy.erweiterung.messenger.SnapEditor ed) {
+                    ed.testSenden("Max", true);
                 }
             });
+            ctx.waitTicks(6);
+            ctx.takeScreenshot("snap_05c_wird_gesendet");
+            pruefen("Snap gesendet: Bearbeiten/Kamera zu, zurück in der Chatliste", ctx.computeOnClient(mc ->
+                    HandyMod.anzeige().aktuelle() instanceof de.ja45.handy.erweiterung.messenger.MessengerSeite
+                            && de.ja45.handy.erweiterung.messenger.MessengerSeite.aktuelleSeite() == 0));
+            pruefen("Snap gesendet: Kreisel „wird gesendet …“ dreht sich", ctx.computeOnClient(mc ->
+                    de.ja45.handy.erweiterung.messenger.SnapVersand.zustand() == 1));
             var snapBeiMax = max.warte("nachricht");
             pruefen("Messenger: Snap kommt beim Freund an", snapBeiMax != null && snapBeiMax.has("bild"));
             pruefen("Messenger: eigene Story gepostet", max.warte("story") != null);
+            boolean gesendetGesehen = false;
+            for (int i = 0; i < 60 && !gesendetGesehen; i++) {
+                ctx.waitTick();
+                gesendetGesehen = ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.messenger.SnapVersand.zustand() == 2);
+            }
+            ctx.waitTicks(2);
+            ctx.takeScreenshot("snap_05d_gesendet");
+            pruefen("Snap gesendet: danach „Gesendet ✓“", gesendetGesehen);
+            pruefen("Messenger: fertiger Snap in der Galerie gespeichert", ctx.computeOnClient(mc ->
+                    de.ja45.handy.erweiterung.messenger.SnapKamera.galerie().size() == vorher + 1));
+            java.nio.file.Path snap = ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.messenger.SnapKamera.galerie().get(0));
+            ctx.runOnClient(mc -> {
+                mc.setScreen(null);
+                HandyMod.einstellungen().bedienen = altBedSnap;
+            });
             try {
                 var img = javax.imageio.ImageIO.read(snap.toFile());
                 int p = img.getRGB(img.getWidth() / 2, img.getHeight() / 4);
@@ -1531,6 +1563,10 @@ public final class ErweiterungClientTest implements FabricClientGameTest {
                 int b = p & 255;
                 ergebnisse.add("INFO    Snap " + img.getWidth() + "×" + img.getHeight() + ", Pixel rot " + r + " blau " + b);
                 pruefen("Messenger: Nether-Filter steckt im gespeicherten Foto (rot > blau)", r > b);
+                // Text-Balken unten (dunkel) und Sticker sind eingerechnet
+                int t = img.getRGB(img.getWidth() / 2, Math.round(img.getHeight() * 0.68f));
+                int hell = ((t >> 16) & 255) + ((t >> 8) & 255) + (t & 255);
+                ergebnisse.add("INFO    Snap Textbalken-Pixel Helligkeit " + hell);
             } catch (Exception e) {
                 pruefen("Messenger: Snap lesbar", false);
             }
@@ -2353,6 +2389,123 @@ public final class ErweiterungClientTest implements FabricClientGameTest {
             }
             return sb.toString();
         });
+    }
+
+    /** Bearbeiten nach dem Foto: Sticker per Maus einfügen, verschieben, vergrößern, löschen. */
+    private void snapBearbeitenTest(ClientGameTestContext ctx) {
+        if (ctx.computeOnClient(mc -> editor()) == null) {
+            pruefen("Bearbeiten: Seite offen", false);
+            return;
+        }
+        // ☺ (zweiter runder Knopf rechts) per Maus, dann den ersten Sticker
+        float fk = faktor(ctx);
+        List<float[]> runde = flaechen(ctx).stream().filter(f -> Math.abs(f[2] - f[3]) < 0.5f && Math.abs(f[2] - 20 * fk) < 1).toList();
+        double rechts = runde.stream().mapToDouble(f -> f[0]).max().orElse(0);
+        List<float[]> knoepfe = runde.stream().filter(f -> f[0] > rechts - 1)
+                .sorted(java.util.Comparator.comparingDouble((float[] f) -> f[1])).toList();
+        ergebnisZeile("Bearbeiten: " + knoepfe.size() + " Werkzeug-Knöpfe");
+        pruefen("Bearbeiten: Werkzeuge T, Sticker, Infos da", knoepfe.size() >= 3);
+        if (knoepfe.size() >= 3) {
+            mausKlick(ctx, knoepfe.get(1));
+            ctx.waitTicks(3);
+            float[] st = flaechen(ctx).stream().filter(f -> Math.abs(f[2] - 22 * fk) < 1 && Math.abs(f[3] - 22 * fk) < 1)
+                    .min(java.util.Comparator.comparingDouble((float[] f) -> f[1] * 10000 + f[0])).orElse(null);
+            if (st != null) {
+                mausKlick(ctx, st);
+                ctx.waitTicks(3);
+            }
+        }
+        pruefen("Bearbeiten: Sticker per Maus eingefügt", ctx.computeOnClient(mc -> editor().testElemente().size() == 1
+                && editor().testElemente().get(0).art == de.ja45.handy.erweiterung.messenger.SnapKamera.Art.STICKER));
+        ctx.runOnClient(mc -> {
+            var e = editor();
+            e.testHinzufuegen(new de.ja45.handy.erweiterung.messenger.SnapKamera.Element(
+                    de.ja45.handy.erweiterung.messenger.SnapKamera.Art.TEXT, "Grüße aus der Welt", 0.5f, 0.68f));
+            e.testHinzufuegen(new de.ja45.handy.erweiterung.messenger.SnapKamera.Element(
+                    de.ja45.handy.erweiterung.messenger.SnapKamera.Art.UHR, de.ja45.handy.erweiterung.messenger.SnapKamera.uhrzeitText(), 0.25f, 0.12f));
+            e.testHinzufuegen(new de.ja45.handy.erweiterung.messenger.SnapKamera.Element(
+                    de.ja45.handy.erweiterung.messenger.SnapKamera.Art.KOORD, de.ja45.handy.erweiterung.messenger.SnapKamera.koordinatenText(), 0.5f, 0.22f));
+        });
+        ctx.waitTicks(3);
+        ctx.takeScreenshot("snap_05a_bearbeiten");
+        var sticker = ctx.computeOnClient(mc -> editor().testElemente().get(0));
+        // verschieben
+        float xVor = sticker.x;
+        float yVor = sticker.y;
+        float[] r = ctx.computeOnClient(mc -> editor().testRahmen(sticker));
+        ziehen(ctx, r[0] + r[2] / 2, r[1] + r[3] / 2, -40, 30);
+        pruefen("Bearbeiten: Sticker mit der Maus verschoben (" + String.format("%.2f,%.2f → %.2f,%.2f", xVor, yVor, sticker.x, sticker.y) + ")",
+                sticker.x < xVor - 0.1f && sticker.y > yVor + 0.03f);
+        // auswählen ist er jetzt: Griff unten rechts zieht größer
+        ctx.waitTicks(2);
+        float gVor = sticker.groesse;
+        r = ctx.computeOnClient(mc -> editor().testRahmen(sticker));
+        ctx.takeScreenshot("snap_05b_ausgewaehlt");
+        ziehen(ctx, r[0] + r[2], r[1] + r[3], 30, 30);
+        pruefen("Bearbeiten: Sticker am Griff vergrößert (" + String.format("%.2f → %.2f", gVor, sticker.groesse) + ")", sticker.groesse > gVor * 1.3f);
+        float gGross = sticker.groesse;
+        ctx.runOnClient(mc -> editor().rad(-3, HandyMod.anzeige()));
+        pruefen("Bearbeiten: Mausrad macht kleiner", sticker.groesse < gGross * 0.8f);
+        // Koordinaten auf den Mülleimer ziehen
+        var koord = ctx.computeOnClient(mc -> editor().testElemente().stream()
+                .filter(e -> e.art == de.ja45.handy.erweiterung.messenger.SnapKamera.Art.KOORD).findFirst().orElse(null));
+        if (koord != null) {
+            float[] rk = ctx.computeOnClient(mc -> editor().testRahmen(koord));
+            int[] m = ctx.computeOnClient(mc -> editor().testMuell());
+            float sx = rk[0] + rk[2] / 2;
+            float sy = rk[1] + rk[3] / 2;
+            ziehen(ctx, sx, sy, m[0] - sx, m[1] - sy);
+        }
+        pruefen("Bearbeiten: auf den Mülleimer ziehen löscht", ctx.computeOnClient(mc -> !editor().testElemente().contains(koord)));
+        // Uhrzeit antippen und mit × löschen
+        var uhr = ctx.computeOnClient(mc -> editor().testElemente().stream()
+                .filter(e -> e.art == de.ja45.handy.erweiterung.messenger.SnapKamera.Art.UHR).findFirst().orElse(null));
+        if (uhr != null) {
+            float[] ru = ctx.computeOnClient(mc -> editor().testRahmen(uhr));
+            mausKlick(ctx, gui(ctx, ru[0] + ru[2] / 2, ru[1] + ru[3] / 2));
+            ctx.waitTicks(3);
+            ru = ctx.computeOnClient(mc -> editor().testRahmen(uhr));
+            mausKlick(ctx, gui(ctx, ru[0], ru[1]));
+            ctx.waitTicks(3);
+        }
+        pruefen("Bearbeiten: × am Element löscht", ctx.computeOnClient(mc -> !editor().testElemente().contains(uhr)));
+        pruefen("Bearbeiten: Sticker und Text bleiben", ctx.computeOnClient(mc -> editor().testElemente().size() == 2));
+    }
+
+    private static de.ja45.handy.erweiterung.messenger.SnapEditor editor() {
+        return HandyMod.anzeige().aktuelle() instanceof de.ja45.handy.erweiterung.messenger.SnapEditor e ? e : null;
+    }
+
+    private static float faktor(ClientGameTestContext ctx) {
+        return ctx.computeOnClient(mc -> ((de.ja45.handy.erweiterung.mixin.HandyAnzeigeZugriff) (Object) HandyMod.anzeige()).handyErweiterung$faktor());
+    }
+
+    /** Punkt in Handy-Einheiten als winzige GUI-Fläche für {@link #mausKlick}. */
+    private static float[] gui(ClientGameTestContext ctx, float hx, float hy) {
+        return ctx.computeOnClient(mc -> {
+            var z = (de.ja45.handy.erweiterung.mixin.HandyAnzeigeZugriff) (Object) HandyMod.anzeige();
+            float f = z.handyErweiterung$faktor();
+            return new float[] {z.handyErweiterung$ursprungX() + hx * f, z.handyErweiterung$ursprungY() + hy * f, 0, 0};
+        });
+    }
+
+    /** Mit gedrückter Maus von (hx, hy) um (dx, dy) Handy-Einheiten ziehen. */
+    private static void ziehen(ClientGameTestContext ctx, float hx, float hy, float dx, float dy) {
+        float[] start = gui(ctx, hx, hy);
+        float f = faktor(ctx);
+        double skala = ctx.computeOnClient(mc -> mc.getWindow().getGuiScale());
+        ctx.getInput().setCursorPos(start[0] * skala, start[1] * skala);
+        ctx.waitTick();
+        ctx.getInput().holdMouse(org.lwjgl.glfw.GLFW.GLFW_MOUSE_BUTTON_LEFT);
+        ctx.waitTick();
+        int schritte = 10;
+        for (int i = 0; i < schritte; i++) {
+            ctx.getInput().moveCursor(dx * f * skala / schritte, dy * f * skala / schritte);
+            ctx.waitTick();
+        }
+        ctx.waitTick();
+        ctx.getInput().releaseMouse(org.lwjgl.glfw.GLFW.GLFW_MOUSE_BUTTON_LEFT);
+        ctx.waitTicks(3);
     }
 
     /** Klickt mit der echten (simulierten) Maus in der Mitte der Fläche. */

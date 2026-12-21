@@ -92,6 +92,7 @@ public final class Relay {
             Files.createDirectories(ordner.resolve("galerie"));
             Files.createDirectories(ordner.resolve("stories"));
             Files.createDirectories(ordner.resolve("audio"));
+            SnapKamera.rohAufraeumen();
         } catch (Exception e) {
             HandyErweiterung.LOG.warn("[HandyErweiterung] Messenger-Ordner fehlt", e);
         }
