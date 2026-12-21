@@ -177,6 +177,8 @@ public final class ErweiterungClientTest implements FabricClientGameTest {
             }
             if (System.getenv("HANDY_NUR_PIXELGRAM") != null) {
                 pixelgramTest(ctx);
+                kameraZielUndZoomTest(ctx, welt);
+                messengerKnoepfe(ctx);
                 bericht();
                 return;
             }
@@ -576,11 +578,11 @@ public final class ErweiterungClientTest implements FabricClientGameTest {
             pruefen("Kamera: Foto gespeichert", zaehlen(fotoOrdner) == fotosVorher + 1);
             java.nio.file.Path foto = neuestes(fotoOrdner);
             pruefen("Kamera: Foto zeigt die Bildmitte (Goldblock)", istGold(foto));
-            ctx.runOnClient(mc -> de.ja45.handy.erweiterung.kamera.KameraLive.zoom(2));
+            ctx.runOnClient(mc -> de.ja45.handy.erweiterung.kamera.KameraLive.setzeZoom(4));
             ctx.waitTicks(10);
             ctx.takeScreenshot("kamera_02_zoom");
             ctx.runOnClient(mc -> {
-                de.ja45.handy.erweiterung.kamera.KameraLive.zoom(0);
+                de.ja45.handy.erweiterung.kamera.KameraLive.setzeZoom(1);
                 de.ja45.handy.erweiterung.kamera.KameraLive.umschalten();
                 mc.player.setYRot(90);
             });
@@ -1364,6 +1366,117 @@ public final class ErweiterungClientTest implements FabricClientGameTest {
             ctx.runOnClient(mc -> HandyMod.anzeige().home());
         } catch (Exception e) {
             pruefen("Pixelgram-Test (" + e + ")", false);
+        }
+    }
+
+    /** Fotografiert mit der gerade offenen Kamera und liefert den Editor. */
+    private de.ja45.handy.erweiterung.messenger.SnapEditor knipsen(ClientGameTestContext ctx) {
+        ctx.runOnClient(mc -> ((de.ja45.handy.erweiterung.messenger.MessengerSeite) HandyMod.anzeige().aktuelle()).testAusloesen());
+        for (int i = 0; i < 40; i++) {
+            ctx.waitTicks(3);
+            var e = ctx.computeOnClient(mc -> HandyMod.anzeige().aktuelle() instanceof de.ja45.handy.erweiterung.messenger.SnapEditor ed ? ed : null);
+            if (e != null) {
+                return e;
+            }
+        }
+        throw new IllegalStateException("Editor öffnet sich nicht");
+    }
+
+    private static double goldAnteil(java.nio.file.Path p) throws Exception {
+        var img = javax.imageio.ImageIO.read(p.toFile());
+        int n = 0;
+        for (int y = 0; y < img.getHeight(); y++) {
+            for (int x = 0; x < img.getWidth(); x++) {
+                int c = img.getRGB(x, y);
+                if (((c >> 16) & 255) > 150 && ((c >> 8) & 255) > 110 && (c & 255) < 110 && ((c >> 16) & 255) > ((c >> 8) & 255) + 15) {
+                    n++;
+                }
+            }
+        }
+        return n / (double) (img.getWidth() * img.getHeight());
+    }
+
+    /** Pixelgram-Kamera und Messenger-Kamera kommen sich nicht in die Quere; Zoom in beiden. */
+    private void kameraZielUndZoomTest(ClientGameTestContext ctx, TestSingleplayerContext welt) {
+        try {
+            int[] pos = ctx.computeOnClient(mc -> new int[] {mc.player.getBlockX(), mc.player.getBlockY(), mc.player.getBlockZ()});
+            welt.getServer().runCommand("fill " + (pos[0] + 20) + " " + pos[1] + " " + (pos[2] - 1) + " " + (pos[0] + 20) + " " + (pos[1] + 2) + " "
+                    + (pos[2] + 1) + " minecraft:gold_block");
+            welt.getServer().runCommand("time set noon");
+            // Pixelgram-Kamera öffnen und über Home verlassen …
+            ctx.runOnClient(mc -> {
+                mc.player.setYRot(-90);
+                mc.player.setXRot(0);
+                HandyMod.anzeige().home();
+                HandyIntegration.oeffnen(de.ja45.handy.erweiterung.messenger.MessengerSeite.kameraFuer(
+                        de.ja45.handy.erweiterung.messenger.MessengerSeite.POST_MODUS));
+            });
+            ctx.waitTicks(20);
+            ctx.takeScreenshot("zoom_00_pixelgram_kamera");
+            ctx.runOnClient(mc -> {
+                HandyMod.anzeige().home();
+                // … und danach ganz normal den Messenger
+                HandyIntegration.oeffnen(new de.ja45.handy.erweiterung.messenger.MessengerSeite(1));
+            });
+            ctx.waitTicks(30);
+            ctx.takeScreenshot("zoom_01_messenger_1x");
+            var normal = knipsen(ctx);
+            pruefen("Messenger-Foto nach Pixelgram: „Senden an“, nicht „Neuer Beitrag“", !normal.testFuerPost());
+            double eins = goldAnteil(normal.testRoh());
+            ctx.runOnClient(mc -> HandyIntegration.zurueck());
+            ctx.waitTicks(10);
+            ctx.runOnClient(mc -> de.ja45.handy.erweiterung.kamera.KameraLive.setzeZoom(4));
+            ctx.waitTicks(20);
+            ctx.takeScreenshot("zoom_02_messenger_4x");
+            ctx.waitTick();
+            ctx.takeScreenshot("zoom_03_messenger_4x_naechstes_bild");
+            var nah = knipsen(ctx);
+            double vier = goldAnteil(nah.testRoh());
+            java.nio.file.Files.copy(nah.testRoh(), java.nio.file.Path.of("foto_4x.png"), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            pruefen(String.format("Zoom 4x: Gold %.4f -> %.4f (etwa 16-fache Fläche)", eins, vier), eins > 0 && vier / eins > 11 && vier / eins < 21);
+            ctx.runOnClient(mc -> HandyIntegration.zurueck());
+            ctx.waitTicks(10);
+            boolean rad = ctx.computeOnClient(mc -> {
+                de.ja45.handy.erweiterung.kamera.KameraLive.setzeZoom(1);
+                HandyMod.anzeige().aktuelle().rad(3, HandyMod.anzeige());
+                float a = de.ja45.handy.erweiterung.kamera.KameraLive.zoom();
+                HandyMod.anzeige().aktuelle().rad(100, HandyMod.anzeige());
+                float b = de.ja45.handy.erweiterung.kamera.KameraLive.zoom();
+                HandyMod.anzeige().aktuelle().rad(-200, HandyMod.anzeige());
+                return a > 1.4f && a < 1.6f && b == 8f && de.ja45.handy.erweiterung.kamera.KameraLive.zoom() == 1f;
+            });
+            pruefen("Zoom: Mausrad stufenlos, zwischen 1x und 8x", rad);
+            // Selfie mit Zoom und Zubehör
+            ctx.runOnClient(mc -> {
+                de.ja45.handy.erweiterung.kamera.KameraLive.setzeSelfie(true);
+                de.ja45.handy.erweiterung.messenger.SnapKamera.zubehoer = "zub_brille";
+                de.ja45.handy.erweiterung.kamera.KameraLive.setzeZoom(2);
+            });
+            ctx.waitTicks(30);
+            ctx.takeScreenshot("zoom_04_selfie_2x");
+            ctx.runOnClient(mc -> {
+                de.ja45.handy.erweiterung.kamera.KameraLive.setzeSelfie(false);
+                de.ja45.handy.erweiterung.messenger.SnapKamera.zuruecksetzen();
+                HandyMod.anzeige().home();
+                HandyIntegration.oeffnen(de.ja45.handy.erweiterung.messenger.MessengerSeite.kameraFuer(
+                        de.ja45.handy.erweiterung.messenger.MessengerSeite.POST_MODUS));
+            });
+            ctx.waitTicks(30);
+            pruefen("Pixelgram-Foto führt weiter zu „Neuer Beitrag“", knipsen(ctx).testFuerPost());
+            ctx.runOnClient(mc -> {
+                HandyMod.anzeige().home();
+                HandyIntegration.oeffnen(new de.ja45.handy.mod.ui.seiten.KameraSeite());
+            });
+            ctx.waitTicks(20);
+            pruefen("Kamera-App: Mausrad zoomt", ctx.computeOnClient(mc -> {
+                HandyMod.anzeige().aktuelle().rad(5, HandyMod.anzeige());
+                return de.ja45.handy.erweiterung.kamera.KameraLive.zoom() > 1.8f;
+            }));
+            ctx.waitTicks(20);
+            ctx.takeScreenshot("zoom_05_kamera_app");
+            ctx.runOnClient(mc -> HandyMod.anzeige().home());
+        } catch (Exception e) {
+            pruefen("Kamera-Ziel und Zoom (" + e + ")", false);
         }
     }
 

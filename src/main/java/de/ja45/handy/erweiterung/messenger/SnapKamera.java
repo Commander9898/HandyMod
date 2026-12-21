@@ -62,7 +62,7 @@ public final class SnapKamera {
 
     /** Für Tests: alles, was man im Sucher ändern kann, als Text. */
     public static String zustandsText() {
-        return String.valueOf(zubehoer);
+        return zubehoer + "|" + KameraLive.zoom();
     }
 
     public static void zuruecksetzen() {
@@ -77,7 +77,7 @@ public final class SnapKamera {
         Minecraft mc = Minecraft.getInstance();
         double fov = Math.toRadians(mc.options.fov().get());
         float d = Math.max(0.6f, KameraLive.selfieAbstand);
-        return (float) (0.47 / (2 * d * Math.tan(fov / 2)) / 0.92);
+        return (float) (0.47 / (2 * d * Math.tan(fov / 2)) / 0.92) * KameraLive.zoom();
     }
 
     /** {mitteX, mitteY, breite, höhe} relativ zum Sucher für das gewählte Zubehör, oder null. */

@@ -92,10 +92,10 @@ public final class SnapVersand {
             HandyIntegration.zurueck();
             s = HandyMod.anzeige().aktuelle();
         }
-        if (s instanceof MessengerSeite) {
+        if (s instanceof MessengerSeite m) {
+            m.zielVergessen();
             MessengerSeite.seite(0);
         }
-        MessengerSeite.kameraFuer = null;
     }
 
     /** 0 = nichts, 1 = wird gesendet, 2 = gesendet, 3 = wartet auf Verbindung, 4 = Fehler. */

@@ -35,21 +35,24 @@ public final class MessengerSeite implements Seite {
 
     private static int seite = 1;
     private static float versatz = 0f;
-    /** Empfänger, wenn die Kamera aus einem Chat heraus geöffnet wurde ({@link #POST_MODUS}: für Pixelgram). */
-    static String kameraFuer;
+    /**
+     * Empfänger, wenn diese Kamera aus einem Chat heraus geöffnet wurde ({@link #POST_MODUS}: für Pixelgram).
+     * Gehört zu genau dieser geöffneten Seite – wer den Messenger normal öffnet, hat nie einen alten Empfänger.
+     */
+    private String empfaenger;
     /** Kamera für einen neuen Pixelgram-Post: nach dem Auslösen gibt es „Weiter ➤“ statt „Senden an“. */
     public static final String POST_MODUS = "@pixelgram";
 
-    /** Post-Modus der Kamera beenden (z. B. wenn man zu Pixelgram zurückkehrt). */
-    public static void postModusBeenden() {
-        if (POST_MODUS.equals(kameraFuer)) {
-            kameraFuer = null;
-        }
+    /** Ist das die Kamera von Pixelgram (und nicht die des Messengers)? */
+    public boolean postModus() {
+        return POST_MODUS.equals(empfaenger);
     }
 
-    public static boolean postModus() {
-        return POST_MODUS.equals(kameraFuer);
+    /** Nach dem Senden: die Kamera ist wieder für alle. */
+    void zielVergessen() {
+        empfaenger = null;
     }
+
     static final Set<String> GESEHENE_STORYS = new HashSet<>();
 
     private final Rollbereich chatRolle = new Rollbereich();
@@ -72,8 +75,9 @@ public final class MessengerSeite implements Seite {
 
     /** Kamera, um direkt an einen Freund zu schicken. */
     public static MessengerSeite kameraFuer(String name) {
-        kameraFuer = name;
-        return new MessengerSeite(1);
+        MessengerSeite s = new MessengerSeite(1);
+        s.empfaenger = name;
+        return s;
     }
 
     public static int aktuelleSeite() {
@@ -92,6 +96,9 @@ public final class MessengerSeite implements Seite {
     @Override
     public void zeichnen(Zeichner z, HandyAnzeige anzeige) {
         z.rechteck(z.x, z.y, z.b, z.h, 0xFF000000);
+        if (postModus()) {
+            seite = 1; // Pixelgram-Kamera: kein Chat und keine Karte daneben
+        }
         if (erstes) {
             erstes = false;
             aktuell = -seite * z.b;
@@ -167,7 +174,7 @@ public final class MessengerSeite implements Seite {
         if (unten && gedrueckt && zugAktiv && mausGueltig) {
             int dx = z.mausX - zugStartX;
             int dy = z.mausY - zugStartY;
-            if (!ziehen && Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.3f) {
+            if (!ziehen && !postModus() && Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.3f) {
                 ziehen = true;
                 wartend = null; // es wird gewischt, nicht getippt
             }
@@ -197,6 +204,11 @@ public final class MessengerSeite implements Seite {
 
     private void leiste(Zeichner z, int y) {
         z.rechteck(z.x, z.y + y, z.b, NAV, 0xFF000000);
+        if (postModus()) {
+            z.textMitte("‹ Zurück zu Pixelgram", z.x + z.b / 2, z.y + y + 6, Farben.WEISS);
+            z.klickbar(z.x, z.y + y, z.b, NAV - 8, HandyIntegration::zurueck);
+            return;
+        }
         int[] farbe = {BLAU, GELB, GRUEN};
         String[] name = {"Chat", "Kamera", "Karte"};
         int w = z.b / 3;
@@ -485,13 +497,19 @@ public final class MessengerSeite implements Seite {
     private void kamera(Zeichner z) {
         SnapKamera.sucher(z, z.x, z.y, z.b, z.h);
         // oben: Empfänger
-        if (kameraFuer != null) {
-            String t = POST_MODUS.equals(kameraFuer) ? "Neuer Pixelgram-Post" : "an " + kameraFuer;
+        if (empfaenger != null) {
+            String t = postModus() ? "Neuer Post" : "an " + empfaenger;
             int pb = z.font.width(t) + 20;
             z.rund(z.x + (z.b - pb) / 2f, z.y + 16, pb, 13, 6.5f, 0xB0000000);
             z.textMitte(t, z.x + z.b / 2, z.y + 19, Farben.WEISS);
             z.text("×", z.x + (z.b + pb) / 2 - 9, z.y + 19, 0xFFB0B0B0);
-            z.klickbar(z.x + (z.b + pb) / 2 - 12, z.y + 15, 12, 15, () -> kameraFuer = null);
+            z.klickbar(z.x + (z.b + pb) / 2 - 12, z.y + 15, 12, 15, () -> {
+                if (postModus()) {
+                    HandyIntegration.zurueck();
+                } else {
+                    empfaenger = null;
+                }
+            });
         }
         // rechts: Werkzeuge
         int wx = z.x + z.b - 22;
@@ -513,6 +531,7 @@ public final class MessengerSeite implements Seite {
         }
         // unten: Filter und Auslöser
         filterLeiste(z, z.y + z.h - 64);
+        KameraLive.zoomLeiste(z, z.x + z.b / 2, z.y + z.h - 97);
         float mitte = z.x + z.b / 2f;
         float ky = z.y + z.h - 22;
         z.kreis(mitte, ky, 15f, 0xE0FFFFFF);
@@ -535,7 +554,7 @@ public final class MessengerSeite implements Seite {
 
     private void ausloesen() {
         werkzeug = Werkzeug.KEINS;
-        String an = kameraFuer;
+        String an = empfaenger;
         boolean ok = SnapKamera.ausloesen(p -> HandyIntegration.oeffnen(new SnapEditor(p, an)));
         if (ok) {
             blitz = System.currentTimeMillis();
@@ -735,6 +754,10 @@ public final class MessengerSeite implements Seite {
         }
         if (seite == 2) {
             return karteRolle.rad(delta);
+        }
+        if (seite == 1) {
+            KameraLive.zoomRad(delta);
+            return true;
         }
         return false;
     }

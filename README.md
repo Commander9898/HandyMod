@@ -85,6 +85,11 @@ Pushes ohne neue Version werden nur gebaut und getestet; die JAR liegt dann als 
 
 - Bei vielen Apps lässt sich der Startbildschirm mit dem Mausrad scrollen (auch im Inventar). Rechts zeigt ein Balken die Position, unten/oben blättert ein kleiner Pfeil eine Seite weiter.
 
+## Zoom und getrennte Kameras (0.14.2)
+- **Zoom** in der Messenger-, der Pixelgram- und der Kamera-App: 1×, 2×, 4×, 8× antippen oder stufenlos mit dem **Mausrad**
+  (Selfie bis 3×). Das Bild wird wirklich näher gerendert und bleibt scharf; der normale Bildschirm zoomt nicht mit.
+- Die Messenger-Kamera landet nicht mehr bei „Neuer Beitrag“, nachdem man die Pixelgram-Kamera offen hatte.
+
 ## Pixelgram wird von selbst installiert (0.14.1)
 Nach dem Update ist Pixelgram einmal automatisch installiert und liegt auf dem Startbildschirm – man muss es nicht erst
 im AppStore suchen. Wer es entfernt, bekommt es nicht wieder.

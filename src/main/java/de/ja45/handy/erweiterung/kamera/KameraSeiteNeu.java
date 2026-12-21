@@ -63,22 +63,7 @@ public final class KameraSeiteNeu {
         z.textMitte(modus, sx + sb / 2, sy + 7, 0xFFFFD60A);
 
         // Zoom
-        if (!KameraLive.selfie()) {
-            int n = KameraLive.ZOOM.length;
-            int pw = 22;
-            int zx = sx + (sb - n * pw - (n - 1) * 3) / 2;
-            int zy = sy + sh - 18;
-            for (int i = 0; i < n; i++) {
-                boolean an = i == KameraLive.zoomStufe();
-                float zz = KameraLive.ZOOM[i];
-                String t = (zz == Math.floor(zz) ? String.valueOf((int) zz) : String.valueOf(zz)) + "×";
-                int px = zx + i * (pw + 3);
-                z.rund(px, zy, pw, 13, 6.5f, an ? 0xE0000000 : 0x80000000);
-                z.textMitte(t, px + pw / 2, zy + 3, an ? 0xFFFFD60A : Farben.WEISS);
-                final int stufe = i;
-                z.klickbar(px, zy, pw, 13, () -> KameraLive.zoom(stufe));
-            }
-        }
+        KameraLive.zoomLeiste(z, sx + sb / 2, sy + sh - 18);
 
         // Blitz nach dem Auslösen
         long seit = System.currentTimeMillis() - KameraLive.blitz();

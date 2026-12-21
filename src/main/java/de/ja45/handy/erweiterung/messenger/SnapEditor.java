@@ -567,4 +567,14 @@ public final class SnapEditor implements Seite {
     public int[] testMuell() {
         return new int[] {muellX, muellY};
     }
+
+    /** Für Tests: führt dieses Foto direkt zu „Neuer Beitrag“ (Pixelgram) statt zu „Senden an“? */
+    public boolean testFuerPost() {
+        return MessengerSeite.POST_MODUS.equals(ausChat);
+    }
+
+    /** Für Tests. */
+    public Path testRoh() {
+        return roh;
+    }
 }

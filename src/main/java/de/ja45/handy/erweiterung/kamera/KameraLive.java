@@ -6,6 +6,7 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import de.ja45.handy.erweiterung.HandyErweiterung;
 import de.ja45.handy.mod.Kamera;
 import de.ja45.handy.mod.Toene;
+import de.ja45.handy.mod.ui.Zeichner;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDateTime;
@@ -22,18 +23,24 @@ import net.minecraft.client.Screenshot;
  * Selfie: Jedes dritte Bild rendert Minecraft die Welt kurz aus der Frontkamera (vor dem Gesicht). Dieses Bild
  * kommt in den Sucher, auf dem Bildschirm bleibt das letzte normale Bild stehen – man merkt davon nur, dass die
  * Welt in diesem Modus etwas weniger Bilder pro Sekunde hat.
+ *
+ * Zoom: genauso – jedes dritte Bild wird mit engerem Blickwinkel gerendert. So bleibt auch 8× scharf, statt nur
+ * Pixel zu vergrößern.
  */
 public final class KameraLive {
-    public static final float[] ZOOM = {1f, 2f, 4f};
+    public static final float[] ZOOM = {1f, 2f, 4f, 8f};
+    /** Selfie: mehr würde nur noch das halbe Gesicht zeigen. */
+    private static final float MAX_SELFIE = 3f;
     private static final DateTimeFormatter NAME = DateTimeFormatter.ofPattern("'foto_'yyyyMMdd_HHmmss");
-    private static final int SELFIE_JEDES = 3;
+    private static final int EXTRA_JEDES = 3;
 
     private static boolean selfie;
-    private static int zoomStufe;
+    private static float zoom = 1f;
     private static float seitenverhaeltnis = 0.75f;
     private static long sichtbarBis;
     private static long bildZaehler;
     private static boolean selfieBild;
+    private static boolean zoomBild;
     private static boolean normalGueltig;
     private static boolean rueckGueltig;
     private static boolean selfieGueltig;
@@ -55,7 +62,11 @@ public final class KameraLive {
 
     /** Die Kameraseite ist gerade zu sehen; {@code verhaeltnis} = Breite / Höhe des Suchers. */
     public static void sichtbar(float verhaeltnis) {
-        sichtbarBis = System.currentTimeMillis() + 250;
+        long jetzt = System.currentTimeMillis();
+        if (jetzt > sichtbarBis + 1000) {
+            zoom = 1f; // Kamera neu geöffnet (auch beim Videoanruf): ohne alten Zoom anfangen
+        }
+        sichtbarBis = jetzt + 250;
         seitenverhaeltnis = Math.max(0.3f, Math.min(3f, verhaeltnis));
     }
 
@@ -69,6 +80,7 @@ public final class KameraLive {
 
     public static void umschalten() {
         selfie = !selfie;
+        zoom = 1f;
         selfieGueltig = false;
         normalGueltig = false;
     }
@@ -80,12 +92,64 @@ public final class KameraLive {
         }
     }
 
-    public static int zoomStufe() {
-        return zoomStufe;
+    public static float zoom() {
+        return zoom;
     }
 
-    public static void zoom(int stufe) {
-        zoomStufe = Math.max(0, Math.min(ZOOM.length - 1, stufe));
+    public static float maxZoom() {
+        return selfie ? MAX_SELFIE : ZOOM[ZOOM.length - 1];
+    }
+
+    public static void setzeZoom(float z) {
+        zoom = Math.max(1f, Math.min(maxZoom(), z));
+        if (zoom < 1.03f) {
+            zoom = 1f;
+        }
+    }
+
+    /** Stufenlos mit dem Mausrad. */
+    public static void zoomRad(double delta) {
+        setzeZoom(zoom * (float) Math.pow(1.15, delta));
+    }
+
+    /** Blickwinkel (Grad) für das gerade laufende Bild. */
+    public static float blickwinkel(float grad) {
+        if (!selfieBild && !zoomBild || zoom <= 1f) {
+            return grad;
+        }
+        return (float) Math.toDegrees(2 * Math.atan(Math.tan(Math.toRadians(grad) / 2) / zoom));
+    }
+
+    /** Läuft gerade ein Zoom-Bild? Dann ohne Hand rendern – sie wäre sonst riesig im Weg. */
+    public static boolean zoomBild() {
+        return zoomBild;
+    }
+
+    /** Zoom-Knöpfe; der aktive zeigt den genauen Wert (z. B. „2,6×“). */
+    public static void zoomLeiste(Zeichner z, int mitteX, int y) {
+        int n = 0;
+        int aktiv = 0;
+        for (float s : ZOOM) {
+            if (s <= maxZoom()) {
+                if (zoom >= s - 0.01f) {
+                    aktiv = n;
+                }
+                n++;
+            }
+        }
+        int pw = 22;
+        int x = mitteX - (n * pw + (n - 1) * 3) / 2;
+        for (int i = 0; i < n; i++) {
+            boolean an = i == aktiv;
+            float wert = an ? zoom : ZOOM[i];
+            String t = Math.abs(wert - Math.round(wert)) < 0.05f ? String.valueOf(Math.round(wert))
+                    : String.format(java.util.Locale.GERMANY, "%.1f", wert);
+            int px = x + i * (pw + 3);
+            z.rund(px, y, pw, 13, 6.5f, an ? 0xE0000000 : 0x80000000);
+            z.textMitte(t + "×", px + pw / 2, y + 3, an ? 0xFFFFD60A : 0xFFFFFFFF);
+            float stufe = ZOOM[i];
+            z.klickbar(px, y, pw, 13, () -> setzeZoom(stufe));
+        }
     }
 
     public static long blitz() {
@@ -113,11 +177,17 @@ public final class KameraLive {
             Minecraft.getInstance().options.setCameraType(gemerkt);
         }
         selfieBild = false;
-        if (!aktiv() || !selfie) {
+        zoomBild = false;
+        if (!aktiv() || !selfie && zoom <= 1f) {
+            normalGueltig = false; // nie ein altes Bild auf den Bildschirm zurückholen
             return;
         }
         bildZaehler++;
-        if (normalGueltig && bildZaehler % SELFIE_JEDES == 0) {
+        if (normalGueltig && bildZaehler % EXTRA_JEDES == 0) {
+            if (!selfie) {
+                zoomBild = true;
+                return;
+            }
             Minecraft mc = Minecraft.getInstance();
             gemerkt = mc.options.getCameraType();
             mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT);
@@ -136,13 +206,13 @@ public final class KameraLive {
         }
         if (!aktiv()) {
             selfieBild = false;
+            zoomBild = false;
             return;
         }
         RenderTarget haupt = mc.getMainRenderTarget();
         int w = haupt.width;
         int h = haupt.height;
-        float zoom = selfie ? 1f : ZOOM[zoomStufe];
-        int ch = Math.round(h * 0.92f / zoom);
+        int ch = Math.round(h * 0.92f);
         int cw = Math.round(ch * seitenverhaeltnis);
         if (cw > w) {
             cw = w;
@@ -168,7 +238,16 @@ public final class KameraLive {
             selfieBild = false;
             return;
         }
-        if (selfie) {
+        if (zoomBild) {
+            rueck = bereit(rueck, "HandyMod Kamera", w, h);
+            enc.copyTextureToTexture(haupt.getColorTexture(), rueck.getColorTexture(), 0, 0, 0, 0, 0, w, h);
+            rueckAusschnitt = new int[] {cx, cy, cw, ch};
+            rueckGueltig = true;
+            enc.copyTextureToTexture(normal.getColorTexture(), haupt.getColorTexture(), 0, 0, 0, 0, 0, w, h);
+            zoomBild = false;
+            return;
+        }
+        if (selfie || zoom > 1f) {
             normal = bereit(normal, "HandyMod Normalbild", w, h);
             enc.copyTextureToTexture(haupt.getColorTexture(), normal.getColorTexture(), 0, 0, 0, 0, 0, w, h);
             normalGueltig = true;

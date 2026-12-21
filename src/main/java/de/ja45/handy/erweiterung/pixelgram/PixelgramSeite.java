@@ -33,7 +33,6 @@ public final class PixelgramSeite implements Seite {
     @Override
     public void zeichnen(Zeichner z, HandyAnzeige anzeige) {
         Bausteine.frame();
-        MessengerSeite.postModusBeenden(); // wer hier ist, hat die Post-Kamera verlassen
         z.rechteck(z.x, z.y, z.b, z.h, Farben.HINTERGRUND);
         int kopf = z.kopf("", HandyIntegration::zurueck);
         int y = z.y + kopf;

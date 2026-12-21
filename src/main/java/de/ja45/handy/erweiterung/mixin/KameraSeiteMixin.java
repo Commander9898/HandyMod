@@ -23,4 +23,10 @@ public abstract class KameraSeiteMixin {
     private void handyErweiterung$nichtDurchsichtig(CallbackInfoReturnable<Boolean> cir) {
         cir.setReturnValue(false);
     }
+
+    /** Mausrad = Zoom (überschreibt die leere Vorgabe aus {@code Seite}). */
+    public boolean rad(double delta, HandyAnzeige anzeige) {
+        de.ja45.handy.erweiterung.kamera.KameraLive.zoomRad(delta);
+        return true;
+    }
 }

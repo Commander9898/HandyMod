@@ -83,13 +83,12 @@ public final class NeuerPostSeite implements Seite {
         for (int i = 0; i < 6; i++) {
             Seite s = HandyMod.anzeige() == null ? null : HandyMod.anzeige().aktuelle();
             boolean weg = s instanceof NeuerPostSeite || s instanceof SnapEditor || s instanceof FotoSeite || s instanceof GalerieSeite
-                    || (s instanceof MessengerSeite && MessengerSeite.postModus());
+                    || (s instanceof MessengerSeite m && m.postModus());
             if (!weg) {
                 break;
             }
             HandyIntegration.zurueck();
         }
-        MessengerSeite.postModusBeenden();
         PixelgramSeite.tab = 0;
         Seite s = HandyMod.anzeige() == null ? null : HandyMod.anzeige().aktuelle();
         if (!(s instanceof PixelgramSeite)) {
