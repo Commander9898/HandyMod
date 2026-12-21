@@ -29,6 +29,10 @@ public final class AppInstallationen {
                 daten.installiert.add(app.id());
                 geaendert = true;
             }
+            if (app.einmalInstallieren() && daten.einmal.add(app.id())) {
+                daten.installiert.add(app.id());
+                geaendert = true;
+            }
         }
         if (geaendert) {
             speichern.run();

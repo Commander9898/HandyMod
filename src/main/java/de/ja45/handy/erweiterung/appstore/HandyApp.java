@@ -43,6 +43,14 @@ public interface HandyApp {
         return false;
     }
 
+    /**
+     * Neue App, die beim ersten Start nach dem Update einmal von selbst installiert wird (damit man sie sofort findet).
+     * Danach ganz normal: Wer sie entfernt, bekommt sie nicht wieder aufgedrängt.
+     */
+    default boolean einmalInstallieren() {
+        return false;
+    }
+
     /** Simulierte Downloaddauer in ms (nur Optik – die App steckt bereits in der Mod). */
     default long downloadDauerMs() {
         return 1600;

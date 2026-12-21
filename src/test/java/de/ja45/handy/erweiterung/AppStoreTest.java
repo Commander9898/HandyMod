@@ -104,4 +104,16 @@ class AppStoreTest {
         assertTrue(d.installiert.isEmpty());
         assertTrue(Files.exists(ordner.resolve("apps.json.kaputt")));
     }
+
+    @Test
+    void neueAppWirdEinmalVonSelbstInstalliert() {
+        AppRegistry r = new AppRegistry();
+        r.registrieren(new de.ja45.handy.erweiterung.appstore.NeueApp("neu", "Neu", "k", "l", "app_neu", "1", "1 MB", "Test", 0, () -> {}));
+        AppDaten d = new AppDaten();
+        AppInstallationen i1 = new AppInstallationen(r, d, () -> {}, () -> zeit);
+        assertTrue(i1.installiert("neu"), "nach dem Update sofort da");
+        assertTrue(i1.deinstallieren("neu"));
+        AppInstallationen i2 = new AppInstallationen(r, d, () -> {}, () -> zeit);
+        assertFalse(i2.installiert("neu"), "entfernt bleibt entfernt");
+    }
 }

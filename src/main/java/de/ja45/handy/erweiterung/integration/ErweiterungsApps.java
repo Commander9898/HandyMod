@@ -78,7 +78,7 @@ public final class ErweiterungsApps {
                         + "Der erste Tipp ist immer sicher. Drei Stufen mit Bestzeit.", "0,9 MB", 1400),
                 MinesweeperSeite::new);
 
-        app(new EinfacheApp(de.ja45.handy.erweiterung.pixelgram.Pixelgram.APP_ID, "Pixelgram", "Fotos posten, liken, kommentieren",
+        app(new de.ja45.handy.erweiterung.appstore.NeueApp(de.ja45.handy.erweiterung.pixelgram.Pixelgram.APP_ID, "Pixelgram", "Fotos posten, liken, kommentieren",
                 "Wie Instagram, nur im Handy: Mach ein Foto mit der Snap-Kamera (mit Filtern, Stickern und Text) oder nimm eins aus "
                         + "der Galerie und poste es mit Bildunterschrift. Alle, die die HandyMod haben und mit demselben Server verbunden "
                         + "sind, sehen deine Beiträge – nicht nur Freunde – und können sie liken (auch per Doppelklick) und kommentieren. "

@@ -85,6 +85,10 @@ Pushes ohne neue Version werden nur gebaut und getestet; die JAR liegt dann als 
 
 - Bei vielen Apps lässt sich der Startbildschirm mit dem Mausrad scrollen (auch im Inventar). Rechts zeigt ein Balken die Position, unten/oben blättert ein kleiner Pfeil eine Seite weiter.
 
+## Pixelgram wird von selbst installiert (0.14.1)
+Nach dem Update ist Pixelgram einmal automatisch installiert und liegt auf dem Startbildschirm – man muss es nicht erst
+im AppStore suchen. Wer es entfernt, bekommt es nicht wieder.
+
 ## Pixelgram – Instagram im Handy (0.14.0)
 Neue App im AppStore (Kategorie „Soziale Netzwerke“). Beiträge sieht **jeder**, der mit demselben HandyMod-Server
 verbunden ist – nicht nur Freunde.

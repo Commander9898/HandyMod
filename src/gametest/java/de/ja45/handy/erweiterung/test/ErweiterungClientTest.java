@@ -1272,6 +1272,10 @@ public final class ErweiterungClientTest implements FabricClientGameTest {
         try {
             String adresse = "ws://127.0.0.1:" + relayPort;
             pruefen("Pixelgram: App registriert", ErweiterungsApps.registry().app("pixelgram").isPresent());
+            pruefen("Pixelgram: nach dem Update von selbst installiert", ctx.computeOnClient(mc -> ErweiterungsApps.installationen().installiert("pixelgram")));
+            ctx.runOnClient(mc -> HandyMod.anzeige().home());
+            ctx.waitTicks(20);
+            ctx.takeScreenshot("pg_00_startbildschirm");
             pruefen("Pixelgram: Relay kann Pixelgram", ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.messenger.Relay.serverPixelgram()));
             TestFreund max = new TestFreund(adresse, "Max");
             TestFreund lena = new TestFreund(adresse, "Lena");
