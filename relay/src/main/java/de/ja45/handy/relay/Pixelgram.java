@@ -166,7 +166,7 @@ final class Pixelgram {
                 case "pg_kommentar" -> kommentar(uuid, name, str(o, "id"), str(o, "text"));
                 case "pg_kommentare" -> kommentareSchicken(uuid, str(o, "id"));
                 case "pg_kommentar_loeschen" -> kommentarLoeschen(uuid, name, str(o, "id"), str(o, "kid"));
-                case "pg_profil" -> profilSchicken(uuid, str(o, "name"));
+                case "pg_profil" -> profilSchicken(uuid, name, str(o, "name"));
                 case "pg_profil_text" -> profilText(uuid, name, str(o, "text"));
                 case "pg_melden" -> melden(uuid, str(o, "id"));
                 default -> fehler(uuid, "Unbekannt: " + t);
@@ -389,9 +389,12 @@ final class Pixelgram {
         kommentareSchicken(uuid, id);
     }
 
-    private void profilSchicken(String uuid, String name) {
+    private void profilSchicken(String uuid, String eigenerName, String name) throws IOException {
         JsonObject a = obj("pg_profil");
         synchronized (this) {
+            if (name != null && name.equalsIgnoreCase(eigenerName)) {
+                profilSicher(uuid, eigenerName); // das eigene Profil gibt es immer
+            }
             PixelgramLager.Profil pr = null;
             if (name != null) {
                 for (PixelgramLager.Profil x : profile.values()) {
@@ -442,7 +445,7 @@ final class Pixelgram {
             lager.profil(p);
             profile.put(uuid, p);
         }
-        profilSchicken(uuid, name);
+        profilSchicken(uuid, name, name);
     }
 
     private void melden(String uuid, String id) throws IOException {

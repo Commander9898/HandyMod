@@ -30,8 +30,8 @@ import java.util.regex.Pattern;
  * Start: {@code java -jar handymod-relay.jar [--port 25580] [--daten ./relay-daten] [--offline]}
  */
 public final class RelayServer {
-    /** 3: Videoanrufe (FaceTime) mit Video-Bildern. 4: Wiederherstellung. 5: Gruppenanrufe. */
-    static final int PROTOKOLL = 5;
+    /** 3: Videoanrufe (FaceTime) mit Video-Bildern. 4: Wiederherstellung. 5: Gruppenanrufe. 6: Pixelgram. */
+    static final int PROTOKOLL = 6;
     /** Höchstens so viele Leute gleichzeitig in einem Gruppenanruf. */
     static final int MAX_GRUPPENANRUF = 8;
     static final int MAX_VIDEO_BILD = 200_000; // Base64-Zeichen eines JPEG-Bildes
@@ -46,6 +46,7 @@ public final class RelayServer {
     private final int port;
     private final boolean offline;
     private final Speicher speicher;
+    private final Pixelgram pixelgram;
     private final Map<String, Sitzung> online = new ConcurrentHashMap<>();
     /** Zuletzt geteilte Standorte (nur im Speicher, gehen bei Neustart verloren). */
     private final Map<String, JsonObject> standorte = new ConcurrentHashMap<>();
@@ -61,6 +62,66 @@ public final class RelayServer {
         this.port = port;
         this.offline = offline;
         this.speicher = new Speicher(daten);
+        this.pixelgram = new Pixelgram(pixelgramLager(daten), new Pixelgram.Ausgang() {
+            @Override
+            public void an(String uuid, JsonObject o) {
+                senden(uuid, o);
+            }
+
+            @Override
+            public Iterable<String> online() {
+                return List.copyOf(online.keySet());
+            }
+        }, MAX_BILD, admins(), System::currentTimeMillis);
+    }
+
+    /** Supabase, wenn SUPABASE_URL und SUPABASE_KEY gesetzt sind (dauerhaft), sonst die eigene Festplatte. */
+    private static PixelgramLager pixelgramLager(Path daten) throws IOException {
+        String url = System.getenv("SUPABASE_URL");
+        String key = System.getenv("SUPABASE_KEY");
+        if (url != null && !url.isBlank() && key != null && !key.isBlank()) {
+            return new SupabaseLager(url, key);
+        }
+        return new LokalesLager(daten.resolve("pixelgram"));
+    }
+
+    /** Minecraft-Namen (Komma-getrennt in HANDY_ADMINS), die jeden Pixelgram-Post und -Kommentar löschen dürfen. */
+    private static Set<String> admins() {
+        Set<String> a = new HashSet<>();
+        String env = System.getenv("HANDY_ADMINS");
+        if (env != null) {
+            for (String n : env.split("[,;\\s]+")) {
+                if (!n.isBlank()) {
+                    a.add(n.trim().toLowerCase(java.util.Locale.ROOT));
+                }
+            }
+        }
+        return a;
+    }
+
+    /** Pixelgram laden – klappt es nicht (Supabase gerade weg), alle 30 Sekunden nochmal. */
+    private void pixelgramLaden() {
+        Thread.ofVirtual().start(() -> {
+            while (server != null && !server.isClosed()) {
+                try {
+                    pixelgram.laden();
+                    System.out.println("[Relay] Pixelgram geladen: " + pixelgram.art());
+                    return;
+                } catch (Exception e) {
+                    System.err.println("[Relay] Pixelgram konnte nicht laden (" + pixelgram.art() + "): " + e.getMessage());
+                }
+                try {
+                    Thread.sleep(30_000);
+                } catch (InterruptedException e) {
+                    return;
+                }
+            }
+        });
+    }
+
+    /** Für Tests: ist Pixelgram geladen? */
+    boolean pixelgramBereit() {
+        return pixelgram.bereit();
     }
 
     public static void main(String[] args) throws Exception {
@@ -102,6 +163,7 @@ public final class RelayServer {
         annahme.setDaemon(true);
         annahme.start();
         takt.scheduleAtFixedRate(this::takt, 5, 5, TimeUnit.SECONDS);
+        pixelgramLaden();
     }
 
     public void stoppen() {
@@ -219,6 +281,19 @@ public final class RelayServer {
             return ++videoAnzahl > 25;
         }
 
+        private long bildFenster;
+        private int bildAnzahl;
+
+        /** Pixelgram-Bilder beim Durchscrollen: höchstens 60 Anfragen in 10 Sekunden. */
+        boolean bildDrosseln() {
+            long jetzt = System.currentTimeMillis();
+            if (jetzt - bildFenster > 10_000) {
+                bildFenster = jetzt;
+                bildAnzahl = 0;
+            }
+            return ++bildAnzahl > 60;
+        }
+
         boolean audioDrosseln() {
             long jetzt = System.currentTimeMillis();
             if (jetzt - audioFenster > 1000) {
@@ -275,8 +350,9 @@ public final class RelayServer {
                 String typ = str(o, "t");
                 boolean audio = "audio".equals(typ);
                 boolean video = "video".equals(typ);
-                if (video ? s.videoDrosseln() : audio ? s.audioDrosseln() : s.drosseln()) {
-                    if (video) {
+                boolean pgBild = "pg_bild".equals(typ);
+                if (pgBild ? s.bildDrosseln() : video ? s.videoDrosseln() : audio ? s.audioDrosseln() : s.drosseln()) {
+                    if (video || pgBild) {
                         continue; // zu viele Bilder: still verwerfen statt Fehlermeldung
                     }
                     fehler(s, "Zu viele Nachrichten – kurz warten.");
@@ -392,7 +468,13 @@ public final class RelayServer {
             case "gruppenanruf_ablehnen" -> { }
             case "gruppenanruf_stumm" -> gruppenStumm(s, o);
             case "beobachten" -> beobachten(s, o);
-            default -> fehler(s, "Unbekannt: " + t);
+            default -> {
+                if (t.startsWith("pg_")) {
+                    pixelgram.verarbeiten(s.uuid, s.name, o);
+                } else {
+                    fehler(s, "Unbekannt: " + t);
+                }
+            }
         }
     }
 
@@ -450,6 +532,7 @@ public final class RelayServer {
             }
         }
         storysSchicken(s);
+        Thread.ofVirtual().start(() -> pixelgram.anmelden(p.uuid(), p.name(), p.skin()));
         JsonObject on = obj("status");
         on.addProperty("name", s.name);
         on.addProperty("online", true);

@@ -10,6 +10,14 @@ services:
     dockerContext: .
     healthCheckPath: /
     autoDeploy: true
+    # Pixelgram dauerhaft in Supabase (siehe relay/ANLEITUNG.md). Werte nur bei Render eintragen, nie hier.
+    envVars:
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_KEY
+        sync: false
+      - key: HANDY_ADMINS
+        sync: false
     # Nur neu bauen/starten, wenn sich der Relay selbst ändert – sonst würde jedes Mod-Update den Server neu starten.
     buildFilter:
       paths:
