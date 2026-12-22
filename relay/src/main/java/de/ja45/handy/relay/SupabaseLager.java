@@ -28,12 +28,13 @@ final class SupabaseLager implements PixelgramLager, Sicherung {
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
 
     SupabaseLager(String url, String schluessel) {
-        String u = url.trim();
+        // Beim Kopieren rutschen leicht Leerzeichen oder Zeilenumbrüche hinein; in Adresse und Schlüssel kommen nie welche vor.
+        String u = url.replaceAll("\\s+", "");
         while (u.endsWith("/")) {
             u = u.substring(0, u.length() - 1);
         }
         this.url = u;
-        this.schluessel = schluessel.trim();
+        this.schluessel = schluessel.replaceAll("\\s+", "");
     }
 
     @Override
@@ -42,8 +43,13 @@ final class SupabaseLager implements PixelgramLager, Sicherung {
     }
 
     private HttpRequest.Builder anfrage(String pfad) {
-        HttpRequest.Builder b = HttpRequest.newBuilder(URI.create(url + pfad)).timeout(Duration.ofSeconds(30))
-                .header("apikey", schluessel);
+        HttpRequest.Builder b = HttpRequest.newBuilder(URI.create(url + pfad)).timeout(Duration.ofSeconds(30));
+        try {
+            b.header("apikey", schluessel);
+        } catch (IllegalArgumentException e) {
+            // Die Meldung von Java enthält den ganzen Schlüssel – der darf nicht ins Log.
+            throw new IllegalStateException("SUPABASE_KEY enthält ungültige Zeichen");
+        }
         // Neue Schlüssel (sb_secret_…) sind keine JWTs und gehören nur in „apikey“; alte service_role-JWTs zusätzlich hierhin.
         if (!schluessel.startsWith("sb_")) {
             b.header("Authorization", "Bearer " + schluessel);

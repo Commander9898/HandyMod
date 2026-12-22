@@ -263,4 +263,17 @@ class SupabaseLagerTest {
         assertNull(l.messengerLaden(), "getrennt von der Messenger-Sicherung");
         assertTrue(bytes[0] >= json.length() + 4 * 400, "gezählt: " + bytes[0]);
     }
+
+    @Test
+    void zeilenumbruchImSchluesselStoertNicht() throws IOException {
+        new SupabaseLager(" " + url() + "\n", "sb_secret_abc\n  def\r\n").messengerLaden();
+        assertEquals("sb_secret_abcdef", apikeys.get(0));
+    }
+
+    @Test
+    void ungueltigerSchluesselStehtNichtInDerMeldung() {
+        SupabaseLager l = new SupabaseLager(url(), "sb_secret_gehéim\u0001");
+        RuntimeException e = assertThrows(RuntimeException.class, l::messengerLaden);
+        assertFalse(e.getMessage().contains("sb_secret_"));
+    }
 }

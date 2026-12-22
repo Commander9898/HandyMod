@@ -48,6 +48,9 @@ alter table pg_likes      enable row level security;
 alter table pg_kommentare enable row level security;
 alter table pg_meldungen  enable row level security;
 
+-- Neue Supabase-Projekte geben Tabellen nicht mehr von selbst für die API frei: Zugriff nur für den Relay (Secret-Key).
+grant select, insert, update, delete on pg_profile, pg_posts, pg_likes, pg_kommentare, pg_meldungen to service_role;
+
 -- Privater Speicher für die Fotos (legt der Relay sonst beim Start selbst an)
 insert into storage.buckets (id, name, public) values ('pixelgram', 'pixelgram', false)
 on conflict (id) do nothing;

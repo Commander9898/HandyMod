@@ -203,7 +203,7 @@ public final class RelayServer {
                 sicherungErlaubt = true;
                 System.out.println("[Relay] Messenger-Sicherung: " + (da ? "geladen" : "noch keine vorhanden"));
                 return;
-            } catch (IOException e) {
+            } catch (IOException | RuntimeException e) {
                 System.err.println("[Relay] Messenger-Sicherung nicht erreichbar (Versuch " + versuch + "): " + e.getMessage());
             }
         }
