@@ -45,6 +45,7 @@ final class WebSocket implements AutoCloseable {
      */
     static WebSocket annehmen(Socket s, String statusText) throws IOException {
         s.setSoTimeout(15_000);
+        s.setTcpNoDelay(true); // Ton und Bild nicht sammeln, sondern sofort schicken
         InputStream roh = new BufferedInputStream(s.getInputStream());
         OutputStream aus = s.getOutputStream();
         String anfrage = zeile(roh);
@@ -106,8 +107,11 @@ final class WebSocket implements AutoCloseable {
         return sb.length() == 0 ? null : sb.toString();
     }
 
-    /** Nächste Textnachricht; {@code null}, wenn die Verbindung zu ist. */
-    String lesen() throws IOException {
+    /** Größte erlaubte Binärnachricht (ein Videobild). */
+    static final int MAX_BINAER = 300_000;
+
+    /** Nächste Nachricht als {@code String} oder {@code byte[]}; {@code null}, wenn die Verbindung zu ist. */
+    Object lesen() throws IOException {
         ByteArrayOutputStream daten = new ByteArrayOutputStream();
         int art = -1;
         while (true) {
@@ -157,9 +161,12 @@ final class WebSocket implements AutoCloseable {
                     daten.write(nutz);
                     if (fertig) {
                         if (art == 0x2) {
-                            daten.reset();
-                            art = -1;
-                            continue; // Binärdaten werden nicht benutzt
+                            if (daten.size() > MAX_BINAER) {
+                                daten.reset();
+                                art = -1;
+                                continue;
+                            }
+                            return daten.toByteArray();
                         }
                         return daten.toString(StandardCharsets.UTF_8);
                     }
@@ -173,9 +180,13 @@ final class WebSocket implements AutoCloseable {
         rahmen(0x1, text.getBytes(StandardCharsets.UTF_8));
     }
 
+    synchronized void senden(byte[] daten) throws IOException {
+        rahmen(0x2, daten);
+    }
+
     private synchronized void rahmen(int op, byte[] nutz) throws IOException {
         int l = nutz.length;
-        ByteArrayOutputStream k = new ByteArrayOutputStream(10);
+        ByteArrayOutputStream k = new ByteArrayOutputStream(l + 10);
         k.write(0x80 | op);
         if (l < 126) {
             k.write(l);
@@ -189,8 +200,9 @@ final class WebSocket implements AutoCloseable {
                 k.write((int) ((long) l >>> (8 * i)));
             }
         }
-        aus.write(k.toByteArray());
-        aus.write(nutz);
+        // In einem Rutsch, sonst werden aus einer kleinen Nachricht zwei Netzwerkpakete
+        k.write(nutz);
+        k.writeTo(aus);
         aus.flush();
     }
 

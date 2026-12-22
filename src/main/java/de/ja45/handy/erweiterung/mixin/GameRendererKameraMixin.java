@@ -4,8 +4,15 @@ import de.ja45.handy.erweiterung.kamera.KameraLive;
 import de.ja45.handy.erweiterung.kamera.SelbstArm;
 import net.minecraft.client.Camera;
 import net.minecraft.client.DeltaTracker;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.TextureFilteringMethod;
 import net.minecraft.client.renderer.GameRenderer;
+import net.minecraft.client.renderer.GlobalSettingsUniform;
+import net.minecraft.client.renderer.fog.FogRenderer;
+import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -18,6 +25,54 @@ public abstract class GameRendererKameraMixin {
     @Inject(method = "render", at = @At("HEAD"))
     private void handyErweiterung$vorWelt(DeltaTracker zeit, boolean welt, CallbackInfo ci) {
         KameraLive.vorWelt();
+    }
+
+    @Shadow
+    @Final
+    private Camera mainCamera;
+    @Shadow
+    @Final
+    private GlobalSettingsUniform globalSettingsUniform;
+    @Shadow
+    @Final
+    private FogRenderer fogRenderer;
+    @Shadow
+    @Final
+    private Minecraft minecraft;
+
+    @Shadow
+    public abstract void updateCamera(DeltaTracker zeit);
+
+    @Shadow
+    public abstract void renderLevel(DeltaTracker zeit);
+
+    /** Selfie und Zoom: die Welt einmal zusätzlich aus Sicht der Handykamera zeichnen, dann erst das normale Bild. */
+    @Inject(method = "render", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/GameRenderer;renderLevel("
+            + "Lnet/minecraft/client/DeltaTracker;)V"))
+    private void handyErweiterung$extrabild(DeltaTracker zeit, boolean welt, CallbackInfo ci) {
+        if (!KameraLive.extraFaellig()) {
+            return;
+        }
+        Throwable fehler = null;
+        KameraLive.extraBeginn();
+        try {
+            handyErweiterung$ausrichten(zeit);
+            renderLevel(zeit);
+            fogRenderer.endFrame(); // eigener Nebel-Puffer fürs normale Bild
+        } catch (RuntimeException e) {
+            fehler = e;
+        }
+        KameraLive.extraEnde(fehler);
+        handyErweiterung$ausrichten(zeit);
+    }
+
+    /** Kamera und die davon abhängigen Shader-Werte neu setzen (wie am Anfang von render). */
+    @Unique
+    private void handyErweiterung$ausrichten(DeltaTracker zeit) {
+        updateCamera(zeit);
+        globalSettingsUniform.update(minecraft.getWindow().getWidth(), minecraft.getWindow().getHeight(), minecraft.options.glintStrength().get(),
+                minecraft.level == null ? 0L : minecraft.level.getGameTime(), zeit, minecraft.options.getMenuBackgroundBlurriness(), mainCamera,
+                minecraft.options.textureFiltering().get() == TextureFilteringMethod.RGSS);
     }
 
     /** Zoom: dieses eine Bild mit engerem Blickwinkel (die Hand hat ihren eigenen und wird gar nicht gezeichnet). */

@@ -5,6 +5,7 @@ import de.ja45.handy.mod.ui.Farben;
 import de.ja45.handy.mod.ui.HandyAnzeige;
 import de.ja45.handy.mod.ui.Seite;
 import de.ja45.handy.mod.ui.Zeichner;
+import java.util.List;
 
 /** Anruf-Bildschirm: eingehend (Annehmen/Ablehnen), ausgehend (Auflegen) und verbunden (Stumm/Auflegen). */
 public final class AnrufSeite implements Seite {
@@ -116,11 +117,11 @@ public final class AnrufSeite implements Seite {
             }
             z.klickbar(px - 2, py - 2, pb + 4, ph + 4, () -> getauscht = !getauscht);
             // Name und Zeit oben links
-            String kopf = (mit == null ? "" : mit) + " · " + zeit(Anrufe.dauerMs())
-                    + (Video.gegenueberAktiv() ? " · " + Video.empfangFps() + " B/s" : "");
+            String kopf = (mit == null ? "" : mit) + " · " + zeit(Anrufe.dauerMs());
             int kb = Math.min(z.b - pb - 24, z.font.width(kopf) + 12);
             z.rund(z.x + 6, z.y + 20, kb, 13, 6.5f, 0x90000000);
             z.text(z.gekuerzt(kopf, kb - 10), z.x + 12, z.y + 23, Farben.WEISS);
+            guete(z, z.x + 6, z.y + 36);
             // Knöpfe unten
             int by = z.y + z.h - 58;
             z.rund(z.x + 4, by - 6, z.b - 8, 50, 14f, 0x90000000);
@@ -156,6 +157,55 @@ public final class AnrufSeite implements Seite {
         }
     }
 
+    /** Wie hoch eine Fläche in echten Bildschirmpixeln ist. */
+    static int pixel(Zeichner z, int h) {
+        var p = z.g.pose();
+        return (int) Math.ceil(h * Math.hypot(p.m10(), p.m11()) * net.minecraft.client.Minecraft.getInstance().getWindow().getGuiScale());
+    }
+
+    private boolean details;
+
+    /** Für Tests. */
+    public boolean details() {
+        return details;
+    }
+
+    /** Bildqualität unter dem Namen; antippen zeigt Genaueres. */
+    private void guete(Zeichner z, int x, int y) {
+        if (!Anrufe.gegenueberAktiv()) {
+            return;
+        }
+        int fps = Anrufe.empfangFps();
+        var g = Anrufe.gespraech();
+        String t = de.ja45.handy.erweiterung.messenger.leitung.Stufen.name(Anrufe.texturHoehe()) + " · " + fps + " fps";
+        int b = Math.round(z.font.width(t) * 0.75f) + 18;
+        int farbe = fps >= 24 ? 0xFF30D158 : fps >= 14 ? 0xFFFFD60A : 0xFFFF9F0A;
+        z.rund(x, y, b, 11, 5.5f, 0x90000000);
+        z.kreis(x + 7, y + 5.5f, 2.5f, farbe);
+        de.ja45.handy.erweiterung.ui.Bausteine.textSkaliert(z, t, x + 12, y + 3, 0.75f, Farben.WEISS);
+        z.klickbar(x - 2, y - 2, b + 4, 15, () -> details = !details);
+        if (!details) {
+            return;
+        }
+        List<String> zeilen = new java.util.ArrayList<>();
+        zeilen.add("Bild: " + Anrufe.texturBreite() + "×" + Anrufe.texturHoehe());
+        if (g == null) {
+            zeilen.add(Anrufe.mit() + " hat eine alte HandyMod");
+        } else {
+            zeilen.add(g.direkt(Anrufe.mit()) ? "Direkt verbunden" : "Über den Server");
+            zeilen.add("Verzögerung: " + g.rtt(Anrufe.mit()) / 2 + " ms");
+            zeilen.add("Deins: " + g.wahl().breite() + "×" + g.wahl().hoehe() + ", " + g.wahl().fps() + " fps");
+        }
+        int bb = 0;
+        for (String s : zeilen) {
+            bb = Math.max(bb, Math.round(z.font.width(s) * 0.65f));
+        }
+        z.rund(x, y + 13, bb + 10, zeilen.size() * 8 + 6, 5f, 0xB0000000);
+        for (int i = 0; i < zeilen.size(); i++) {
+            de.ja45.handy.erweiterung.ui.Bausteine.textSkaliert(z, zeilen.get(i), x + 5, y + 17 + i * 8, 0.65f, 0xFFE0E4EA);
+        }
+    }
+
     private boolean getauscht;
 
     /** Für Tests. */
@@ -164,9 +214,10 @@ public final class AnrufSeite implements Seite {
     }
 
     private static void gegenueberFlaeche(Zeichner z, Freund f, String mit, int x, int y, int b, int h, boolean gross) {
-        var tex = Video.gegenueberTextur();
-        if (tex != null && Video.gegenueberAktiv() && Anrufe.gegenueberKamera()) {
-            vollbild(z, tex, Video.texturBreite(), Video.texturHoehe(), x, y, b, h);
+        Anrufe.gezeigt(pixel(z, h));
+        var tex = Anrufe.gegenueberTextur();
+        if (tex != null && Anrufe.gegenueberAktiv() && Anrufe.gegenueberKamera()) {
+            vollbild(z, tex, Anrufe.texturBreite(), Anrufe.texturHoehe(), x, y, b, h);
         } else if (gross) {
             avatar(z, f, Anrufe.gegenueberKamera() ? "Verbinde Video …" : mit + " hat die Kamera aus");
         } else {

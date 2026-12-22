@@ -66,7 +66,7 @@ public final class MessengerEinstellungenSeite implements Seite {
         y += 26;
         y = Bausteine.absatz(z, "Nur deine Freunde sehen deinen Standort, und nur solange „Teilen“ an ist. Im Geistmodus bist du "
                 + "für alle unsichtbar, siehst deine Freunde aber weiter.", x + 2, y, b - 4, Farben.TEXT_GRAU) + 6;
-        y = Bausteine.abschnitt(z, "Videoanrufe", y);
+        y = Bausteine.abschnitt(z, "Anrufe", y);
         int sw = (b - 8) / 3;
         Bausteine.karte(z, x, y, b, 22);
         for (int i = 0; i < 3; i++) {
@@ -75,16 +75,30 @@ public final class MessengerEinstellungenSeite implements Seite {
             if (an) {
                 z.rund(sx, y + 3, sw, 16, 6f, Farben.BLAU);
             }
-            z.textMitte(Video.STUFEN_NAMEN[i], sx + sw / 2, y + 7, an ? Farben.WEISS : Farben.TEXT);
+            z.textMitte(QUALITAET[i], sx + sw / 2, y + 7, an ? Farben.WEISS : Farben.TEXT);
             int stufe = i;
             rolle.klickbar(z, sx, y + 3, sw, 16, () -> Relay.videoQualitaet(stufe));
         }
         y += 26;
-        int[] st = Video.STUFEN[d.videoQualitaet];
-        y = Bausteine.absatz(z, st[0] + "×" + st[1] + " Pixel, bis " + st[2] + " Bilder/s. Höher braucht mehr Internet "
-                + "(„Hoch“ ca. 0,6 MB/s je Richtung). Der andere sieht immer das, was du einstellst.", x + 2, y, b - 4, Farben.TEXT_GRAU) + 6;
+        y = Bausteine.absatz(z, QUALITAET_TEXT[Math.max(0, Math.min(2, d.videoQualitaet))], x + 2, y, b - 4, Farben.TEXT_GRAU) + 6;
+        Bausteine.karte(z, x, y, b, 22);
+        z.text("Direkte Verbindung", x + 8, y + 7, Farben.TEXT);
+        Bausteine.schalter(z, "anruf_direkt", x + b - 34, y + 4, d.anrufDirekt, true, null);
+        rolle.klickbar(z, x, y, b, 22, () -> Relay.anrufDirekt(!d.anrufDirekt));
+        y += 26;
+        y = Bausteine.absatz(z, d.anrufDirekt
+                ? "Anrufe mit Freunden laufen direkt von PC zu PC: schärfer, flüssiger und ohne den Server. Dabei kann dein Freund "
+                        + "technisch deine IP-Adresse sehen. Wer nicht dein Freund ist, läuft immer über den Server."
+                : "Anrufe laufen über den Server. Deine IP-Adresse bleibt verborgen, das Bild ist dafür weniger scharf.",
+                x + 2, y, b - 4, Farben.TEXT_GRAU) + 6;
         rolle.beenden(z, y);
     }
+
+    private static final String[] QUALITAET = {"Sparen", "Auto", "Scharf"};
+    private static final String[] QUALITAET_TEXT = {
+        "Wenig Daten: höchstens 432×768 Pixel mit 30 Bildern pro Sekunde.",
+        "Passt sich an Internet und PC an, bis 720×1280 Pixel und 60 Bilder pro Sekunde. Flüssig geht vor scharf.",
+        "Mehr Pixel statt mehr Bilder: bis 720×1280 mit 30 Bildern pro Sekunde, auch wenn das Internet knapp ist."};
 
     private void verbinden() {
         adresse.fokus(false);

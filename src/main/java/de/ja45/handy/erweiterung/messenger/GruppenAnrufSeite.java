@@ -139,10 +139,9 @@ public final class GruppenAnrufSeite implements Seite {
                 bild = true;
             }
         } else if (k.t().kamera()) {
-            VideoKanal v = GruppenAnruf.kanal(name);
-            var tex = v == null ? null : v.textur();
-            if (tex != null && v.aktiv()) {
-                AnrufSeite.vollbild(z, tex, v.breite(), v.hoehe(), x, y, b, h);
+            GruppenAnruf.Bild v = GruppenAnruf.bild(name, AnrufSeite.pixel(z, h));
+            if (v != null) {
+                AnrufSeite.vollbild(z, v.textur(), v.b(), v.h(), x, y, b, h);
                 bild = true;
             }
         }

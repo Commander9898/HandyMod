@@ -47,7 +47,7 @@ public final class Relay {
 
     public static final int PROTOKOLL = 2;
     /** Was diese Mod wirklich kann (steht getrennt, damit sich ältere Server nicht beschweren). */
-    static final int KANN = 7;
+    static final int KANN = 8;
     /** Der Server von HandyMod – ein Tipp genügt, niemand muss die Adresse abtippen. */
     public static final String STANDARD_SERVER = "wss://handymod-relay.onrender.com";
     private static volatile int serverProtokoll = 1;
@@ -304,6 +304,11 @@ public final class Relay {
     /** Kann der verbundene Server Reaktionen, Löschen und Spiele (Relay ab Protokoll 7)? */
     public static boolean serverNeu() {
         return serverProtokoll >= 7;
+    }
+
+    /** Kann der verbundene Server Anrufe in voller Qualität (Relay ab Protokoll 8)? */
+    public static boolean serverAnrufe() {
+        return serverProtokoll >= 8;
     }
 
     /** Kann der verbundene Server schon Gruppen, Sprachnachrichten und Anrufe? */
@@ -567,6 +572,38 @@ public final class Relay {
                     vorverarbeiten(this, w, o);
                 } catch (Exception e) {
                     HandyErweiterung.LOG.warn("[HandyErweiterung] Relay: kaputte Nachricht", e);
+                }
+            }
+            w.request(1);
+            return null;
+        }
+
+        private final java.io.ByteArrayOutputStream teilB = new java.io.ByteArrayOutputStream();
+
+        /** Bild und Ton in Anrufen: Fassung (1), Länge und Name des Absenders, Paket. */
+        @Override
+        public CompletionStage<?> onBinary(WebSocket w, java.nio.ByteBuffer data, boolean last) {
+            if (this != verbindung) {
+                return null;
+            }
+            pingOffenSeit = 0;
+            byte[] d = new byte[data.remaining()];
+            data.get(d);
+            if (!last || teilB.size() > 0) {
+                teilB.writeBytes(d);
+                if (!last) {
+                    w.request(1);
+                    return null;
+                }
+                d = teilB.toByteArray();
+                teilB.reset();
+            }
+            int l = d.length < 3 || d[0] != 1 ? 0 : d[1];
+            if (l > 0 && d.length > 2 + l) {
+                String von = new String(d, 2, l, java.nio.charset.StandardCharsets.UTF_8);
+                de.ja45.handy.erweiterung.messenger.leitung.Gespraech g = GruppenAnruf.gespraech() != null ? GruppenAnruf.gespraech() : Anrufe.gespraech();
+                if (g != null) {
+                    g.binaer(von, java.util.Arrays.copyOfRange(d, 2 + l, d.length));
                 }
             }
             w.request(1);
@@ -908,6 +945,16 @@ public final class Relay {
                 }
             }
             case "anruf", "anruf_klingelt", "anruf_verbunden", "anruf_ende", "video_status" -> Anrufe.nachricht(t, o);
+            case "signal" -> {
+                String id = str(o, "id");
+                if (id != null && o.has("d") && o.get("d").isJsonObject()) {
+                    if (id.equals(Anrufe.id()) && Anrufe.gespraech() != null) {
+                        Anrufe.gespraech().signal(str(o, "von"), o.getAsJsonObject("d"));
+                    } else if (id.equals(GruppenAnruf.id()) && GruppenAnruf.gespraech() != null) {
+                        GruppenAnruf.gespraech().signal(str(o, "von"), o.getAsJsonObject("d"));
+                    }
+                }
+            }
             case "gruppenanruf", "gruppenanruf_stand", "gruppenanruf_ende" -> GruppenAnruf.nachricht(t, o);
             case "standort" -> {
                 String n = str(o, "von");
@@ -1429,6 +1476,69 @@ public final class Relay {
             senden(obj("standort_aus"));
         }
         letzterStandort = 0;
+    }
+
+    /** Direkte Verbindung zu Freunden in Anrufen erlauben (sie sehen dann technisch deine IP-Adresse). */
+    public static void anrufDirekt(boolean an) {
+        daten.anrufDirekt = an;
+        speichern();
+    }
+
+    private static final java.util.concurrent.atomic.AtomicInteger BINAER_WARTEND = new java.util.concurrent.atomic.AtomicInteger();
+
+    /** Bild und Ton eines Anrufs über den Server. */
+    static de.ja45.handy.erweiterung.messenger.leitung.Gespraech.Draht draht(String anrufId) {
+        return new de.ja45.handy.erweiterung.messenger.leitung.Gespraech.Draht() {
+            @Override
+            public void signal(String an, JsonObject d) {
+                JsonObject o = obj("signal");
+                o.addProperty("id", anrufId);
+                o.addProperty("an", an);
+                o.add("d", d);
+                senden(o);
+            }
+
+            @Override
+            public boolean binaer(List<String> an, byte[] paket, boolean bild) {
+                return sendenBinaer(an, paket);
+            }
+
+            @Override
+            public int wartend() {
+                return BINAER_WARTEND.get();
+            }
+        };
+    }
+
+    private static boolean sendenBinaer(List<String> an, byte[] paket) {
+        WebSocket w = ws;
+        Hoerer h = verbindung;
+        if (w == null || h == null || zustand != Zustand.ANGEMELDET || BINAER_WARTEND.get() > 400_000) {
+            return false;
+        }
+        java.io.ByteArrayOutputStream b = new java.io.ByteArrayOutputStream(paket.length + 64);
+        b.write(1);
+        b.write(an.size());
+        for (String n : an) {
+            byte[] x = n.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+            b.write(x.length);
+            b.writeBytes(x);
+        }
+        b.writeBytes(paket);
+        byte[] d = b.toByteArray();
+        BINAER_WARTEND.addAndGet(d.length);
+        TAKT.execute(() -> {
+            try {
+                if (h == verbindung) {
+                    w.sendBinary(java.nio.ByteBuffer.wrap(d), true).get(20, TimeUnit.SECONDS);
+                }
+            } catch (Exception e) {
+                verloren(h, "Senden fehlgeschlagen");
+            } finally {
+                BINAER_WARTEND.addAndGet(-d.length);
+            }
+        });
+        return true;
     }
 
     public static void videoQualitaet(int stufe) {

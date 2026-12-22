@@ -180,6 +180,11 @@ public final class ErweiterungClientTest implements FabricClientGameTest {
                 bericht();
                 return;
             }
+            if (System.getenv("HANDY_NUR_ANRUF") != null) {
+                anruf17Test(ctx, welt);
+                bericht();
+                return;
+            }
             if (System.getenv("HANDY_NUR_ARM") != null) {
                 armTest(ctx, welt);
                 bericht();
@@ -953,6 +958,7 @@ public final class ErweiterungClientTest implements FabricClientGameTest {
 
             // 5p2) Alles Neue aus 0.15.0
             neu15Test(ctx, welt);
+            anruf17Test(ctx, welt);
             armTest(ctx, welt);
 
             // 5q) Browser
@@ -1312,6 +1318,373 @@ public final class ErweiterungClientTest implements FabricClientGameTest {
             });
             ctx.waitTicks(5);
         }
+    }
+
+    /** Zweites Handy mit der neuen Anruf-Technik: schaut zu und schickt zurück, was es von dir sieht. */
+    private static final class NeuesHandy implements java.net.http.WebSocket.Listener {
+        final java.util.concurrent.LinkedBlockingQueue<com.google.gson.JsonObject> ein = new java.util.concurrent.LinkedBlockingQueue<>();
+        private final StringBuilder teil = new StringBuilder();
+        private final java.io.ByteArrayOutputStream teilB = new java.io.ByteArrayOutputStream();
+        private final java.net.http.WebSocket ws;
+        private final java.util.concurrent.ExecutorService senden = java.util.concurrent.Executors.newSingleThreadExecutor();
+        final java.util.concurrent.atomic.AtomicInteger wartend = new java.util.concurrent.atomic.AtomicInteger();
+        final java.util.concurrent.atomic.AtomicInteger bilder = new java.util.concurrent.atomic.AtomicInteger();
+        final java.util.concurrent.atomic.AtomicInteger ueberServer = new java.util.concurrent.atomic.AtomicInteger();
+        volatile de.ja45.handy.erweiterung.messenger.leitung.Gespraech g;
+        volatile int b;
+        volatile int h;
+        volatile int[] letztes;
+        volatile boolean echo = true;
+
+        NeuesHandy(String adresse, String name) throws Exception {
+            ws = java.net.http.HttpClient.newHttpClient().newWebSocketBuilder().buildAsync(java.net.URI.create(adresse), this)
+                    .get(10, java.util.concurrent.TimeUnit.SECONDS);
+            warte("hallo");
+            senden("{\"t\":\"login\",\"name\":\"" + name + "\",\"protokoll\":2,\"kann\":8}");
+            warte("willkommen");
+        }
+
+        @Override
+        public java.util.concurrent.CompletionStage<?> onText(java.net.http.WebSocket w, CharSequence data, boolean last) {
+            teil.append(data);
+            if (last) {
+                com.google.gson.JsonObject o = com.google.gson.JsonParser.parseString(teil.toString()).getAsJsonObject();
+                teil.setLength(0);
+                if (o.has("q")) {
+                    senden("{\"t\":\"angekommen\",\"q\":[" + o.get("q").getAsLong() + "]}");
+                }
+                if ("signal".equals(o.get("t").getAsString()) && g != null) {
+                    g.signal(o.get("von").getAsString(), o.getAsJsonObject("d"));
+                } else {
+                    ein.add(o);
+                }
+            }
+            w.request(1);
+            return null;
+        }
+
+        @Override
+        public java.util.concurrent.CompletionStage<?> onBinary(java.net.http.WebSocket w, java.nio.ByteBuffer data, boolean last) {
+            byte[] d = new byte[data.remaining()];
+            data.get(d);
+            teilB.writeBytes(d);
+            if (last) {
+                byte[] a = teilB.toByteArray();
+                teilB.reset();
+                int l = a[1];
+                if (g != null) {
+                    if (a[2 + l] == 1) {
+                        ueberServer.incrementAndGet();
+                    }
+                    g.binaer(new String(a, 2, l), java.util.Arrays.copyOfRange(a, 2 + l, a.length));
+                }
+            }
+            w.request(1);
+            return null;
+        }
+
+        void senden(String json) {
+            senden.execute(() -> ws.sendText(json, true).join());
+        }
+
+        com.google.gson.JsonObject warte(String typ) throws InterruptedException {
+            long ende = System.currentTimeMillis() + 15000;
+            while (System.currentTimeMillis() < ende) {
+                var o = ein.poll(ende - System.currentTimeMillis(), java.util.concurrent.TimeUnit.MILLISECONDS);
+                if (o != null && typ.equals(o.get("t").getAsString())) {
+                    return o;
+                }
+            }
+            return null;
+        }
+
+        /** Gespräch beginnen; ab jetzt laufend zuschauen und zurückschicken. */
+        void verbinden(String id, String mit) {
+            g = new de.ja45.handy.erweiterung.messenger.leitung.Gespraech(id, 1, true, new de.ja45.handy.erweiterung.messenger.leitung.Gespraech.Draht() {
+                @Override
+                public void signal(String an, com.google.gson.JsonObject d) {
+                    var o = new com.google.gson.JsonObject();
+                    o.addProperty("t", "signal");
+                    o.addProperty("id", id);
+                    o.addProperty("an", an);
+                    o.add("d", d);
+                    senden(o.toString());
+                }
+
+                @Override
+                public boolean binaer(java.util.List<String> an, byte[] paket, boolean bild) {
+                    var a = new java.io.ByteArrayOutputStream();
+                    a.write(1);
+                    a.write(0);
+                    a.writeBytes(paket);
+                    wartend.addAndGet(paket.length);
+                    senden.execute(() -> {
+                        ws.sendBinary(java.nio.ByteBuffer.wrap(a.toByteArray()), true).join();
+                        wartend.addAndGet(-paket.length);
+                    });
+                    return true;
+                }
+
+                @Override
+                public int wartend() {
+                    return wartend.get();
+                }
+            });
+            g.dazu(mit, true);
+            var gespraech = g;
+            Thread t = new Thread(() -> {
+                while (g == gespraech) {
+                    var p = gespraech.bilder(mit);
+                    var neu = p == null ? null : p.neues();
+                    if (neu != null) {
+                        bilder.incrementAndGet();
+                        b = neu.b;
+                        h = neu.h;
+                        letztes = neu.px.clone();
+                        gespraech.gezeigt(mit, 1280);
+                        if (echo) {
+                            byte[] roh = new byte[neu.b * neu.h * 4];
+                            for (int y = 0; y < neu.h; y++) {
+                                for (int x = 0; x < neu.b; x++) {
+                                    int v = neu.px[y * neu.b + x];
+                                    int o = ((neu.h - 1 - y) * neu.b + x) * 4;
+                                    roh[o] = (byte) v;
+                                    roh[o + 1] = (byte) (v >> 8);
+                                    roh[o + 2] = (byte) (v >> 16);
+                                }
+                            }
+                            gespraech.kamerabild(roh, neu.b, neu.h, System.nanoTime() / 1_000_000);
+                        }
+                        p.zurueck(neu);
+                    }
+                    try {
+                        Thread.sleep(3);
+                    } catch (InterruptedException e) {
+                        return;
+                    }
+                }
+            }, "Test-NeuesHandy");
+            t.setDaemon(true);
+            t.start();
+        }
+
+        void bildSpeichern(String name) {
+            int[] px = letztes;
+            if (px == null) {
+                return;
+            }
+            var img = new java.awt.image.BufferedImage(b, h, java.awt.image.BufferedImage.TYPE_INT_RGB);
+            for (int i = 0; i < px.length; i++) {
+                img.setRGB(i % b, i / b, (px[i] & 255) << 16 | px[i] & 0xFF00 | px[i] >> 16 & 255);
+            }
+            try {
+                javax.imageio.ImageIO.write(img, "png", java.nio.file.Path.of("screenshots", name + ".png").toFile());
+            } catch (java.io.IOException e) {
+                // egal
+            }
+        }
+
+        void ende() {
+            var alt = g;
+            g = null;
+            if (alt != null) {
+                alt.stopp();
+            }
+            ws.abort();
+            senden.shutdownNow();
+        }
+    }
+
+    /** Videoanruf in voller Qualität (0.17): direkt, über den Server, mit geschlossenem Handy. */
+    private void anruf17Test(ClientGameTestContext ctx, TestSingleplayerContext welt) {
+        var ton = new java.util.concurrent.atomic.AtomicInteger();
+        var pegel = new java.util.concurrent.atomic.AtomicReference<>(0f);
+        String altBed = ctx.computeOnClient(mc -> HandyMod.einstellungen().bedienen);
+        NeuesHandy finn = null;
+        try {
+            relayStarten(ctx);
+            if (relayProzess == null) {
+                pruefen("0.17 Anrufe: Relay (HANDY_RELAY_JAR fehlt)", false);
+                return;
+            }
+            de.ja45.handy.erweiterung.messenger.leitung.Strecke.testLokal = true;
+            de.ja45.handy.erweiterung.messenger.leitung.Strecke.testBlockiert = false;
+            int[] takt = new int[1];
+            de.ja45.handy.erweiterung.messenger.ton.Ton.testMikrofon = () -> {
+                short[] s = new short[960];
+                for (int i = 0; i < 960; i++) {
+                    s[i] = (short) (9000 * Math.sin((takt[0]++) * 2 * Math.PI * 440 / 16000));
+                }
+                return s;
+            };
+            de.ja45.handy.erweiterung.messenger.ton.Ton.testLautsprecher = b -> {
+                ton.incrementAndGet();
+                pegel.set(Math.max(pegel.get(), de.ja45.handy.erweiterung.messenger.ton.Ton.pegel(b)));
+            };
+            String ich = ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.messenger.Relay.ich());
+            welt.getServer().runCommand("time set noon");
+            ctx.runOnClient(mc -> {
+                mc.setScreen(null);
+                HandyMod.einstellungen().position = "links";
+                mc.player.setYRot(40);
+                mc.player.setXRot(4);
+                if (!HandyMod.anzeige().offen()) {
+                    HandyMod.anzeige().umschalten();
+                }
+                HandyMod.anzeige().home();
+                de.ja45.handy.erweiterung.messenger.Relay.videoQualitaet(1);
+                de.ja45.handy.erweiterung.messenger.Relay.anrufDirekt(true);
+            });
+            finn = new NeuesHandy("ws://127.0.0.1:" + relayPort, "Finn");
+            finn.senden("{\"t\":\"anfrage\",\"an\":\"" + ich + "\"}");
+            ctx.waitTicks(20);
+            ctx.runOnClient(mc -> de.ja45.handy.erweiterung.messenger.Relay.annehmen("Finn"));
+            pruefen("0.17 Anrufe: befreundet", finn.warte("neuer_freund") != null);
+            ctx.waitTicks(10);
+            ctx.runOnClient(mc -> {
+                HandyIntegration.oeffnen(new de.ja45.handy.erweiterung.messenger.AnrufSeite());
+                de.ja45.handy.erweiterung.messenger.Anrufe.anrufen("Finn", true);
+            });
+            var klingelt = finn.warte("anruf");
+            pruefen("0.17 Anrufe: Videoanruf klingelt bei Finn", klingelt != null && klingelt.get("video").getAsBoolean());
+            String id = klingelt.get("id").getAsString();
+            ctx.waitTicks(20);
+            finn.senden("{\"t\":\"anruf_annehmen\",\"id\":\"" + id + "\"}");
+            var verbunden = finn.warte("anruf_verbunden");
+            pruefen("0.17 Anrufe: Server meldet neue Technik (" + verbunden + ")", verbunden != null && verbunden.get("kann").getAsInt() >= 8);
+            finn.verbinden(id, ich);
+            long t0 = System.nanoTime();
+            ctx.waitTicks(100);
+            boolean direkt = ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.messenger.Anrufe.gespraech() != null
+                    && de.ja45.handy.erweiterung.messenger.Anrufe.gespraech().direkt("Finn"));
+            pruefen("0.17 Anrufe: direkt verbunden", direkt && finn.g.direkt(ich));
+            ergebnisZeile("0.17 Anrufe: " + finn.bilder.get() + " Bilder in " + (System.nanoTime() - t0) / 1_000_000 + " ms");
+            pruefen("0.17 Anrufe: Extrabild der Kamera ohne Fehler", !de.ja45.handy.erweiterung.kamera.KameraLive.testExtraKaputt());
+            anrufMessen(ctx, finn, "direkt");
+            ctx.takeScreenshot("anruf17_01_direkt");
+            finn.bildSpeichern("anruf17_bild_direkt");
+            pruefen("0.17 Anrufe: Finn sieht dich scharf (" + finn.b + "×" + finn.h + ")", finn.h >= 512);
+            pruefen("0.17 Anrufe: du siehst Finn", ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.messenger.Anrufe.gegenueberAktiv()));
+            // Einzelheiten antippen
+            ctx.runOnClient(mc -> HandyMod.einstellungen().bedienen = "umschalten");
+            ctx.runOnClient(mc -> mc.setScreen(new de.ja45.handy.mod.ui.BedienScreen(HandyMod.anzeige())));
+            ctx.waitTicks(10);
+            float faktor = ctx.computeOnClient(mc -> ((de.ja45.handy.erweiterung.mixin.HandyAnzeigeZugriff) (Object) HandyMod.anzeige()).handyErweiterung$faktor());
+            float[] schild = flaechen(ctx).stream().filter(f -> Math.abs(f[3] - 15 * faktor) < 1).findFirst().orElse(null);
+            if (schild != null) {
+                mausKlick(ctx, schild);
+                ctx.waitTicks(10);
+            }
+            ctx.takeScreenshot("anruf17_02_einzelheiten");
+            pruefen("0.17 Anrufe: Qualitätsanzeige zeigt beim Antippen Einzelheiten", schild != null && ctx.computeOnClient(mc ->
+                    HandyMod.anzeige().aktuelle() instanceof de.ja45.handy.erweiterung.messenger.AnrufSeite a && a.details()));
+            // Ton in beide Richtungen
+            ton.set(0);
+            pegel.set(0f);
+            int da = 0;
+            for (int i = 0; i < 100; i++) {
+                short[] s = new short[960];
+                for (int k = 0; k < 960; k++) {
+                    s[k] = (short) (9000 * Math.sin((i * 960 + k) * 2 * Math.PI * 660 / 48000));
+                }
+                finn.g.mikrofon(s);
+                short[] o = finn.g.ton(ich).naechster();
+                if (o != null && de.ja45.handy.erweiterung.messenger.leitung.TonPuffer.pegel(o) > 0.2f) {
+                    da++;
+                }
+                Thread.sleep(19);
+                if (i % 4 == 0) {
+                    ctx.waitTick();
+                }
+            }
+            ctx.waitTicks(5);
+            pruefen("0.17 Anrufe: Stimme von Finn kommt an (" + ton.get() + " Blöcke, Pegel " + pegel.get() + ")", ton.get() >= 15 && pegel.get() > 0.3f);
+            pruefen("0.17 Anrufe: dein Mikrofon kommt bei Finn an (" + da + " Blöcke)", da > 40);
+            // Handy zu: das Bild läuft weiter
+            ctx.runOnClient(mc -> {
+                mc.setScreen(null);
+                HandyMod.anzeige().umschalten();
+            });
+            ctx.waitTicks(20);
+            int vorher = finn.bilder.get();
+            ctx.waitTicks(40);
+            int zu = finn.bilder.get() - vorher;
+            ctx.takeScreenshot("anruf17_03_handy_zu");
+            pruefen("0.17 Anrufe: Kamera läuft mit geschlossenem Handy weiter (" + zu + " Bilder)", zu > 5);
+            // Rückkamera
+            ctx.runOnClient(mc -> {
+                HandyMod.anzeige().umschalten();
+                HandyMod.anzeige().home();
+                HandyIntegration.oeffnen(new de.ja45.handy.erweiterung.messenger.AnrufSeite());
+                de.ja45.handy.erweiterung.messenger.Anrufe.kameraDrehen();
+            });
+            ctx.waitTicks(30);
+            anrufMessen(ctx, finn, "Rückkamera");
+            ctx.takeScreenshot("anruf17_04_rueckkamera");
+            finn.bildSpeichern("anruf17_bild_rueck");
+            ctx.runOnClient(mc -> de.ja45.handy.erweiterung.messenger.Anrufe.kameraDrehen());
+            // Direkter Weg fällt aus: der Server übernimmt
+            finn.ueberServer.set(0);
+            de.ja45.handy.erweiterung.messenger.leitung.Strecke.testBlockiert = true;
+            ctx.waitTicks(110);
+            vorher = finn.bilder.get();
+            anrufMessen(ctx, finn, "Server");
+            pruefen("0.17 Anrufe: Ausfall des direkten Wegs – der Server übernimmt (" + finn.ueberServer.get() + " Bilder über den Server)",
+                    finn.ueberServer.get() > 10 && finn.bilder.get() > vorher + 5);
+            ctx.takeScreenshot("anruf17_05_server");
+            ctx.runOnClient(mc -> HandyIntegration.oeffnen(new de.ja45.handy.erweiterung.messenger.MessengerEinstellungenSeite()));
+            ctx.waitTicks(5);
+            ctx.runOnClient(mc -> {
+                for (int i = 0; i < 40; i++) {
+                    HandyMod.anzeige().aktuelle().rad(-3, HandyMod.anzeige());
+                }
+            });
+            ctx.waitTicks(10);
+            ctx.takeScreenshot("anruf17_06_einstellungen");
+            finn.senden("{\"t\":\"anruf_ende\",\"id\":\"" + id + "\"}");
+            ctx.waitTicks(15);
+            pruefen("0.17 Anrufe: aufgelegt, Kamera frei", ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.messenger.Anrufe.gespraech() == null
+                    && !de.ja45.handy.erweiterung.kamera.KameraLive.selfie()));
+        } catch (Exception e) {
+            java.io.StringWriter w = new java.io.StringWriter();
+            e.printStackTrace(new java.io.PrintWriter(w));
+            pruefen("0.17-Anruftest ohne Ausnahme (" + w.toString().lines().limit(5).toList() + ")", false);
+        } finally {
+            if (finn != null) {
+                finn.ende();
+            }
+            de.ja45.handy.erweiterung.messenger.leitung.Strecke.testLokal = false;
+            de.ja45.handy.erweiterung.messenger.leitung.Strecke.testBlockiert = false;
+            de.ja45.handy.erweiterung.messenger.ton.Ton.testMikrofon = null;
+            de.ja45.handy.erweiterung.messenger.ton.Ton.testLautsprecher = null;
+            ctx.runOnClient(mc -> {
+                mc.setScreen(null);
+                HandyMod.einstellungen().bedienen = altBed;
+                if (de.ja45.handy.erweiterung.messenger.Anrufe.zustand() != de.ja45.handy.erweiterung.messenger.Anrufe.Zustand.KEINER) {
+                    de.ja45.handy.erweiterung.messenger.Anrufe.auflegen();
+                }
+                if (!HandyMod.anzeige().offen()) {
+                    HandyMod.anzeige().umschalten();
+                }
+                HandyMod.anzeige().home();
+            });
+            ctx.waitTicks(10);
+        }
+    }
+
+    private void anrufMessen(ClientGameTestContext ctx, NeuesHandy finn, String was) {
+        int b0 = finn.bilder.get();
+        long f0 = de.ja45.handy.erweiterung.kamera.AnrufKamera.aufnahmen();
+        long t0 = System.nanoTime();
+        ctx.waitTicks(80);
+        double s = (System.nanoTime() - t0) / 1e9;
+        String mehr = ctx.computeOnClient(mc -> {
+            var g = de.ja45.handy.erweiterung.messenger.Anrufe.gespraech();
+            return g == null ? "" : ", Minecraft " + mc.getFps() + " fps, erlaubt " + g.kbit("Finn") + " kbit/s, " + g.wahl() + ", " + Math.round(g.msJeMio())
+                    + " ms je Mio Pixel, Vollbilder " + g.vollbilder() + ", bei dir " + de.ja45.handy.erweiterung.messenger.Anrufe.empfangFps() + " fps";
+        });
+        ergebnisZeile(String.format(java.util.Locale.ROOT, "Videoanruf %s: Finn sieht %.1f Bilder/s (%d×%d), Kamera %.1f/s%s", was,
+                (finn.bilder.get() - b0) / s, finn.b, finn.h, (de.ja45.handy.erweiterung.kamera.AnrufKamera.aufnahmen() - f0) / s, mehr));
     }
 
     /** Der eigene Arm im Selfie und in der F5-Ansicht (0.16). */

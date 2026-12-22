@@ -5,6 +5,19 @@ Zwei Testebenen, beide grün:
 - **73 JUnit-Tests** (`./gradlew test`) für die gesamte Logik, darunter eine Simulation eines Servers mit mehreren Clients. Hier läuft echter Nachrichtenaustausch zwischen zwei bis drei Spielern.
 - **149 Prüfungen im In-Game-Test** (`./gradlew runClientGameTest`): echter Minecraft-1.21.11-Client mit HandyMod 0.3.0 und dieser Erweiterung, Testwelt, Screenshots in `screenshots/`.
 
+## Bessere Anrufe (0.17.0)
+
+| Prüfung | Wo | Ergebnis |
+|---|---|---|
+| Codec: beide Seiten errechnen exakt dasselbe Bild; Standbild kostet fast nichts; Datenrate wird eingehalten; kaputte Daten stürzen nicht ab | JUnit `CodecTest` | ✅ |
+| Verbindung: direkt, 3 % Paketverlust mit Schwankung, Leitung mit 700 kbit/s, nur Server, Ausfall und Rückkehr des direkten Wegs, drei Leute gemischt | JUnit `GespraechTest` (nachgestelltes Netz) | ✅ |
+| Verschlüsselung, STUN-Antwort, Datenrate, Bildgrößen, Nachfordern, Tonpuffer | JUnit `LeitungTest` | ✅ |
+| Server reicht Bild und Ton gezielt weiter, nichts ohne Anruf, alte Mods bleiben beim alten Weg | JUnit `RelayProtokoll8Test` | ✅ |
+| Anruf im echten Spiel: direkt, Ausfall auf den Server, Rückkamera, Handy zu, Ton in beide Richtungen | In-Game `anruf17_*` | ✅ |
+
+Nicht getestet: zwei echte PCs hinter echten Routern und 60 Bilder pro Sekunde auf einer echten Grafikkarte (die Testumgebung
+rechnet Minecraft in Software mit rund 10 Bildern pro Sekunde).
+
 ## Dein Arm hält das Handy (0.16.0)
 
 | Prüfung | Wo | Ergebnis |

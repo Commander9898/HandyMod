@@ -16,6 +16,12 @@ public final class Neuigkeiten {
 
     /** Neueste zuerst. */
     public static final List<Ausgabe> ALLE = List.of(
+            new Ausgabe("0.17.0", "Bessere Anrufe", List.of(
+                    new Punkt("app_messenger", "Scharfe Videoanrufe", "Bis 720×1280 Pixel und 60 Bilder pro Sekunde statt 270×480 mit 15."),
+                    new Punkt("app_messenger", "Direkt verbunden", "Anrufe mit Freunden laufen von PC zu PC. Abschalten: Messenger-Einstellungen."),
+                    new Punkt("app_messenger", "Klarer Ton", "Volle Klangqualität und weniger Verzögerung."),
+                    new Punkt("app_kamera", "Kamera läuft weiter", "Dein Freund sieht dich auch, wenn dein Handy zu ist."),
+                    new Punkt("app_messenger", "Qualität sehen", "Tippe im Anruf auf das kleine Schild unter dem Namen."))),
             new Ausgabe("0.16.0", "Dein Arm hält das Handy", List.of(
                     new Punkt("app_kamera", "Selfies mit Arm", "Dein Arm streckt sich zur Kamera und du schaust in die Linse."),
                     new Punkt("app_messenger", "Auch im Videoanruf", "Deine Freunde sehen dich genauso."),

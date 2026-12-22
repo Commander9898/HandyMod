@@ -71,6 +71,7 @@ repositories {
 
 configurations {
     mcefJar { transitive = false }
+    opusJar { transitive = false }
 }
 
 dependencies {
@@ -95,6 +96,10 @@ dependencies {
     mcefJar "net.dimaskama:mcef-modern:${project.mcef_version}"
     compileOnly "me.friwi:jcef-api:jcef-d3de827+cef-146.0.10+g8219561+chromium-146.0.7680.179"
     compileOnly "me.friwi:jcefmaven:146.0.10"
+
+    // Opus für den Ton in Anrufen (reines Java), wird in die fertige HandyMod-JAR eingebettet
+    implementation "io.github.jaredmdobson:concentus:${project.concentus_version}"
+    opusJar "io.github.jaredmdobson:concentus:${project.concentus_version}"
 
     testImplementation "me.friwi:jcef-api:jcef-d3de827+cef-146.0.10+g8219561+chromium-146.0.7680.179"
     testImplementation platform('org.junit:junit-bom:5.11.4')
@@ -143,6 +148,20 @@ fabricApi {
 }
 
 
+// Fabric lädt eingebettete JARs nur, wenn sie sich als Mod ausweisen – Concentus bekommt deshalb eine fabric.mod.json
+tasks.register('opusModJar', Zip) {
+    archiveFileName = 'concentus.jar'
+    destinationDirectory = layout.buildDirectory.dir('opus')
+    def info = layout.buildDirectory.file('opus/fabric.mod.json')
+    doFirst {
+        info.get().asFile.parentFile.mkdirs()
+        info.get().asFile.text = JsonOutput.toJson([schemaVersion: 1, id: 'io_github_jaredmdobson_concentus',
+                version: project.concentus_version, name: 'concentus', custom: ['fabric-loom:generated': true]])
+    }
+    from({ zipTree(configurations.opusJar.singleFile) })
+    from(info)
+}
+
 // Fertige HandyMod-JAR mit eingebauter Erweiterung (so wie handymod-0.3.0.jar aufgebaut ist):
 // ./gradlew handyModJar  ->  build/libs/handymod-<handymod_neue_version>.jar
 tasks.register('handyModJar', Zip) {
@@ -162,6 +181,9 @@ tasks.register('handyModJar', Zip) {
         into 'META-INF/jars'
         rename { 'mcef-modern.jar' }
     }
+    from(tasks.named('opusModJar')) {
+        into 'META-INF/jars'
+    }
     from('LIZENZEN-DRITTE.md')
     // 2) Rest der HandyMod, ohne die alte Erweiterung
     from(zipTree(file(project.handymod_jar))) {
@@ -169,7 +191,7 @@ tasks.register('handyModJar', Zip) {
         filesMatching('fabric.mod.json') {
             filter { String zeile ->
                 zeile.replace('"version":"' + handyVersion() + '"', '"version":"' + project.handymod_neue_version + '"')
-                     .replace('"jars":[', '"jars":[{"file":"META-INF/jars/mcef-modern.jar"},')
+                     .replace('"jars":[', '"jars":[{"file":"META-INF/jars/mcef-modern.jar"},{"file":"META-INF/jars/concentus.jar"},')
                      .replace('AppStore und Family Link.', 'AppStore, Family Link und Spiele (Block Blast, Flatterhuhn, Memory, Minesweeper) sowie Karte, Rezepte, Wetter und Rechner.')
             }
         }

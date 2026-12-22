@@ -33,8 +33,9 @@ public final class RelayServer {
     /**
      * 3: Videoanrufe (FaceTime) mit Video-Bildern. 4: Wiederherstellung. 5: Gruppenanrufe. 6: Pixelgram.
      * 7: bestätigte Zustellung, Antworten, Reaktionen, Löschen, Standort, Spiele, verpasste Anrufe.
+     * 8: Bild und Ton in Anrufen als Binärpakete, Verbindungsdaten für die Direktverbindung.
      */
-    static final int PROTOKOLL = 7;
+    static final int PROTOKOLL = 8;
     /** Höchstens so viele Leute gleichzeitig in einem Gruppenanruf. */
     static final int MAX_GRUPPENANRUF = 8;
     static final int MAX_VIDEO_BILD = 200_000; // Base64-Zeichen eines JPEG-Bildes
@@ -300,7 +301,7 @@ public final class RelayServer {
         String name;
         /** Namen (klein), deren Online-Status diese Sitzung wissen will (Family-Link-Verbindungen). */
         final Set<String> beobachtet = ConcurrentHashMap.newKeySet();
-        private final LinkedBlockingQueue<String> ausgang = new LinkedBlockingQueue<>(2000);
+        private final LinkedBlockingQueue<Object> ausgang = new LinkedBlockingQueue<>(2000);
         private long fensterStart;
         private int fensterAnzahl;
         /** Protokoll, das die Mod dieser Sitzung beherrscht (alte Mods: 1). */
@@ -362,7 +363,13 @@ public final class RelayServer {
             Thread.ofVirtual().start(() -> {
                 try {
                     while (true) {
-                        String t = ausgang.take();
+                        Object o = ausgang.take();
+                        if (o instanceof byte[] b) {
+                            ws.senden(b);
+                            wartend.addAndGet(-b.length);
+                            continue;
+                        }
+                        String t = (String) o;
                         if (t.isEmpty()) {
                             ws.verabschieden();
                             return;
@@ -387,6 +394,36 @@ public final class RelayServer {
                 return;
             }
             senden(o);
+        }
+
+        /** Bytes, die noch auf dem Weg zu diesem Spieler warten. */
+        private final java.util.concurrent.atomic.AtomicInteger wartend = new java.util.concurrent.atomic.AtomicInteger();
+
+        /** Bild oder Ton im Anruf. Staut es sich, fallen Bilder weg – der Ton bleibt. */
+        void sendenBinaer(byte[] d, boolean bild) {
+            if (bild && wartend.get() > 220_000) {
+                return;
+            }
+            wartend.addAndGet(d.length);
+            if (!ausgang.offer(d)) {
+                ws.close();
+            }
+        }
+
+        private long binaerFenster;
+        private int binaerAnzahl;
+        private int binaerBytes;
+
+        /** Bild und Ton zusammen: höchstens 260 Pakete und 600 kB pro Sekunde. */
+        boolean binaerDrosseln(int bytes) {
+            long jetzt = System.currentTimeMillis();
+            if (jetzt - binaerFenster > 1000) {
+                binaerFenster = jetzt;
+                binaerAnzahl = 0;
+                binaerBytes = 0;
+            }
+            binaerBytes += bytes;
+            return ++binaerAnzahl > 260 || binaerBytes > 600_000;
         }
 
         void ende() {
@@ -465,8 +502,15 @@ public final class RelayServer {
             hallo.addProperty("protokoll", PROTOKOLL);
             hallo.addProperty("offline", offline);
             s.senden(hallo);
-            String text;
-            while ((text = ws.lesen()) != null) {
+            Object nachricht;
+            while ((nachricht = ws.lesen()) != null) {
+                if (nachricht instanceof byte[] b) {
+                    if (s.uuid != null && !s.binaerDrosseln(b.length)) {
+                        binaer(s, b);
+                    }
+                    continue;
+                }
+                String text = (String) nachricht;
                 JsonObject o;
                 try {
                     JsonElement e = JsonParser.parseString(text);
@@ -675,6 +719,7 @@ public final class RelayServer {
                     video(s, o);
                 }
             }
+            case "signal" -> signal(s, o);
             case "video_status" -> {
                 if (!gruppenStatus(s, o)) {
                     videoStatus(s, o);
@@ -1691,6 +1736,7 @@ public final class RelayServer {
             JsonObject v = obj("anruf_verbunden");
             v.addProperty("id", id);
             v.addProperty("mit", a.anderer(x).name);
+            v.addProperty("kann", a.anderer(x).kann);
             x.senden(v);
         }
     }
@@ -1744,6 +1790,83 @@ public final class RelayServer {
         f.addProperty("id", id);
         f.addProperty("d", d);
         anderer.sendenVideo(f);
+    }
+
+    /**
+     * Bild und Ton im laufenden Anruf (ab Protokoll 8), ohne sie anzusehen: Fassung (1), Anzahl Empfänger (0 = alle),
+     * je Länge und Name, dann das Paket. Beim Empfänger steht statt der Liste der Absender.
+     */
+    private void binaer(Sitzung s, byte[] d) {
+        String id = s.anruf;
+        if (id == null || d.length < 3 || d[0] != 1) {
+            return;
+        }
+        int o = 2;
+        Set<String> nur = d[1] == 0 ? null : new java.util.HashSet<>();
+        for (int i = 0; i < d[1]; i++) {
+            int l = o < d.length ? d[o] : -1;
+            if (l < 1 || o + 1 + l >= d.length) {
+                return;
+            }
+            nur.add(new String(d, o + 1, l, java.nio.charset.StandardCharsets.UTF_8).toLowerCase(java.util.Locale.ROOT));
+            o += 1 + l;
+        }
+        List<Sitzung> an;
+        Anruf a = anrufe.get(id);
+        if (a != null) {
+            Sitzung anderer = a.aktiv ? a.anderer(s) : null;
+            an = anderer == null ? List.of() : List.of(anderer);
+        } else {
+            GruppenAnruf g = gruppenAnrufe.get(id);
+            an = g == null ? null : andere(g, s);
+        }
+        if (an == null || o >= d.length) {
+            return;
+        }
+        byte[] name = s.name.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        byte[] f = new byte[2 + name.length + d.length - o];
+        f[0] = 1;
+        f[1] = (byte) name.length;
+        System.arraycopy(name, 0, f, 2, name.length);
+        System.arraycopy(d, o, f, 2 + name.length, d.length - o);
+        boolean bild = d[o] == 1;
+        for (Sitzung x : an) {
+            if (x.kann >= 8 && (nur == null || nur.contains(x.name.toLowerCase(java.util.Locale.ROOT)))) {
+                x.sendenBinaer(f, bild);
+            }
+        }
+    }
+
+    /** Verbindungsdaten für die Direktverbindung an einen Teilnehmer desselben Anrufs. */
+    private void signal(Sitzung s, JsonObject o) {
+        String id = str(o, "id");
+        if (id == null || !id.equals(s.anruf) || !o.has("d") || !o.get("d").isJsonObject() || o.get("d").toString().length() > 3000) {
+            return;
+        }
+        Sitzung ziel = null;
+        Anruf a = anrufe.get(id);
+        if (a != null) {
+            ziel = a.aktiv ? a.anderer(s) : null;
+        } else {
+            GruppenAnruf g = gruppenAnrufe.get(id);
+            List<Sitzung> an = g == null ? null : andere(g, s);
+            String name = str(o, "an");
+            if (an != null && name != null) {
+                for (Sitzung x : an) {
+                    if (x.name.equalsIgnoreCase(name)) {
+                        ziel = x;
+                    }
+                }
+            }
+        }
+        if (ziel == null || ziel.kann < 8) {
+            return;
+        }
+        JsonObject f = obj("signal");
+        f.addProperty("id", id);
+        f.addProperty("von", s.name);
+        f.add("d", o.get("d"));
+        ziel.senden(f);
     }
 
     /** Kamera an/aus im Videoanruf. */
@@ -1946,6 +2069,7 @@ public final class RelayServer {
                 p.addProperty("uuid", e.getKey());
                 p.addProperty("kamera", a.kamera.getOrDefault(e.getKey(), false));
                 p.addProperty("stumm", a.stumm.getOrDefault(e.getKey(), false));
+                p.addProperty("kann", e.getValue().kann);
                 t.add(p);
             }
         }

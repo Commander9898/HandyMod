@@ -14,6 +14,8 @@ public final class MessengerDaten {
     public boolean geist = false;
     /** Videoanrufe: 0 = Datensparen, 1 = Normal, 2 = Hoch. */
     public int videoQualitaet = 1;
+    /** Anrufe mit Freunden direkt statt über den Server (bessere Qualität; der Freund sieht technisch die IP-Adresse). */
+    public boolean anrufDirekt = true;
     /**
      * Kopie von Freunden und Gruppen (vom Server), damit sie einen Server-Neustart ohne Daten überleben:
      * Dann schickt der Client sie zurück, und der Server stellt sie wieder her.

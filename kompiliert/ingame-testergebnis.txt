@@ -137,7 +137,7 @@ OK      FaceTime: danach wieder normale Kamera (keine Selfie-Reste)
 OK      Gruppenanruf: klingelt bei dir (Bauteam, von Max)
 OK      Gruppenanruf: per Maus angenommen
 OK      Gruppenanruf: Server meldet 2 Teilnehmer
-INFO    Gruppenanruf: 27 gemischte Blöcke abgespielt, Spitzenpegel 1.00
+INFO    Gruppenanruf: 30 gemischte Blöcke abgespielt, Spitzenpegel 1.00
 OK      Gruppenanruf: Stimmen von Max und Lena werden gemischt abgespielt
 OK      Gruppenanruf: 2 andere Teilnehmer
 OK      Gruppenanruf: Videobilder von Max und Lena kommen an
@@ -155,13 +155,13 @@ OK      Family Link: eigener Name kommt vom Messenger-Server
 OK      Family Link: Protokollzeile kommt über den Relay an
 OK      Messenger: Kamera drehen per Mausklick
 OK      Messenger: Kamera zurückdrehen per Mausklick
-OK      Messenger: Kamera drehen trifft auch, solange das Handy noch schräg liegt (schräg 0.33)
+OK      Messenger: Kamera drehen trifft auch, solange das Handy noch schräg liegt (schräg 0.36)
 INFO    Knöpfe kamera: 19 Flächen, ohne Wirkung: #1(161,204 11x11) #6(134,183 15x9) #13(147,249 38x19)
 INFO    Knöpfe chats: 16 Flächen, ohne Wirkung: #9(109,249 38x19)
 INFO    Knöpfe karte: 11 Flächen, ohne Wirkung: #0(201,27 10x9) #1(211,27 10x9) #6(186,249 38x19)
 INFO    Knöpfe chat_max: 25 Flächen, ohne Wirkung: #10(119,172 86x12) #12(119,198 86x12)
 INFO    Knöpfe freunde: 11 Flächen, ohne Wirkung: #1(113,62 77x12) #2(113,62 77x12)
-INFO    Knöpfe einstellungen: 14 Flächen, ohne Wirkung: #1(113,62 107x12) #2(113,62 107x12) #3(113,77 107x12) #5(113,189 107x15) #6(116,262 33x8)
+INFO    Knöpfe einstellungen: 14 Flächen, ohne Wirkung: #1(113,62 107x12) #2(113,62 107x12) #3(113,77 107x12) #5(113,169 107x15) #6(116,241 33x11) #7(149,241 33x11) #8(183,241 33x11)
 INFO    Knöpfe galerie: 6 Flächen, ohne Wirkung: keine
 OK      Server-Neustart ohne Daten: Kontakt Max bleibt (wartet auf Max)
 OK      Server-Neustart ohne Daten: Nachrichten bleiben (9)
@@ -251,7 +251,7 @@ OK      Suche: Enter öffnet den ersten Treffer
 OK      Snake: Pfeiltaste startet und lenkt
 OK      Snake: gegen die Wand ist vorbei
 OK      Flatterhuhn: Leertaste fliegt los, Spieler springt nicht
-OK      2048: Tasten schieben (384 Punkte) und Stand gespeichert
+OK      2048: Tasten schieben (352 Punkte) und Stand gespeichert
 OK      Ziel: gesetzt
 OK      Ziel: angekommen → Mitteilung, Ziel erledigt
 OK      Was ist neu: Mitteilung nach dem Update
@@ -274,6 +274,23 @@ OK      Tic-Tac-Toe: Mitteilung „du bist dran“
 OK      Anruf klingelt
 OK      Verpasster Anruf steht im Chat und zählt als ungelesen
 OK      Nachricht nach Verbindungsabbruch kommt trotzdem an
+OK      0.17 Anrufe: befreundet
+OK      0.17 Anrufe: Videoanruf klingelt bei Finn
+OK      0.17 Anrufe: Server meldet neue Technik ({"t":"anruf_verbunden","id":"f6748463d29142ab8317","mit":"Tester","kann":8})
+OK      0.17 Anrufe: direkt verbunden
+INFO    0.17 Anrufe: 93 Bilder in 13056 ms
+OK      0.17 Anrufe: Extrabild der Kamera ohne Fehler
+INFO    Videoanruf direkt: Finn sieht 7.9 Bilder/s (288×512), Kamera 7.9/s, Minecraft 9 fps, erlaubt 1969 kbit/s, Wahl[stufe=2, fps=10], 64 ms je Mio Pixel, Vollbilder 2, bei dir 8 fps
+OK      0.17 Anrufe: Finn sieht dich scharf (288×512)
+OK      0.17 Anrufe: du siehst Finn
+OK      0.17 Anrufe: Qualitätsanzeige zeigt beim Antippen Einzelheiten
+OK      0.17 Anrufe: Stimme von Finn kommt an (40 Blöcke, Pegel 0.8009142)
+OK      0.17 Anrufe: dein Mikrofon kommt bei Finn an (99 Blöcke)
+OK      0.17 Anrufe: Kamera läuft mit geschlossenem Handy weiter (33 Bilder)
+INFO    Videoanruf Rückkamera: Finn sieht 9.9 Bilder/s (288×512), Kamera 9.9/s, Minecraft 10 fps, erlaubt 2056 kbit/s, Wahl[stufe=2, fps=10], 47 ms je Mio Pixel, Vollbilder 2, bei dir 10 fps
+INFO    Videoanruf Server: Finn sieht 7.7 Bilder/s (288×512), Kamera 7.7/s, Minecraft 9 fps, erlaubt 683 kbit/s, Wahl[stufe=2, fps=10], 72 ms je Mio Pixel, Vollbilder 4, bei dir 9 fps
+OK      0.17 Anrufe: Ausfall des direkten Wegs – der Server übernimmt (135 Bilder über den Server)
+OK      0.17 Anrufe: aufgelegt, Kamera frei
 OK      Selfie-Foto arm_foto_01_links
 OK      Selfie: Arm streckt sich zur Kamera (Drehung[x=-1.69142, y=-1.0683155, dehnung=1.3583305])
 OK      Selfie-Foto arm_foto_02_blick_runter
@@ -289,13 +306,13 @@ OK      Browser: App registriert und installiert
 INFO    Browser: Chromium-Stand: null
 OK      Browser: Chromium startet
 OK      Browser: lokale Seite geladen
-OK      Browser: Tippen auf einen Link öffnet ihn (http://127.0.0.1:37989/geklickt)
-OK      Browser: Tastatur schreibt in die Webseite (http://127.0.0.1:37989/gesucht?q=hallo)
-INFO    Browser-Codecs: http://127.0.0.1:37989/ergebnis?h264=nein/-&aac=nein/-&hevc=nein/-&vp9=probably/mse&av1=probably/mse&opus=probably/mse
-OK      Browser: H.264-Video spielt nach Umwandlung (http://127.0.0.1:37989/ergebnis?spielt=1.6&b=360&cpt=probably)
-OK      Browser: Seite glaubt, MP4/H.264 geht (http://127.0.0.1:37989/ergebnis?spielt=1.6&b=360&cpt=probably)
-OK      Browser: Same-Origin-Schutz aktiv (http://127.0.0.1:37989/ergebnis?blockiert)
-OK      Browser: Adressleiste öffnet eingetippte Adresse (http://127.0.0.1:37989/geklickt)
+OK      Browser: Tippen auf einen Link öffnet ihn (http://127.0.0.1:42351/geklickt)
+OK      Browser: Tastatur schreibt in die Webseite (http://127.0.0.1:42351/gesucht?q=hallo)
+INFO    Browser-Codecs: http://127.0.0.1:42351/ergebnis?h264=nein/-&aac=nein/-&hevc=nein/-&vp9=probably/mse&av1=probably/mse&opus=probably/mse
+OK      Browser: H.264-Video spielt nach Umwandlung (http://127.0.0.1:42351/ergebnis?spielt=1.6&b=360&cpt=probably)
+OK      Browser: Seite glaubt, MP4/H.264 geht (http://127.0.0.1:42351/ergebnis?spielt=1.6&b=360&cpt=probably)
+OK      Browser: Same-Origin-Schutz aktiv (http://127.0.0.1:42351/ergebnis?blockiert)
+OK      Browser: Adressleiste öffnet eingetippte Adresse (http://127.0.0.1:42351/geklickt)
 OK      Inventar: Handy neben dem Inventar
 OK      Inventar: Maus bedient das Handy (RechnerSeite → StartSeite)
 OK      Inventar bleibt offen
@@ -320,7 +337,7 @@ OK      Block wurde nicht gesetzt
 OK      Nach Pause: Abbauen erlaubt
 OK      Nach Pause: Bauen erlaubt
 OK      Nach Pause: Bauen klappt (Success[swingSource=CLIENT, itemContext=ItemContext[wasItemInteraction=true, heldItemTransformedTo=null]])
-OK      Nach Pause: Block steht (BlockPos{x=9, y=-61, z=-5}; Server: (7.6, -60.0, -4.5), SURVIVAL, Hand 3 minecraft:dirt, Feld Block{minecraft:dirt}, Boden Block{minecraft:grass_block}[snowy=false], Wesen [])
+OK      Nach Pause: Block steht (BlockPos{x=9, y=-61, z=-6}; Server: (7.6, -60.0, -5.5), SURVIVAL, Hand 3 minecraft:dirt, Feld Block{minecraft:dirt}, Boden Block{minecraft:grass_block}[snowy=false], Wesen [])
 OK      Family-Link-Nachricht im Chat versteckt
 OK      Normale Nachricht sichtbar
 OK      Gefälschte Nachricht hat nichts verändert
@@ -331,4 +348,4 @@ OK      Nach Deinstallation nichts gesperrt
 OK      Neu installiert: Daten noch da
 OK      Neu installiert: Sperren wieder aktiv
 
-330 von 330 bestanden
+347 von 347 bestanden

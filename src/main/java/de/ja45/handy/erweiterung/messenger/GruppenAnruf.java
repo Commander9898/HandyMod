@@ -3,7 +3,12 @@ package de.ja45.handy.erweiterung.messenger;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import de.ja45.handy.erweiterung.integration.HandyIntegration;
+import de.ja45.handy.erweiterung.kamera.AnrufKamera;
+import de.ja45.handy.erweiterung.messenger.leitung.BildPuffer;
+import de.ja45.handy.erweiterung.messenger.leitung.Gespraech;
+import de.ja45.handy.erweiterung.messenger.leitung.TonPuffer;
 import de.ja45.handy.erweiterung.messenger.ton.Adpcm;
+import de.ja45.handy.erweiterung.messenger.ton.AnrufTon;
 import de.ja45.handy.erweiterung.messenger.ton.Mischer;
 import de.ja45.handy.erweiterung.messenger.ton.Ton;
 import de.ja45.handy.erweiterung.messenger.ton.TonEinstellungen;
@@ -30,7 +35,7 @@ public final class GruppenAnruf {
     public enum Zustand { KEINER, KLINGELT, VERBUNDEN }
 
     /** Ein Teilnehmer laut Server. */
-    public record Teilnehmer(String name, UUID uuid, boolean kamera, boolean stumm) {
+    public record Teilnehmer(String name, UUID uuid, boolean kamera, boolean stumm, int kann) {
     }
 
     /** Ein laufender Anruf in einer Gruppe (auch wenn man selbst nicht drin ist – für „Beitreten“). */
@@ -60,6 +65,12 @@ public final class GruppenAnruf {
     private static Adpcm kodierer;
     private static volatile Thread mischen;
     private static int klingelTakt;
+    /** Neue Technik (Server ab Protokoll 8); Teilnehmer mit alter Mod bekommen Bild und Ton zusätzlich wie früher. */
+    private static volatile Gespraech gespraech;
+    private static AnrufTon ton;
+    private static final Map<String, AnrufBild> BILDER = new ConcurrentHashMap<>();
+    /** Stimmen von Teilnehmern mit alter Mod. */
+    private static final Map<String, TonPuffer> ALTE_STIMMEN = new ConcurrentHashMap<>();
 
     private GruppenAnruf() {
     }
@@ -111,7 +122,50 @@ public final class GruppenAnruf {
     }
 
     public static float pegel(String name) {
-        return MISCHER.pegel(name);
+        Gespraech g = gespraech;
+        if (g == null || name == null) {
+            return MISCHER.pegel(name);
+        }
+        TonPuffer p = g.kennt(name) ? g.ton(name) : ALTE_STIMMEN.get(name.toLowerCase(Locale.ROOT));
+        return p == null ? 0 : p.pegel();
+    }
+
+    public static Gespraech gespraech() {
+        return gespraech;
+    }
+
+    /** Bild eines Teilnehmers: Textur und Größe, oder null, wenn gerade keins kommt. {@code pixel} = gezeigte Höhe. */
+    record Bild(net.minecraft.resources.Identifier textur, int b, int h) {
+    }
+
+    static Bild bild(String name, int pixel) {
+        Gespraech g = gespraech;
+        if (g != null && g.kennt(name)) {
+            g.gezeigt(name, pixel);
+            BildPuffer p = g.bilder(name);
+            if (p == null || !p.aktiv()) {
+                return null;
+            }
+            AnrufBild a = BILDER.computeIfAbsent(name.toLowerCase(Locale.ROOT), x -> new AnrufBild("gruppe_" + x));
+            var t = a.textur(p);
+            return t == null ? null : new Bild(t, a.breite(), a.hoehe());
+        }
+        VideoKanal v = kanal(name);
+        var t = v == null ? null : v.textur();
+        return t == null || !v.aktiv() ? null : new Bild(t, v.breite(), v.hoehe());
+    }
+
+    private static boolean alteDabei() {
+        for (Teilnehmer t : andere()) {
+            if (t.kann() < 8) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static void kameraStellen() {
+        AnrufKamera.fuer(zustand == Zustand.VERBUNDEN && eigeneKamera ? gespraech : null);
     }
 
     public static long dauerMs() {
@@ -246,6 +300,7 @@ public final class GruppenAnruf {
         if (eigeneKamera) {
             Video.zuruecksetzen();
         }
+        kameraStellen();
         if (zustand == Zustand.VERBUNDEN) {
             JsonObject o = Relay.obj("video_status");
             o.addProperty("id", id);
@@ -270,7 +325,75 @@ public final class GruppenAnruf {
             de.ja45.handy.erweiterung.kamera.KameraLive.setzeSelfie(true);
         }
         Video.zuruecksetzen();
-        tonStarten();
+        if (Relay.serverAnrufe()) {
+            gespraechStarten();
+        } else {
+            tonStarten();
+        }
+    }
+
+    private static void gespraechStarten() {
+        MessengerDaten d = Relay.daten();
+        DEKODIERER.clear();
+        ALTE_STIMMEN.clear();
+        kodierer = new Adpcm();
+        Gespraech g = new Gespraech(id, d.videoQualitaet, d.anrufDirekt, Relay.draht(id));
+        gespraech = g;
+        final String rid = id;
+        final short[] alt = new short[TonPuffer.BLOCK * 3];
+        final int[] n = new int[1];
+        ton = new AnrufTon(block -> {
+            if (gespraech != g) {
+                return;
+            }
+            pegelIch = stumm ? 0 : TonPuffer.pegel(block);
+            g.mikrofon(stumm ? null : block);
+            if (stumm || !alteDabei()) {
+                n[0] = 0;
+                return;
+            }
+            // Für alte Mods: drei Blöcke zu einem mit 16 kHz
+            System.arraycopy(block, 0, alt, n[0] * TonPuffer.BLOCK, TonPuffer.BLOCK);
+            if (++n[0] == 3) {
+                n[0] = 0;
+                short[] s = AnrufTon.runter(alt);
+                JsonObject o = Relay.obj("audio");
+                o.addProperty("id", rid);
+                o.addProperty("d", Base64.getEncoder().encodeToString(kodierer.kodieren(s, s.length)));
+                Relay.sendenSofort(o);
+            }
+        }, () -> mischen(g));
+        kameraStellen();
+    }
+
+    /** Die nächsten 20 ms aller Stimmen zusammen; null, wenn niemand spricht. */
+    private static short[] mischen(Gespraech g) {
+        if (gespraech != g) {
+            return null;
+        }
+        int[] summe = null;
+        for (Teilnehmer t : andere()) {
+            TonPuffer p = g.kennt(t.name()) ? g.ton(t.name()) : ALTE_STIMMEN.get(t.name().toLowerCase(Locale.ROOT));
+            short[] s = p == null ? null : p.naechster();
+            if (s == null) {
+                continue;
+            }
+            float f = TonEinstellungen.spielerFaktor(t.name());
+            if (summe == null) {
+                summe = new int[s.length];
+            }
+            for (int i = 0; i < s.length; i++) {
+                summe[i] += Math.round(s[i] * f);
+            }
+        }
+        if (summe == null) {
+            return null;
+        }
+        short[] aus = new short[summe.length];
+        for (int i = 0; i < aus.length; i++) {
+            aus[i] = (short) Math.max(-32768, Math.min(32767, summe[i]));
+        }
+        return aus;
     }
 
     private static void tonStarten() {
@@ -356,6 +479,16 @@ public final class GruppenAnruf {
             wiedergabe.stopp();
             wiedergabe = null;
         }
+        if (gespraech != null) {
+            AnrufKamera.fuer(null);
+            gespraech.stopp();
+            gespraech = null;
+        }
+        if (ton != null) {
+            ton.stopp();
+            ton = null;
+        }
+        ALTE_STIMMEN.clear();
         MISCHER.leeren();
         DEKODIERER.clear();
         pegelIch = 0;
@@ -370,17 +503,19 @@ public final class GruppenAnruf {
                 k.schliessen();
             }
             KANAELE.clear();
+            BILDER.values().forEach(AnrufBild::schliessen);
+            BILDER.clear();
         });
     }
 
     /** Jedes Bild, solange der Gruppenanruf zu sehen ist: eigenes Kamerabild schicken. */
     public static void videoTick() {
-        if (zustand != Zustand.VERBUNDEN || !eigeneKamera) {
+        if (zustand != Zustand.VERBUNDEN || !eigeneKamera || gespraech != null && !alteDabei()) {
             return;
         }
         // Mehr Leute = kleinere Bilder, damit es für alle flüssig bleibt
         int andere = andere().size();
-        Video.stufeGrenze(andere >= 3 ? 0 : andere == 2 ? 1 : -1);
+        Video.stufeGrenze(andere >= 3 || gespraech != null ? 0 : andere == 2 ? 1 : -1);
         final String rid = id;
         Video.aufnehmen(jpeg -> {
             if (zustand != Zustand.VERBUNDEN || !rid.equals(id) || !eigeneKamera) {
@@ -397,8 +532,8 @@ public final class GruppenAnruf {
 
     /** Netzwerk-Thread: Stimme eines Teilnehmers. */
     static void audioEmpfangen(String sprecher, String d) {
-        if (sprecher == null || d == null || zustand != Zustand.VERBUNDEN) {
-            return;
+        if (sprecher == null || d == null || zustand != Zustand.VERBUNDEN || gespraech != null && gespraech.kennt(sprecher)) {
+            return; // Wer neue Technik hat, schickt das nur für die mit alter Mod
         }
         try {
             byte[] k = Base64.getDecoder().decode(d);
@@ -406,6 +541,12 @@ public final class GruppenAnruf {
             short[] s;
             synchronized (dek) {
                 s = dek.dekodieren(k);
+            }
+            Gespraech g = gespraech;
+            if (g != null) {
+                TonPuffer p = ALTE_STIMMEN.computeIfAbsent(sprecher.toLowerCase(Locale.ROOT), x -> new TonPuffer(6));
+                g.alterTon(p, AnrufTon.hoch(s));
+                return;
             }
             MISCHER.hinzufuegen(sprecher, s);
         } catch (IllegalArgumentException ignored) {
@@ -415,7 +556,8 @@ public final class GruppenAnruf {
 
     /** Netzwerk-Thread: Kamerabild eines Teilnehmers. */
     static void videoEmpfangen(String sprecher, String d) {
-        if (sprecher == null || d == null || zustand != Zustand.VERBUNDEN || d.length() > 200_000) {
+        if (sprecher == null || d == null || zustand != Zustand.VERBUNDEN || d.length() > 200_000
+                || gespraech != null && gespraech.kennt(sprecher)) {
             return;
         }
         KANAELE.computeIfAbsent(sprecher.toLowerCase(Locale.ROOT), x -> new VideoKanal(sprecher)).empfangen(d);
@@ -456,7 +598,8 @@ public final class GruppenAnruf {
                     for (JsonElement e : o.getAsJsonArray("teilnehmer")) {
                         JsonObject p = e.getAsJsonObject();
                         l.add(new Teilnehmer(Relay.str(p, "name"), MessengerKopie.uuid(Relay.str(p, "uuid")),
-                                p.has("kamera") && p.get("kamera").getAsBoolean(), p.has("stumm") && p.get("stumm").getAsBoolean()));
+                                p.has("kamera") && p.get("kamera").getAsBoolean(), p.has("stumm") && p.get("stumm").getAsBoolean(),
+                                p.has("kann") ? p.get("kann").getAsInt() : 1));
                     }
                 }
                 long s = o.has("seit") ? o.get("seit").getAsLong() : System.currentTimeMillis();
@@ -473,6 +616,7 @@ public final class GruppenAnruf {
                     if (l.size() > 1) {
                         meldung = null;
                     }
+                    abgleichen();
                     // Wer weg ist: Video freigeben
                     for (String k : new ArrayList<>(KANAELE.keySet())) {
                         if (l.stream().noneMatch(x -> x.name().equalsIgnoreCase(k))) {
@@ -504,6 +648,30 @@ public final class GruppenAnruf {
         }
     }
 
+    /** Wer kam dazu, wer ist weg? Direkt verbinden dürfen sich nur Freunde, alle anderen laufen über den Server. */
+    private static void abgleichen() {
+        Gespraech g = gespraech;
+        if (g == null) {
+            return;
+        }
+        List<Teilnehmer> da = andere();
+        for (Teilnehmer t : da) {
+            if (t.kann() >= 8) {
+                g.dazu(t.name(), Relay.freund(t.name()) != null);
+            }
+        }
+        for (String n : g.dabei()) {
+            if (da.stream().noneMatch(t -> t.name().equalsIgnoreCase(n) && t.kann() >= 8)) {
+                g.weg(n);
+                AnrufBild b = BILDER.remove(n.toLowerCase(Locale.ROOT));
+                if (b != null) {
+                    b.schliessen();
+                }
+            }
+        }
+        ALTE_STIMMEN.keySet().removeIf(n -> da.stream().noneMatch(t -> t.name().equalsIgnoreCase(n)));
+    }
+
     /** Jeden Client-Tick: Klingeln, Zeitlimit fürs Klingeln, Verbindung. */
     public static void tick() {
         if (zustand != Zustand.KEINER && !Relay.angemeldet()) {
@@ -526,6 +694,9 @@ public final class GruppenAnruf {
 
     /** Mikrofon-/Lautsprecherfehler für die Anzeige. */
     public static String tonFehler() {
+        if (ton != null) {
+            return ton.fehler();
+        }
         if (aufnahme != null && aufnahme.fehler() != null) {
             return aufnahme.fehler();
         }

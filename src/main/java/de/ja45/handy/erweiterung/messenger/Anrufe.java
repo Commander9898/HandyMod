@@ -2,8 +2,13 @@ package de.ja45.handy.erweiterung.messenger;
 
 import com.google.gson.JsonObject;
 import de.ja45.handy.erweiterung.integration.HandyIntegration;
+import de.ja45.handy.erweiterung.kamera.AnrufKamera;
+import de.ja45.handy.erweiterung.messenger.leitung.Gespraech;
+import de.ja45.handy.erweiterung.messenger.leitung.TonPuffer;
 import de.ja45.handy.erweiterung.messenger.ton.Adpcm;
+import de.ja45.handy.erweiterung.messenger.ton.AnrufTon;
 import de.ja45.handy.erweiterung.messenger.ton.Ton;
+import de.ja45.handy.erweiterung.messenger.ton.TonEinstellungen;
 import de.ja45.handy.erweiterung.mitteilungen.Mitteilungen;
 import de.ja45.handy.mod.HandyMod;
 import java.util.Base64;
@@ -33,6 +38,10 @@ public final class Anrufe {
     private static Adpcm kodierer;
     private static Adpcm dekodierer;
     private static int klingelTakt;
+    /** Anruf in voller Qualität (beide haben mindestens 0.17); null bei alten Versionen. */
+    private static volatile Gespraech gespraech;
+    private static AnrufTon ton;
+    private static AnrufBild anrufBild;
     private static volatile long bytesGesendet;
     private static volatile long bytesEmpfangen;
     /** Habe ich angerufen (sonst wurde ich angerufen)? */
@@ -49,6 +58,56 @@ public final class Anrufe {
 
     public static String mit() {
         return mit;
+    }
+
+    static String id() {
+        return id;
+    }
+
+    public static Gespraech gespraech() {
+        return gespraech;
+    }
+
+    // ------------------------------------------------------------------ Bild des anderen (neue oder alte Technik)
+
+    /** Textur mit dem aktuellen Bild des anderen oder null. */
+    static net.minecraft.resources.Identifier gegenueberTextur() {
+        Gespraech g = gespraech;
+        if (g == null) {
+            return Video.gegenueberTextur();
+        }
+        if (anrufBild == null) {
+            anrufBild = new AnrufBild("gegenueber");
+        }
+        return anrufBild.textur(g.bilder(mit));
+    }
+
+    static int texturBreite() {
+        return gespraech == null || anrufBild == null ? Video.texturBreite() : anrufBild.breite();
+    }
+
+    static int texturHoehe() {
+        return gespraech == null || anrufBild == null ? Video.texturHoehe() : anrufBild.hoehe();
+    }
+
+    /** Kamen in den letzten Sekunden Bilder an? */
+    public static boolean gegenueberAktiv() {
+        Gespraech g = gespraech;
+        return g == null ? Video.gegenueberAktiv() : g.bilder(mit) != null && g.bilder(mit).aktiv();
+    }
+
+    /** Bilder pro Sekunde, die gerade ankommen. */
+    public static int empfangFps() {
+        Gespraech g = gespraech;
+        return g == null ? Video.empfangFps() : g.bilder(mit) == null ? 0 : g.bilder(mit).fps();
+    }
+
+    /** So hoch (in echten Pixeln) ist das Bild des anderen gerade zu sehen. */
+    static void gezeigt(int hoehe) {
+        Gespraech g = gespraech;
+        if (g != null) {
+            g.gezeigt(mit, hoehe);
+        }
     }
 
     public static long dauerMs() {
@@ -76,12 +135,17 @@ public final class Anrufe {
 
     public static void kameraUmschalten() {
         eigeneKamera = !eigeneKamera;
+        kameraStellen();
         if (zustand == Zustand.VERBUNDEN && video) {
             JsonObject o = Relay.obj("video_status");
             o.addProperty("id", id);
             o.addProperty("an", eigeneKamera);
             Relay.senden(o);
         }
+    }
+
+    private static void kameraStellen() {
+        AnrufKamera.fuer(zustand == Zustand.VERBUNDEN && video && eigeneKamera ? gespraech : null);
     }
 
     /** Front- und Rückkamera wechseln. */
@@ -91,6 +155,9 @@ public final class Anrufe {
 
     /** Jedes Bild, solange der Videoanruf zu sehen ist (eigenes Bild schicken). */
     public static void videoTick() {
+        if (gespraech != null) {
+            return; // macht AnrufKamera, auch wenn das Handy zu ist
+        }
         if (zustand != Zustand.VERBUNDEN || !video || !eigeneKamera) {
             if (video && zustand != Zustand.KEINER) {
                 de.ja45.handy.erweiterung.kamera.KameraLive.sichtbar(Video.VERHAELTNIS); // Vorschau beim Wählen
@@ -135,11 +202,11 @@ public final class Anrufe {
     }
 
     public static long bytesEmpfangen() {
-        return bytesEmpfangen;
+        return gespraech != null ? gespraech.bytesEmpfangen() : bytesEmpfangen;
     }
 
     public static long bytesGesendet() {
-        return bytesGesendet;
+        return gespraech != null ? gespraech.bytesGesendet() : bytesGesendet;
     }
 
     // ------------------------------------------------------------------ Bedienung
@@ -241,8 +308,8 @@ public final class Anrufe {
                 }
             }
             case "anruf_verbunden" -> {
-                if (rid != null && rid.equals(id)) {
-                    verbinden();
+                if (rid != null && rid.equals(id) && zustand != Zustand.VERBUNDEN) {
+                    verbinden(o.has("kann") ? o.get("kann").getAsInt() : 1);
                 }
             }
             case "video_status" -> {
@@ -268,7 +335,7 @@ public final class Anrufe {
         }
     }
 
-    private static void verbinden() {
+    private static void verbinden(int kann) {
         zustand = Zustand.VERBUNDEN;
         seit = System.currentTimeMillis();
         meldung = null;
@@ -277,6 +344,10 @@ public final class Anrufe {
         dekodierer = new Adpcm();
         bytesEmpfangen = 0;
         bytesGesendet = 0;
+        if (kann >= 8 && Relay.serverAnrufe()) {
+            gespraechStarten();
+            return;
+        }
         wiedergabe = Ton.abspielen(true);
         final String anrufId = id;
         aufnahme = Ton.aufnehmen(block -> {
@@ -297,6 +368,28 @@ public final class Anrufe {
             bytesGesendet += k.length;
             Relay.sendenSofort(o);
         });
+    }
+
+    /** Neue Technik: eigener Video-Codec, Opus-Ton, möglichst direkte Verbindung. */
+    private static void gespraechStarten() {
+        MessengerDaten d = Relay.daten();
+        Gespraech g = new Gespraech(id, d.videoQualitaet, d.anrufDirekt, Relay.draht(id));
+        gespraech = g;
+        g.dazu(mit, true); // anrufen kann man nur Freunde
+        final String name = mit;
+        ton = new AnrufTon(block -> {
+            if (gespraech != g) {
+                return;
+            }
+            pegelIch = stumm ? 0 : TonPuffer.pegel(block);
+            g.mikrofon(stumm ? null : block);
+        }, () -> {
+            TonPuffer p = gespraech == g ? g.ton(name) : null;
+            short[] s = p == null ? null : p.naechster();
+            pegelAnderer = s == null ? 0 : TonPuffer.pegel(s);
+            return s == null ? null : TonEinstellungen.verstaerken(s, TonEinstellungen.spielerFaktor(name));
+        });
+        kameraStellen();
     }
 
     /** Netzwerk-Thread: ein Audioblock vom anderen. */
@@ -369,6 +462,20 @@ public final class Anrufe {
         eintragen();
         zustand = Zustand.KEINER;
         meldung = grund;
+        if (gespraech != null) {
+            AnrufKamera.fuer(null);
+            gespraech.stopp();
+            gespraech = null;
+        }
+        if (ton != null) {
+            ton.stopp();
+            ton = null;
+        }
+        if (anrufBild != null) {
+            AnrufBild alt = anrufBild;
+            anrufBild = null;
+            Minecraft.getInstance().execute(alt::schliessen);
+        }
         if (video) {
             de.ja45.handy.erweiterung.kamera.KameraLive.setzeSelfie(selfieVorher);
             Video.zuruecksetzen();
@@ -401,6 +508,9 @@ public final class Anrufe {
 
     /** Mikrofonfehler (z. B. kein Gerät) für die Anzeige. */
     public static String tonFehler() {
+        if (ton != null) {
+            return ton.fehler();
+        }
         if (aufnahme != null && aufnahme.fehler() != null) {
             return aufnahme.fehler();
         }

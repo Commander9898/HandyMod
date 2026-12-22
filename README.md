@@ -85,6 +85,23 @@ Pushes ohne neue Version werden nur gebaut und getestet; die JAR liegt dann als 
 
 - Bei vielen Apps lässt sich der Startbildschirm mit dem Mausrad scrollen (auch im Inventar). Rechts zeigt ein Balken die Position, unten/oben blättert ein kleiner Pfeil eine Seite weiter.
 
+## Bessere Anrufe (0.17.0)
+
+- **Videoanrufe bis 720×1280 mit 60 Bildern pro Sekunde** (vorher 270×480 mit höchstens 15). Statt einzelner JPEGs überträgt ein
+  eigener Video-Codec nur noch, was sich ändert.
+- **Direkte Verbindung:** Anrufe mit Freunden laufen verschlüsselt von PC zu PC (UDP). Klappt das nicht, übernimmt automatisch der
+  Messenger-Server, auch mitten im Gespräch. Der Freund kann technisch deine IP-Adresse sehen; abschalten unter Messenger →
+  Einstellungen → „Direkte Verbindung“. Wer nicht dein Freund ist (Gruppenanruf), läuft immer über den Server.
+- **Passt sich an:** Bildgröße, Bilder pro Sekunde und Datenrate richten sich nach Internet, PC und danach, wie groß das Bild beim
+  anderen zu sehen ist. „Auto“ hält das Bild flüssig, „Scharf“ nimmt mehr Pixel, „Sparen“ wenig Daten.
+- **Ton** in voller Klangqualität (Opus, 48 kHz) mit weniger Verzögerung; einzelne verlorene Pakete hört man nicht.
+- **Handy zu, Kamera läuft:** Der andere sieht dich weiter. Ausschalten mit dem Kamera-Knopf im Anruf.
+- **Qualitätsanzeige** unter dem Namen, z. B. „HD · 60 fps“; antippen zeigt Einzelheiten.
+- Hat der andere noch eine ältere HandyMod, läuft der Anruf wie bisher. Der Relay muss mindestens 0.17 sein.
+
+Technik: `messenger/film` (Codec), `messenger/leitung` (Verbindung, Datenrate, Tonpuffer), `kamera/AnrufKamera` (Aufnahme auf der
+Grafikkarte), Entwurf in `docs/superpowers/specs/2026-12-22-0.17-anrufe-design.md`.
+
 ## Dein Arm hält das Handy (0.16.0)
 
 Überall, wo du dich selbst siehst, hält jetzt dein eigener Arm das Handy.

@@ -63,6 +63,11 @@ Gemeldete Posts: Melden drei verschiedene Spieler einen Post, wird er für alle 
 ## Versionen
 
 Reaktionen, Antworten, Löschen, Standorte, Spiele und die sichere Zustellung brauchen den Relay **ab 0.15** (Protokoll 7).
+
+Anrufe in voller Qualität brauchen den Relay **ab 0.17** (Protokoll 8). Freunde verbinden sich dabei direkt; der Relay
+vermittelt nur die Adressen. Klappt das nicht (strenger Router, Firmennetz) oder hat jemand „Direkte Verbindung“ aus, läuft der
+Anruf über den Relay. Das sind bis zu 0,9 Mbit/s je Richtung, also höchstens etwa 0,8 GB pro Stunde Videoanruf. Bei Render sind im
+Gratis-Tarif zurzeit 5 GB ausgehende Daten im Monat enthalten.
 Pixelgram braucht den Relay **ab 0.14** (Protokoll 6). Gruppenchats, Sprachnachrichten und Anrufe brauchen den Relay **ab 0.6**. Ältere Relays funktionieren weiter für Chat, Snaps
 und Storys; die Mod meldet dann „Server veraltet“. Ein Anruf braucht etwa 8 KB/s pro Richtung.
 

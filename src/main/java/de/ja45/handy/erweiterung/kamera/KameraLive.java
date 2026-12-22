@@ -20,12 +20,13 @@ import net.minecraft.client.Screenshot;
  * Echte Handykamera: Der Sucher zeigt live, was in der Bildmitte (am Fadenkreuz) zu sehen ist – ohne Handy,
  * Hotbar oder andere Anzeigen. Das Foto ist genau dieser Ausschnitt.
  *
- * Selfie: Jedes dritte Bild rendert Minecraft die Welt kurz aus der Frontkamera (vor dem Gesicht). Dieses Bild
- * kommt in den Sucher, auf dem Bildschirm bleibt das letzte normale Bild stehen – man merkt davon nur, dass die
- * Welt in diesem Modus etwas weniger Bilder pro Sekunde hat.
+ * Selfie: So oft, wie die Kamera Bilder braucht (30- bis 60-mal pro Sekunde), zeichnet Minecraft die Welt zusätzlich aus
+ * der Frontkamera (vor dem Gesicht), direkt vor dem normalen Bild. Dieses Extrabild kommt nur in den Sucher; auf dem
+ * Bildschirm geht kein Bild verloren.
  *
- * Zoom: genauso – jedes dritte Bild wird mit engerem Blickwinkel gerendert. So bleibt auch 8× scharf, statt nur
- * Pixel zu vergrößern.
+ * Zoom: genauso, mit engerem Blickwinkel. So bleibt auch 8× scharf, statt nur Pixel zu vergrößern.
+ *
+ * Geht das Extrabild nicht (andere Mod im Weg), wird wie früher jedes dritte normale Bild dafür benutzt.
  */
 public final class KameraLive {
     public static final float[] ZOOM = {1f, 2f, 4f, 8f};
@@ -42,6 +43,15 @@ public final class KameraLive {
     private static float zoom = 1f;
     private static float seitenverhaeltnis = 0.75f;
     private static long sichtbarBis;
+    /** Videoanruf: hält die Kamera wach, auch wenn das Handy zu ist. */
+    private static long anrufBis;
+    private static int anrufFps;
+    /** So viele Bilder pro Sekunde zeigt der Sucher bei Selfie und Zoom. */
+    private static final int SUCHER_FPS = 40;
+    private static long letztesExtra;
+    private static boolean extra;
+    private static boolean extraKaputt;
+    private static int bildNr;
     private static long bildZaehler;
     private static boolean selfieBild;
     private static boolean zoomBild;
@@ -75,8 +85,27 @@ public final class KameraLive {
         seitenverhaeltnis = Math.max(0.3f, Math.min(3f, verhaeltnis));
     }
 
+    /** Ein laufender Videoanruf braucht {@code fps} Bilder pro Sekunde. */
+    static void anruf(int fps) {
+        if (fps > 0) {
+            anrufBis = System.currentTimeMillis() + 250;
+            anrufFps = fps;
+        }
+    }
+
+    /** Nummer des letzten Kamerabilds (zählt mit jedem neuen Bild hoch). */
+    static int bildNr() {
+        return bildNr;
+    }
+
+    /** Entstehen Kamerabilder gerade als Extrabild (Selfie, Zoom) statt nebenbei mit jedem Spielbild? */
+    static boolean eigenerTakt() {
+        return selfie || zoom > 1f;
+    }
+
     static boolean aktiv() {
-        return System.currentTimeMillis() < sichtbarBis && Minecraft.getInstance().level != null;
+        long jetzt = System.currentTimeMillis();
+        return (jetzt < sichtbarBis || jetzt < anrufBis) && Minecraft.getInstance().level != null;
     }
 
     public static boolean selfie() {
@@ -180,27 +209,74 @@ public final class KameraLive {
     // ------------------------------------------------------------------ vom Mixin um renderLevel herum
 
     public static void vorWelt() {
+        AnrufKamera.vorBild();
         if (selfieBild) {
             // renderLevel lief im letzten Bild nicht (z. B. kein Level) – Kamera zurückstellen
             Minecraft.getInstance().options.setCameraType(gemerkt);
         }
         selfieBild = false;
         zoomBild = false;
-        if (!aktiv() || !selfie && zoom <= 1f) {
+        extra = false;
+        if (!aktiv() || !eigenerTakt()) {
             normalGueltig = false; // nie ein altes Bild auf den Bildschirm zurückholen
+            return;
+        }
+        if (!extraKaputt) {
+            long jetzt = System.currentTimeMillis();
+            int fps = Math.max(jetzt < sichtbarBis ? SUCHER_FPS : 0, jetzt < anrufBis ? anrufFps : 0);
+            // Minecraft geht vor: bei wenig Bildern höchstens zu jedem zweiten ein Extrabild
+            int spiel = Minecraft.getInstance().getFps();
+            if (spiel > 0 && spiel < 50) {
+                fps = Math.min(fps, Math.max(8, spiel / 2 + 2));
+            }
+            long nun = System.nanoTime();
+            long abstand = 1_000_000_000L / fps;
+            if (nun - letztesExtra >= abstand - abstand / 10) {
+                letztesExtra = Math.max(letztesExtra + abstand, nun - abstand / 2);
+                extra = true;
+            }
             return;
         }
         bildZaehler++;
         if (normalGueltig && bildZaehler % EXTRA_JEDES == 0) {
-            if (!selfie) {
-                zoomBild = true;
-                return;
-            }
-            Minecraft mc = Minecraft.getInstance();
-            gemerkt = mc.options.getCameraType();
-            mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT);
-            selfieBild = true;
+            extraBeginn();
         }
+    }
+
+    /** Ist vor dem normalen Bild ein zusätzliches aus Sicht der Kamera fällig? */
+    public static boolean extraFaellig() {
+        return extra && Minecraft.getInstance().level != null;
+    }
+
+    /** Sicht auf die Kamera umstellen. */
+    public static void extraBeginn() {
+        if (!selfie) {
+            zoomBild = true;
+            return;
+        }
+        Minecraft mc = Minecraft.getInstance();
+        gemerkt = mc.options.getCameraType();
+        mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT);
+        selfieBild = true;
+    }
+
+    /** Extrabild ist fertig (oder ging schief: dann ab jetzt der alte Weg). */
+    public static void extraEnde(Throwable fehler) {
+        if (selfieBild) {
+            Minecraft.getInstance().options.setCameraType(gemerkt);
+        }
+        selfieBild = false;
+        zoomBild = false;
+        extra = false;
+        if (fehler != null) {
+            extraKaputt = true;
+            HandyErweiterung.LOG.warn("[HandyErweiterung] Extrabild für die Kamera ging nicht, nehme den alten Weg", fehler);
+        }
+    }
+
+    /** Für Tests. */
+    public static boolean testExtraKaputt() {
+        return extraKaputt;
     }
 
     /** Breite / Höhe des Suchers, der gerade zu sehen ist. */
@@ -213,6 +289,11 @@ public final class KameraLive {
     }
 
     public static void nachWelt() {
+        bildNehmen();
+        AnrufKamera.nachBild();
+    }
+
+    private static void bildNehmen() {
         Minecraft mc = Minecraft.getInstance();
         if (selfieBild) {
             mc.options.setCameraType(gemerkt);
@@ -243,11 +324,14 @@ public final class KameraLive {
             enc.copyTextureToTexture(haupt.getColorTexture(), front.getColorTexture(), 0, 0, 0, 0, 0, w, h);
             frontAusschnitt = new int[] {cx, cy, cw, ch};
             selfieGueltig = true;
+            bildNr++;
             if (mc.player != null) {
                 selfieAbstand = (float) mc.gameRenderer.getMainCamera().position().distanceTo(mc.player.getEyePosition());
             }
-            // Auf dem Bildschirm das letzte normale Bild zeigen
-            enc.copyTextureToTexture(normal.getColorTexture(), haupt.getColorTexture(), 0, 0, 0, 0, 0, w, h);
+            if (!extra) {
+                // Auf dem Bildschirm das letzte normale Bild zeigen
+                enc.copyTextureToTexture(normal.getColorTexture(), haupt.getColorTexture(), 0, 0, 0, 0, 0, w, h);
+            }
             selfieBild = false;
             return;
         }
@@ -256,19 +340,25 @@ public final class KameraLive {
             enc.copyTextureToTexture(haupt.getColorTexture(), rueck.getColorTexture(), 0, 0, 0, 0, 0, w, h);
             rueckAusschnitt = new int[] {cx, cy, cw, ch};
             rueckGueltig = true;
-            enc.copyTextureToTexture(normal.getColorTexture(), haupt.getColorTexture(), 0, 0, 0, 0, 0, w, h);
+            bildNr++;
+            if (!extra) {
+                enc.copyTextureToTexture(normal.getColorTexture(), haupt.getColorTexture(), 0, 0, 0, 0, 0, w, h);
+            }
             zoomBild = false;
             return;
         }
-        if (selfie || zoom > 1f) {
-            normal = bereit(normal, "HandyMod Normalbild", w, h);
-            enc.copyTextureToTexture(haupt.getColorTexture(), normal.getColorTexture(), 0, 0, 0, 0, 0, w, h);
-            normalGueltig = true;
+        if (eigenerTakt()) {
+            if (extraKaputt) {
+                normal = bereit(normal, "HandyMod Normalbild", w, h);
+                enc.copyTextureToTexture(haupt.getColorTexture(), normal.getColorTexture(), 0, 0, 0, 0, 0, w, h);
+                normalGueltig = true;
+            }
         } else {
             rueck = bereit(rueck, "HandyMod Kamera", w, h);
             enc.copyTextureToTexture(haupt.getColorTexture(), rueck.getColorTexture(), 0, 0, 0, 0, 0, w, h);
             rueckAusschnitt = new int[] {cx, cy, cw, ch};
             rueckGueltig = true;
+            bildNr++;
         }
     }
 
