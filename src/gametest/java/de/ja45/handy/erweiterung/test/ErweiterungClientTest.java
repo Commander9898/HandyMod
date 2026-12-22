@@ -180,6 +180,11 @@ public final class ErweiterungClientTest implements FabricClientGameTest {
                 bericht();
                 return;
             }
+            if (System.getenv("HANDY_NUR_ARM") != null) {
+                armTest(ctx, welt);
+                bericht();
+                return;
+            }
             if (System.getenv("HANDY_NUR_PIXELGRAM") != null) {
                 pixelgramTest(ctx);
                 kameraZielUndZoomTest(ctx, welt);
@@ -948,6 +953,7 @@ public final class ErweiterungClientTest implements FabricClientGameTest {
 
             // 5p2) Alles Neue aus 0.15.0
             neu15Test(ctx, welt);
+            armTest(ctx, welt);
 
             // 5q) Browser
             browserTest(ctx);
@@ -1305,6 +1311,162 @@ public final class ErweiterungClientTest implements FabricClientGameTest {
                 HandyMod.anzeige().home();
             });
             ctx.waitTicks(5);
+        }
+    }
+
+    /** Der eigene Arm im Selfie und in der F5-Ansicht (0.16). */
+    private void armTest(ClientGameTestContext ctx, TestSingleplayerContext welt) {
+        String altBed = ctx.computeOnClient(mc -> HandyMod.einstellungen().bedienen);
+        String altPos = ctx.computeOnClient(mc -> HandyMod.einstellungen().position);
+        welt.getServer().runCommand("time set noon");
+        ctx.runOnClient(mc -> {
+            mc.setScreen(null);
+            HandyMod.einstellungen().bedienen = "umschalten";
+            HandyMod.einstellungen().position = "links";
+            mc.player.setYRot(40);
+            mc.player.setXRot(0);
+            if (!HandyMod.anzeige().offen()) {
+                HandyMod.anzeige().umschalten();
+            }
+            HandyMod.anzeige().home();
+            HandyIntegration.oeffnen(new de.ja45.handy.mod.ui.seiten.KameraSeite());
+            de.ja45.handy.erweiterung.kamera.KameraLive.setzeSelfie(true);
+        });
+        ctx.waitTicks(40);
+        ctx.takeScreenshot("arm_01_selfie_links");
+        selfieFoto(ctx, "arm_foto_01_links");
+        var h = ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.kamera.SelbstArm.testHaltung());
+        pruefen("Selfie: Arm streckt sich zur Kamera (" + h + ")", h != null && h.dehnung() > 1.05f && h.x() < -0.9f);
+        // nach dem Stehen in andere Richtungen: Kopf und Arm bleiben an der Kamera
+        ctx.runOnClient(mc -> mc.player.setXRot(35));
+        ctx.waitTicks(15);
+        selfieFoto(ctx, "arm_foto_02_blick_runter");
+        ctx.runOnClient(mc -> mc.player.setXRot(-35));
+        ctx.waitTicks(15);
+        selfieFoto(ctx, "arm_foto_03_blick_hoch");
+        ctx.runOnClient(mc -> {
+            mc.player.setXRot(0);
+            mc.setScreen(new de.ja45.handy.mod.ui.BedienScreen(HandyMod.anzeige()));
+        });
+        ctx.waitTicks(15);
+        ctx.takeScreenshot("arm_04_selfie_bedienen");
+        // Ziehen im Sucher
+        float vorher = ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.kamera.SelfieWinkel.seite());
+        float[] knopf = flaechen(ctx).stream().max(java.util.Comparator.comparingDouble((float[] f) -> f[1] + f[3])).orElseThrow();
+        double skala = ctx.computeOnClient(mc -> mc.getWindow().getGuiScale());
+        int[] lage = ctx.computeOnClient(mc -> {
+            var z = (de.ja45.handy.erweiterung.mixin.HandyAnzeigeZugriff) (Object) HandyMod.anzeige();
+            return new int[] {Math.round(z.handyErweiterung$ursprungX()), Math.round(z.handyErweiterung$ursprungY())};
+        });
+        double mx = (lage[0] + 50) * skala;
+        double my = (knopf[1] - 90) * skala;
+        ctx.getInput().setCursorPos(mx, my);
+        ctx.waitTicks(3);
+        ctx.getInput().holdMouse(org.lwjgl.glfw.GLFW.GLFW_MOUSE_BUTTON_LEFT);
+        ctx.waitTicks(3);
+        for (int i = 1; i <= 6; i++) {
+            ctx.getInput().setCursorPos(mx + i * 7 * skala, my - i * 4 * skala);
+            ctx.waitTicks(2);
+        }
+        ctx.getInput().releaseMouse(org.lwjgl.glfw.GLFW.GLFW_MOUSE_BUTTON_LEFT);
+        ctx.waitTicks(12);
+        float nachher = ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.kamera.SelfieWinkel.seite());
+        ctx.takeScreenshot("arm_05_gezogen");
+        selfieFoto(ctx, "arm_foto_05_gezogen");
+        pruefen("Selfie: Ziehen im Sucher bewegt das Handy (" + vorher + " -> " + nachher + ")", nachher > vorher + 10);
+        // andere Hand, mit Rüstung und Item
+        welt.getServer().runCommand("item replace entity @a armor.chest with minecraft:diamond_chestplate");
+        welt.getServer().runCommand("item replace entity @a armor.head with minecraft:golden_helmet");
+        welt.getServer().runCommand("item replace entity @a weapon.mainhand with minecraft:diamond_sword");
+        welt.getServer().runCommand("item replace entity @a weapon.offhand with minecraft:totem_of_undying");
+        ctx.runOnClient(mc -> {
+            mc.setScreen(null);
+            HandyMod.anzeige().home();
+        });
+        ctx.waitTicks(35);
+        ctx.runOnClient(mc -> HandyIntegration.oeffnen(new de.ja45.handy.mod.ui.seiten.KameraSeite()));
+        ctx.waitTicks(25);
+        selfieFoto(ctx, "arm_foto_06_ruestung_links");
+        ctx.runOnClient(mc -> HandyMod.einstellungen().position = "rechts");
+        ctx.waitTicks(20);
+        ctx.takeScreenshot("arm_07_rechts");
+        selfieFoto(ctx, "arm_foto_07_ruestung_rechts");
+        ctx.getInput().holdKey(o -> o.keyShift);
+        ctx.waitTicks(15);
+        selfieFoto(ctx, "arm_foto_08_schleichen");
+        ctx.getInput().releaseKey(o -> o.keyShift);
+        for (String r : List.of("armor.chest", "armor.head", "weapon.mainhand", "weapon.offhand")) {
+            welt.getServer().runCommand("item replace entity @a " + r + " with minecraft:air");
+        }
+        ctx.runOnClient(mc -> {
+            HandyMod.einstellungen().position = "links";
+            de.ja45.handy.erweiterung.messenger.SnapKamera.zuruecksetzen();
+            de.ja45.handy.erweiterung.messenger.SnapKamera.zubehoer = "zub_krone";
+            HandyMod.anzeige().home();
+            HandyIntegration.oeffnen(new de.ja45.handy.erweiterung.messenger.MessengerSeite(1));
+        });
+        ctx.waitTicks(30);
+        ctx.takeScreenshot("arm_09_messenger_krone");
+        // F5
+        ctx.runOnClient(mc -> {
+            de.ja45.handy.erweiterung.messenger.SnapKamera.zuruecksetzen();
+            de.ja45.handy.erweiterung.kamera.KameraLive.setzeSelfie(false);
+            HandyMod.anzeige().home();
+            mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK);
+        });
+        ctx.waitTicks(25);
+        ctx.takeScreenshot("arm_10_f5_hinten");
+        pruefen("F5: Figur hält das Handy", ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.kamera.SelbstArm.testF5()));
+        // von hinten oben: der kleine Bildschirm zeigt dasselbe wie das Handy
+        int fov = ctx.computeOnClient(mc -> mc.options.fov().get());
+        ctx.runOnClient(mc -> {
+            mc.options.fov().set(30);
+            mc.player.setXRot(62);
+        });
+        ctx.waitTicks(15);
+        ctx.takeScreenshot("arm_10b_f5_oben");
+        ctx.runOnClient(mc -> {
+            mc.options.fov().set(fov);
+            mc.player.setXRot(0);
+            mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT);
+        });
+        ctx.waitTicks(15);
+        ctx.takeScreenshot("arm_11_f5_vorn");
+        ctx.runOnClient(mc -> HandyMod.einstellungen().position = "rechts");
+        ctx.waitTicks(15);
+        ctx.takeScreenshot("arm_12_f5_vorn_rechts");
+        ctx.runOnClient(mc -> {
+            HandyMod.einstellungen().position = "links";
+            HandyMod.anzeige().umschalten();
+        });
+        ctx.waitTicks(20);
+        ctx.takeScreenshot("arm_13_f5_ohne_handy");
+        pruefen("F5: Handy weg = Arm wieder normal", !ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.kamera.SelbstArm.testF5()));
+        ctx.runOnClient(mc -> {
+            mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
+            HandyMod.einstellungen().bedienen = altBed;
+            HandyMod.einstellungen().position = altPos;
+            HandyMod.anzeige().umschalten();
+            HandyMod.anzeige().home();
+        });
+        ctx.waitTicks(10);
+    }
+
+    /** Macht ein Foto und legt es zu den Testbildern. */
+    private void selfieFoto(ClientGameTestContext ctx, String name) {
+        java.nio.file.Path ordner = de.ja45.handy.mod.Kamera.ordner();
+        long n = zaehlen(ordner);
+        ctx.runOnClient(mc -> de.ja45.handy.erweiterung.kamera.KameraLive.ausloesen());
+        ctx.waitTicks(20);
+        boolean da = zaehlen(ordner) == n + 1;
+        pruefen("Selfie-Foto " + name, da);
+        if (da) {
+            try {
+                java.nio.file.Path ziel = java.nio.file.Path.of("screenshots", name + ".png");
+                java.nio.file.Files.copy(neuestes(ordner), ziel, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            } catch (java.io.IOException e) {
+                ergebnisse.add("INFO    " + name + ": " + e);
+            }
         }
     }
 

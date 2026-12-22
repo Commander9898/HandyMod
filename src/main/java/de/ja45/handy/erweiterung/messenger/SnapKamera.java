@@ -74,8 +74,7 @@ public final class SnapKamera {
 
     /** Kopfhöhe im Selfie als Anteil der Sucherhöhe (der Kopf ist bei der Frontkamera genau in der Mitte). */
     static float kopfHoehe() {
-        Minecraft mc = Minecraft.getInstance();
-        double fov = Math.toRadians(mc.options.fov().get());
+        double fov = Math.toRadians(KameraLive.SELFIE_WINKEL);
         float d = Math.max(0.6f, KameraLive.selfieAbstand);
         return (float) (0.47 / (2 * d * Math.tan(fov / 2)) / 0.92) * KameraLive.zoom();
     }

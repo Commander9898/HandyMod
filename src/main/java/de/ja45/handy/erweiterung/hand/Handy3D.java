@@ -71,6 +71,33 @@ public final class Handy3D {
         }
     }
 
+    static boolean bereit() {
+        return ziel != null;
+    }
+
+    /** Das Handy-Bild als normale Textur (für das Handy in der Hand der Figur); gehört weiter {@link Handy3D}. */
+    static final class BildTextur extends net.minecraft.client.renderer.texture.AbstractTexture {
+        @Override
+        public com.mojang.blaze3d.textures.GpuTexture getTexture() {
+            return ziel.getColorTexture();
+        }
+
+        @Override
+        public com.mojang.blaze3d.textures.GpuTextureView getTextureView() {
+            return ziel.getColorTextureView();
+        }
+
+        @Override
+        public com.mojang.blaze3d.textures.GpuSampler getSampler() {
+            return RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
+        }
+
+        @Override
+        public void close() {
+            // das Bild wird hier nur geliehen
+        }
+    }
+
     // ------------------------------------------------------------------ auf den Bildschirm bringen
 
     /** Vierecke mit Textur (Bildschirm) oder Farbe (Gehäuse), in der angegebenen Reihenfolge. */

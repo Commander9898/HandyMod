@@ -16,6 +16,12 @@ public final class Neuigkeiten {
 
     /** Neueste zuerst. */
     public static final List<Ausgabe> ALLE = List.of(
+            new Ausgabe("0.16.0", "Dein Arm hält das Handy", List.of(
+                    new Punkt("app_kamera", "Selfies mit Arm", "Dein Arm streckt sich zur Kamera und du schaust in die Linse."),
+                    new Punkt("app_messenger", "Auch im Videoanruf", "Deine Freunde sehen dich genauso."),
+                    new Punkt("app_kamera", "Selfie-Winkel", "Im Sucher ziehen bewegt das Handy um dein Gesicht."),
+                    new Punkt("app_einstellungen", "F5-Ansicht", "Deine Figur hält das Handy in der Hand, mit echtem Bildschirm."),
+                    new Punkt("app_kamera", "Kamera repariert", "Kein schwarzer Streifen mehr am Horizont."))),
             new Ausgabe("0.15.0", "Messenger, Suche und neue Spiele", List.of(
                     new Punkt("app_messenger", "Antworten, reagieren, löschen", "Tippe im Chat auf eine Nachricht."),
                     new Punkt("app_messenger", "Anrufliste", "Verpasste Anrufe siehst du im Chat und über das Hörer-Symbol."),

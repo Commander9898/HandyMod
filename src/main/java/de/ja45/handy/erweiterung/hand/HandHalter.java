@@ -34,6 +34,9 @@ public final class HandHalter {
     private static float klickY;
     private static float klickB;
     private static float klickH;
+    /** Größe des Handys auf der Leinwand (für das kleine Handy in der F5-Ansicht). */
+    static float bildB;
+    static float bildH;
 
     /** Hält gerade eine Hand das Handy (im Spiel sichtbar)? {@code links}: welche Hand gefragt ist. */
     public static boolean haeltHandy(boolean links) {
@@ -91,7 +94,11 @@ public final class HandHalter {
 
         sichtbarBis = System.currentTimeMillis() + 200;
         linksGehalten = links;
-        Arm3D.zeichnen(g, p, links, pr, b, h);
+        bildB = b;
+        bildH = h;
+        if (mc.options.getCameraType().isFirstPerson()) {
+            Arm3D.zeichnen(g, p, links, pr, b, h);
+        } // sonst hält die Figur selbst das Handy (HandyInHand)
 
         if (LAGE.schraeg() < 0.01f) {
             handy.zeichnen(g, e, x, y, b, mausX, mausY); // flach: direkt, Tippflächen exakt

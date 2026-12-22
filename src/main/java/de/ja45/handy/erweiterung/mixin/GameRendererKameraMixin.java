@@ -1,6 +1,7 @@
 package de.ja45.handy.erweiterung.mixin;
 
 import de.ja45.handy.erweiterung.kamera.KameraLive;
+import de.ja45.handy.erweiterung.kamera.SelbstArm;
 import net.minecraft.client.Camera;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.renderer.GameRenderer;
@@ -34,8 +35,14 @@ public abstract class GameRendererKameraMixin {
         }
     }
 
+    @Inject(method = "renderLevel", at = @At("HEAD"))
+    private void handyErweiterung$weltBeginn(DeltaTracker zeit, CallbackInfo ci) {
+        SelbstArm.weltBeginn();
+    }
+
     @Inject(method = "renderLevel", at = @At("RETURN"))
     private void handyErweiterung$nachWelt(DeltaTracker zeit, CallbackInfo ci) {
+        SelbstArm.weltEnde();
         KameraLive.nachWelt();
     }
 }

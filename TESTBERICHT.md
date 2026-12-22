@@ -5,6 +5,18 @@ Zwei Testebenen, beide grün:
 - **73 JUnit-Tests** (`./gradlew test`) für die gesamte Logik, darunter eine Simulation eines Servers mit mehreren Clients. Hier läuft echter Nachrichtenaustausch zwischen zwei bis drei Spielern.
 - **149 Prüfungen im In-Game-Test** (`./gradlew runClientGameTest`): echter Minecraft-1.21.11-Client mit HandyMod 0.3.0 und dieser Erweiterung, Testwelt, Screenshots in `screenshots/`.
 
+## Dein Arm hält das Handy (0.16.0)
+
+| Prüfung | Wo | Ergebnis |
+|---|---|---|
+| Arm zeigt genau zur Kamera, wird nur bei Bedarf gedehnt; Kopf schaut in die Linse | JUnit `SelfiePoseTest` | ✅ |
+| Selfie mit linker und rechter Hand, Blick hoch und runter, Rüstung, Item in der Hand, Schleichen | In-Game `arm_01`–`08`, `arm_foto_*` | ✅ |
+| Ziehen im Sucher mit der Maus bewegt das Handy | In-Game `arm_05` | ✅ |
+| Messenger-Kamera mit Krone und Videoanruf mit eigenem Bild | In-Game `arm_09`, `snap_19b`, `snap_19c` | ✅ |
+| F5-Ansicht: Figur hält das Handy, Bildschirm nicht gespiegelt; Handy zu = Arm normal | In-Game `arm_10`–`13` | ✅ |
+
+Nicht getestet: mit Shadern (Iris) und mit zwei echten Minecraft-Konten.
+
 ## Messenger, Suche und neue Spiele (0.15.0)
 
 | Prüfung | Wo | Ergebnis |

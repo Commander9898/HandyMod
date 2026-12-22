@@ -5,7 +5,10 @@
   "compatibilityLevel": "JAVA_21",
   "client": [
     "AbstractContainerScreenZugriff",
+    "AvatarRendererArmMixin",
     "CameraSelfieMixin",
+    "HumanoidModelArmMixin",
+    "LivingEntityRendererArmMixin",
     "MausTasteMixin",
     "GameRendererKameraMixin",
     "GameRendererZugriff",

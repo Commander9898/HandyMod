@@ -124,7 +124,7 @@ OK      Anruf: Mitteilungszentrale zeigt den Anruf, Antippen führt zurück
 OK      Anruf: aufgelegt
 OK      FaceTime: Videoanruf klingelt
 OK      FaceTime: Bild vom Freund kommt an (10)
-OK      FaceTime: eigenes Kamerabild geht als JPEG zum Freund (Mitte #ff824935)
+OK      FaceTime: eigenes Kamerabild geht als JPEG zum Freund (Mitte #ff8b4d38)
 OK      FaceTime: Bildgröße „Normal“ 270×480 (270×480)
 INFO    FaceTime: gesendet 20 Bilder/s (Software-Grafik im Test), verworfen 0
 OK      FaceTime: eigenes Bild ist Selfie-Kamera
@@ -137,7 +137,7 @@ OK      FaceTime: danach wieder normale Kamera (keine Selfie-Reste)
 OK      Gruppenanruf: klingelt bei dir (Bauteam, von Max)
 OK      Gruppenanruf: per Maus angenommen
 OK      Gruppenanruf: Server meldet 2 Teilnehmer
-INFO    Gruppenanruf: 25 gemischte Blöcke abgespielt, Spitzenpegel 1.00
+INFO    Gruppenanruf: 27 gemischte Blöcke abgespielt, Spitzenpegel 1.00
 OK      Gruppenanruf: Stimmen von Max und Lena werden gemischt abgespielt
 OK      Gruppenanruf: 2 andere Teilnehmer
 OK      Gruppenanruf: Videobilder von Max und Lena kommen an
@@ -161,7 +161,7 @@ INFO    Knöpfe chats: 16 Flächen, ohne Wirkung: #9(109,249 38x19)
 INFO    Knöpfe karte: 11 Flächen, ohne Wirkung: #0(201,27 10x9) #1(211,27 10x9) #6(186,249 38x19)
 INFO    Knöpfe chat_max: 25 Flächen, ohne Wirkung: #10(119,172 86x12) #12(119,198 86x12)
 INFO    Knöpfe freunde: 11 Flächen, ohne Wirkung: #1(113,62 77x12) #2(113,62 77x12)
-INFO    Knöpfe einstellungen: 14 Flächen, ohne Wirkung: #1(113,62 107x12) #2(113,62 107x12) #3(113,77 107x12) #6(116,262 33x8)
+INFO    Knöpfe einstellungen: 14 Flächen, ohne Wirkung: #1(113,62 107x12) #2(113,62 107x12) #3(113,77 107x12) #5(113,189 107x15) #6(116,262 33x8)
 INFO    Knöpfe galerie: 6 Flächen, ohne Wirkung: keine
 OK      Server-Neustart ohne Daten: Kontakt Max bleibt (wartet auf Max)
 OK      Server-Neustart ohne Daten: Nachrichten bleiben (9)
@@ -274,17 +274,28 @@ OK      Tic-Tac-Toe: Mitteilung „du bist dran“
 OK      Anruf klingelt
 OK      Verpasster Anruf steht im Chat und zählt als ungelesen
 OK      Nachricht nach Verbindungsabbruch kommt trotzdem an
+OK      Selfie-Foto arm_foto_01_links
+OK      Selfie: Arm streckt sich zur Kamera (Drehung[x=-1.69142, y=-1.0683155, dehnung=1.3583305])
+OK      Selfie-Foto arm_foto_02_blick_runter
+OK      Selfie-Foto arm_foto_03_blick_hoch
+OK      Selfie-Foto arm_foto_05_gezogen
+OK      Selfie: Ziehen im Sucher bewegt das Handy (-11.0 -> 31.7)
+OK      Selfie-Foto arm_foto_06_ruestung_links
+OK      Selfie-Foto arm_foto_07_ruestung_rechts
+OK      Selfie-Foto arm_foto_08_schleichen
+OK      F5: Figur hält das Handy
+OK      F5: Handy weg = Arm wieder normal
 OK      Browser: App registriert und installiert
 INFO    Browser: Chromium-Stand: null
 OK      Browser: Chromium startet
 OK      Browser: lokale Seite geladen
-OK      Browser: Tippen auf einen Link öffnet ihn (http://127.0.0.1:46691/geklickt)
-OK      Browser: Tastatur schreibt in die Webseite (http://127.0.0.1:46691/gesucht?q=hallo)
-INFO    Browser-Codecs: http://127.0.0.1:46691/ergebnis?h264=nein/-&aac=nein/-&hevc=nein/-&vp9=probably/mse&av1=probably/mse&opus=probably/mse
-OK      Browser: H.264-Video spielt nach Umwandlung (http://127.0.0.1:46691/ergebnis?spielt=1.6&b=360&cpt=probably)
-OK      Browser: Seite glaubt, MP4/H.264 geht (http://127.0.0.1:46691/ergebnis?spielt=1.6&b=360&cpt=probably)
-OK      Browser: Same-Origin-Schutz aktiv (http://127.0.0.1:46691/ergebnis?blockiert)
-OK      Browser: Adressleiste öffnet eingetippte Adresse (http://127.0.0.1:46691/geklickt)
+OK      Browser: Tippen auf einen Link öffnet ihn (http://127.0.0.1:37989/geklickt)
+OK      Browser: Tastatur schreibt in die Webseite (http://127.0.0.1:37989/gesucht?q=hallo)
+INFO    Browser-Codecs: http://127.0.0.1:37989/ergebnis?h264=nein/-&aac=nein/-&hevc=nein/-&vp9=probably/mse&av1=probably/mse&opus=probably/mse
+OK      Browser: H.264-Video spielt nach Umwandlung (http://127.0.0.1:37989/ergebnis?spielt=1.6&b=360&cpt=probably)
+OK      Browser: Seite glaubt, MP4/H.264 geht (http://127.0.0.1:37989/ergebnis?spielt=1.6&b=360&cpt=probably)
+OK      Browser: Same-Origin-Schutz aktiv (http://127.0.0.1:37989/ergebnis?blockiert)
+OK      Browser: Adressleiste öffnet eingetippte Adresse (http://127.0.0.1:37989/geklickt)
 OK      Inventar: Handy neben dem Inventar
 OK      Inventar: Maus bedient das Handy (RechnerSeite → StartSeite)
 OK      Inventar bleibt offen
@@ -309,7 +320,7 @@ OK      Block wurde nicht gesetzt
 OK      Nach Pause: Abbauen erlaubt
 OK      Nach Pause: Bauen erlaubt
 OK      Nach Pause: Bauen klappt (Success[swingSource=CLIENT, itemContext=ItemContext[wasItemInteraction=true, heldItemTransformedTo=null]])
-OK      Nach Pause: Block steht (BlockPos{x=9, y=-61, z=5}; Server: (7.6, -60.0, 5.5), SURVIVAL, Hand 3 minecraft:dirt, Feld Block{minecraft:dirt}, Boden Block{minecraft:grass_block}[snowy=false], Wesen [])
+OK      Nach Pause: Block steht (BlockPos{x=9, y=-61, z=-5}; Server: (7.6, -60.0, -4.5), SURVIVAL, Hand 3 minecraft:dirt, Feld Block{minecraft:dirt}, Boden Block{minecraft:grass_block}[snowy=false], Wesen [])
 OK      Family-Link-Nachricht im Chat versteckt
 OK      Normale Nachricht sichtbar
 OK      Gefälschte Nachricht hat nichts verändert
@@ -320,4 +331,4 @@ OK      Nach Deinstallation nichts gesperrt
 OK      Neu installiert: Daten noch da
 OK      Neu installiert: Sperren wieder aktiv
 
-319 von 319 bestanden
+330 von 330 bestanden

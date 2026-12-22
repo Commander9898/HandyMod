@@ -96,6 +96,10 @@ public final class AnrufSeite implements Seite {
             // Groß: der andere – oder, nach Antippen des kleinen Bildes, du selbst (wie bei WhatsApp/FaceTime)
             if (getauscht) {
                 eigeneFlaeche(z, z.x, z.y, z.b, z.h, true);
+                if (Anrufe.eigeneKamera()) {
+                    int unter = Math.round(Math.max(36, z.b / 4) / Video.VERHAELTNIS); // unter dem kleinen Bild
+                    de.ja45.handy.erweiterung.kamera.SelfieWinkel.ziehen(z, z.x, z.y + 26 + unter, z.b, z.h - 96 - unter);
+                }
             } else {
                 gegenueberFlaeche(z, f, mit, z.x, z.y, z.b, z.h, true);
             }
@@ -138,6 +142,7 @@ public final class AnrufSeite implements Seite {
             avatar(z, f, "FaceTime-Video …");
         } else {
             eigenesBild(z, z.x, z.y, z.b, z.h);
+            de.ja45.handy.erweiterung.kamera.SelfieWinkel.ziehen(z, z.x, z.y + 70, z.b, z.h - 136);
             z.rechteck(z.x, z.y, z.b, 70, 0x60000000);
             z.textKleinMitte(mit == null ? "" : mit, z.x + z.b / 2, z.y + 26, 1.5f, Farben.WEISS);
             z.textMitte(Anrufe.meldung() == null ? "FaceTime …" : z.gekuerzt(Anrufe.meldung(), z.b - 10), z.x + z.b / 2, z.y + 46, 0xFFD0D6DE);
@@ -243,7 +248,7 @@ public final class AnrufSeite implements Seite {
         float unten = 1f - (ay + ah) / bild.height;
         z.g.nextStratum();
         z.g.guiRenderState.submitBlitToCurrentLayer(new net.minecraft.client.gui.render.state.BlitRenderState(
-                net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED,
+                Filter.NORMAL.pipeline(),
                 net.minecraft.client.gui.render.TextureSetup.singleTexture(bild.getColorTextureView(),
                         com.mojang.blaze3d.systems.RenderSystem.getSamplerCache().getClampToEdge(com.mojang.blaze3d.textures.FilterMode.LINEAR)),
                 new org.joml.Matrix3x2f(z.g.pose()), x, y, x + b, y + h, spiegeln ? rechts : links, spiegeln ? links : rechts, oben, unten,

@@ -32,11 +32,11 @@ public enum Filter {
         return ordinal() >= UNTERWASSER.ordinal();
     }
 
-    /** Pipeline für den Sucher. */
+    /**
+     * Pipeline für den Sucher. Auch NORMAL nimmt den eigenen Shader: Das Weltbild ist am Horizont teils durchsichtig,
+     * mit der normalen Minecraft-Pipeline wäre dort ein schwarzer Streifen.
+     */
     public RenderPipeline pipeline() {
-        if (this == NORMAL) {
-            return RenderPipelines.GUI_TEXTURED;
-        }
         if (pipeline == null) {
             pipeline = RenderPipelines.register(RenderPipeline.builder(RenderPipelines.GUI_TEXTURED_SNIPPET)
                     .withLocation(HandyMod.id("pipeline/snapfilter_" + ordinal()))

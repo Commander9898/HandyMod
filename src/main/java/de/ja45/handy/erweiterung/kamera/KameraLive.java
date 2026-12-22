@@ -31,6 +31,10 @@ public final class KameraLive {
     public static final float[] ZOOM = {1f, 2f, 4f, 8f};
     /** Selfie: mehr würde nur noch das halbe Gesicht zeigen. */
     private static final float MAX_SELFIE = 3f;
+    /** Selfie: fester Blickwinkel, damit es bei jeder Sichtfeld-Einstellung gleich aussieht. */
+    public static final float SELFIE_WINKEL = 70f;
+    /** Abstand der Selfie-Kamera zu den Augen (Blöcke). */
+    public static final float SELFIE_ABSTAND = 1.35f;
     private static final DateTimeFormatter NAME = DateTimeFormatter.ofPattern("'foto_'yyyyMMdd_HHmmss");
     private static final int EXTRA_JEDES = 3;
 
@@ -65,6 +69,7 @@ public final class KameraLive {
         long jetzt = System.currentTimeMillis();
         if (jetzt > sichtbarBis + 1000) {
             zoom = 1f; // Kamera neu geöffnet (auch beim Videoanruf): ohne alten Zoom anfangen
+            SelfieWinkel.zuruecksetzen();
         }
         sichtbarBis = jetzt + 250;
         seitenverhaeltnis = Math.max(0.3f, Math.min(3f, verhaeltnis));
@@ -114,6 +119,9 @@ public final class KameraLive {
 
     /** Blickwinkel (Grad) für das gerade laufende Bild. */
     public static float blickwinkel(float grad) {
+        if (selfieBild) {
+            grad = SELFIE_WINKEL;
+        }
         if (!selfieBild && !zoomBild || zoom <= 1f) {
             return grad;
         }
@@ -193,6 +201,11 @@ public final class KameraLive {
             mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT);
             selfieBild = true;
         }
+    }
+
+    /** Breite / Höhe des Suchers, der gerade zu sehen ist. */
+    static float verhaeltnis() {
+        return seitenverhaeltnis;
     }
 
     public static boolean selfieBild() {

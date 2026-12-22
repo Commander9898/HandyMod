@@ -85,6 +85,18 @@ Pushes ohne neue Version werden nur gebaut und getestet; die JAR liegt dann als 
 
 - Bei vielen Apps lässt sich der Startbildschirm mit dem Mausrad scrollen (auch im Inventar). Rechts zeigt ein Balken die Position, unten/oben blättert ein kleiner Pfeil eine Seite weiter.
 
+## Dein Arm hält das Handy (0.16.0)
+
+Überall, wo du dich selbst siehst, hält jetzt dein eigener Arm das Handy.
+
+- **Selfie** (Kamera, Messenger, Pixelgram): Die Kamera sitzt da, wo die Hand das Handy hält – etwas seitlich und über den Augen. Der Arm streckt sich mit Ärmel und Rüstung zu ihr, der Kopf schaut in die Linse. Das gespeicherte Foto sieht genauso aus.
+- **Winkel ändern:** Beim Bedienen mit gedrückter Maustaste im Sucher ziehen. Beim nächsten Öffnen der Kamera ist der Winkel wieder normal.
+- **Videoanruf und Gruppenanruf:** dasselbe Bild, also sehen dich auch die anderen mit Arm. Sie brauchen dafür kein Update.
+- **F5-Ansicht:** Bei offenem Handy hält deine Figur ein kleines Handy, auf dem der echte Bildschirm zu sehen ist. Das siehst nur du; andere Spieler sehen deine Figur wie immer.
+- Welcher Arm: der auf der Seite, auf der das Handy liegt (Einstellungen → Hand; bei „Mitte“ der linke).
+
+Technik: `kamera/SelbstArm` und `SelfiePose` rechnen die Armhaltung aus der Lage der Figur vor der Kamera aus, deshalb stimmt sie auch beim Schleichen und bei jeder Blickrichtung. `hand/HandyInHand` zeichnet das kleine Handy.
+
 ## Messenger, Suche und neue Spiele (0.15.0)
 **Messenger**
 - **Nachricht antippen** öffnet ein Menü: sechs Reaktionen, Antworten (mit Zitat), Kopieren, Löschen. Eigene Nachrichten

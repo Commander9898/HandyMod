@@ -46,6 +46,7 @@ public final class HandyErweiterung implements ClientModInitializer {
         BlockBlast.initialisieren(ordner);
         Bestwerte.initialisieren(ordner);
         de.ja45.handy.erweiterung.hand.HandHalter.initialisieren(ordner);
+        de.ja45.handy.erweiterung.hand.HandyInHand.registrieren();
         de.ja45.handy.erweiterung.werkzeuge.uhr.Uhr.initialisieren(ordner);
         de.ja45.handy.erweiterung.mitteilungen.Mitteilungen.initialisieren(ordner);
         de.ja45.handy.erweiterung.messenger.Relay.initialisieren(ordner);

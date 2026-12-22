@@ -528,6 +528,9 @@ public final class MessengerSeite implements Seite {
 
     private void kamera(Zeichner z) {
         SnapKamera.sucher(z, z.x, z.y, z.b, z.h);
+        if (werkzeug == Werkzeug.KEINS) {
+            de.ja45.handy.erweiterung.kamera.SelfieWinkel.ziehen(z, z.x, z.y + 30, z.b - 26, z.h - 132);
+        }
         // oben: Empfänger
         if (empfaenger != null) {
             String t = postModus() ? "Neuer Post" : "an " + empfaenger;
