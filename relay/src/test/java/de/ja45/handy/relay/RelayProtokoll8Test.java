@@ -108,6 +108,12 @@ class RelayProtokoll8Test {
             throw new AssertionError("Keine Nachricht vom Typ " + typ);
         }
 
+        /** Wartet, bis der Server alles bisher Geschickte bearbeitet hat. */
+        void verarbeitet() throws InterruptedException {
+            senden("{\"t\":\"ping\"}");
+            warte("pong");
+        }
+
         byte[] paket(long ms) throws InterruptedException {
             return pakete.poll(ms, TimeUnit.MILLISECONDS);
         }
@@ -143,6 +149,7 @@ class RelayProtokoll8Test {
         b.warte("anruf");
         a.paket(bild); // klingelt noch
         a.senden("{\"t\":\"signal\",\"id\":\"anruf-1\",\"d\":{\"x\":0}}");
+        a.verarbeitet(); // erst dann annehmen: beide Verbindungen laufen im Server unabhängig voneinander
         b.senden("{\"t\":\"anruf_annehmen\",\"id\":\"anruf-1\"}");
         assertEquals(8, a.warte("anruf_verbunden").get("kann").getAsInt());
         assertEquals(8, b.warte("anruf_verbunden").get("kann").getAsInt());
