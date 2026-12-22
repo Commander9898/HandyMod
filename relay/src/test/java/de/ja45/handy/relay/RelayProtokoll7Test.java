@@ -136,6 +136,7 @@ class RelayProtokoll7Test {
         assertEquals("n1", b2.warte("nachricht").get("id").getAsString(), "Reihenfolge bleibt");
         assertEquals("n2", b2.warte("nachricht").get("id").getAsString());
         a.warte("zugestellt");
+        a.warte("zugestellt"); // beide bestätigt, erst dann trennen
         b2.zu();
         Client b3 = new Client("Ben");
         assertNull(b3.vielleicht("nachricht", 400), "bestätigt = nicht nochmal");
