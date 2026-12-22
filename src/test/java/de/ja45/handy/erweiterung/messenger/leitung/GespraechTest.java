@@ -115,6 +115,99 @@ class GespraechTest {
         return d;
     }
 
+    /** Bildschirm teilen: mitten im Gespräch ins Querformat und zurück. */
+    @Test
+    void bildschirmImQuerformat() throws Exception {
+        Server s = new Server();
+        Gespraech a = s.anmelden("Alex");
+        Gespraech b = s.anmelden("Bo");
+        a.dazu("Bo", true);
+        b.dazu("Alex", true);
+        filmen(a, b, "Alex", 2);
+        assertFalse(b.zeigtQuer("Alex"));
+        a.quer(true);
+        Ergebnis e = filmen(a, b, "Alex", 4);
+        System.out.println("quer: " + e + " " + a.wahlB() + "x" + a.wahlH());
+        assertTrue(a.wahlB() > a.wahlH());
+        assertTrue(b.zeigtQuer("Alex"));
+        assertTrue(e.hoehe >= 288 && e.hoehe <= 720, "Höhe " + e.hoehe);
+        assertTrue(e.gezeigt > 40, "nur " + e.gezeigt + " Bilder");
+        a.quer(false);
+        filmen(a, b, "Alex", 1);
+        assertFalse(b.zeigtQuer("Alex"));
+        a.stopp();
+        b.stopp();
+        String t = a.protokoll().text();
+        assertTrue(t.contains("Bildschirm teilen an") && t.contains("jetzt direkt verbunden"), t);
+        assertFalse(t.contains("Bo") || t.contains("127.0.0.1") || t.matches("(?s).*\\d+\\.\\d+\\.\\d+\\.\\d+.*"), "Name oder Adresse im Protokoll:\n" + t);
+    }
+
+    /** Datenbremse des Servers: erst kleines Bild, dann keins mehr – direkt geht es immer. */
+    @Test
+    void datenbremseDesServers() throws Exception {
+        Strecke.testBlockiert = true;
+        Server s = new Server();
+        Gespraech a = s.anmelden("Alex");
+        Gespraech b = s.anmelden("Bo");
+        a.serverStufe(1);
+        a.dazu("Bo", true);
+        b.dazu("Alex", true);
+        filmen(a, b, "Alex", 2);
+        long vorher = s.bytes;
+        Ergebnis e = filmen(a, b, "Alex", 4);
+        long kbit = (s.bytes - vorher) * 8 / 4000;
+        System.out.println("sparsam: " + e + " " + kbit + " kbit/s " + a.wahl());
+        assertTrue(kbit < 330, kbit + " kbit/s über den Server");
+        assertTrue(e.gezeigt > 30, "nur " + e.gezeigt + " Bilder");
+        assertTrue(a.bildMoeglich());
+        a.serverStufe(2);
+        assertFalse(a.bildMoeglich());
+        assertEquals(0, a.kameraFps());
+        Thread.sleep(200);
+        long bilder = s.bilder;
+        a.kamerabild(bild(0, 288, 512), 288, 512, Strecke.jetzt());
+        Thread.sleep(300);
+        assertEquals(bilder, s.bilder, "trotz Bremse ein Bild über den Server");
+        Strecke.testBlockiert = false;
+        e = filmen(a, b, "Alex", 5);
+        assertTrue(a.direkt("Bo"));
+        assertTrue(e.gezeigt > 15, "direkt nur " + e.gezeigt + " Bilder");
+        a.stopp();
+        b.stopp();
+    }
+
+    /** Handy beim anderen zu: nur noch das kleinste Bild, beim Öffnen gleich wieder groß. */
+    @Test
+    void niemandSchautHin() throws Exception {
+        Server s = new Server();
+        Gespraech a = s.anmelden("Alex");
+        Gespraech b = s.anmelden("Bo");
+        a.dazu("Bo", true);
+        b.dazu("Alex", true);
+        b.gezeigt("Alex", 1280);
+        Ergebnis e = filmen(a, b, "Alex", 2.5);
+        assertTrue(e.hoehe >= 512, "Höhe " + e.hoehe);
+        e = filmen(a, b, "Alex", 2.5);
+        assertEquals(256, e.hoehe);
+        b.gezeigt("Alex", 1280);
+        b.gezeigt("Alex", 200); // zusätzlich klein zu sehen: das große zählt
+        e = filmen(a, b, "Alex", 1.5);
+        assertTrue(e.hoehe >= 512, "nach dem Öffnen nur " + e.hoehe);
+        a.stopp();
+        b.stopp();
+    }
+
+    @Test
+    void langesProtokollBehaeltAnfangUndEnde() {
+        Protokoll p = new Protokoll();
+        for (int i = 0; i < 1000; i++) {
+            p.zeile("Zeile " + i);
+        }
+        String t = p.text();
+        assertTrue(t.contains("Zeile 0\n") && t.contains("Zeile 999\n") && t.contains("Zeilen weggelassen"));
+        assertTrue(t.lines().count() < 270);
+    }
+
     private record Ergebnis(int gezeigt, int fpsAmEnde, int hoehe, int laengstePause) {
     }
 
@@ -134,13 +227,14 @@ class GespraechTest {
             if (nun >= naechstes) {
                 naechstes += 1000 / Math.max(5, Math.min(30, von.kameraFps()));
                 int k = i++ % 46;
-                Stufen.Wahl w = von.wahl();
-                byte[][] v = vorrat.computeIfAbsent(w.stufe(), x -> new byte[24][]);
+                int wb = von.wahlB();
+                int wh = von.wahlH();
+                byte[][] v = vorrat.computeIfAbsent(wb * 10_000 + wh, x -> new byte[24][]);
                 int n = k < 24 ? k : 46 - k;
                 if (v[n] == null) {
-                    v[n] = bild(n, w.breite(), w.hoehe());
+                    v[n] = bild(n, wb, wh);
                 }
-                von.kamerabild(v[n].clone(), w.breite(), w.hoehe(), nun);
+                von.kamerabild(v[n].clone(), wb, wh, nun);
             }
             BildPuffer p = an.bilder(name);
             BildPuffer.Bild b = p == null ? null : p.neues();

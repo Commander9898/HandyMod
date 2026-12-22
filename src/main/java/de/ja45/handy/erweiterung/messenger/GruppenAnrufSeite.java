@@ -18,6 +18,7 @@ public final class GruppenAnrufSeite implements Seite {
     /** Name der groß gezeigten Person (null = Raster). */
     private String fokus;
     private long endeGesehen;
+    private final TeilenFrage teilen = new TeilenFrage();
 
     @Override
     public boolean dunkleStatusleiste() {
@@ -101,14 +102,24 @@ public final class GruppenAnrufSeite implements Seite {
         // Knöpfe
         int by = z.y + z.h - 58;
         z.rund(z.x + 4, by - 6, z.b - 8, 50, 14f, 0x90000000);
-        int w = (z.b - 8) / 4;
+        int w = (z.b - 8) / 5;
+        boolean schirm = GruppenAnruf.bildschirm();
+        boolean kamera = GruppenAnruf.eigeneKamera() && !schirm;
         int x0 = z.x + 4 + w / 2;
         AnrufSeite.kleinerKnopf(z, x0, by, GruppenAnruf.stumm() ? 0xFFFFFFFF : 0x50FFFFFF, GruppenAnruf.stumm() ? "Stumm an" : "Stumm",
                 GruppenAnruf::stummUmschalten);
-        AnrufSeite.kleinerKnopf(z, x0 + w, by, GruppenAnruf.eigeneKamera() ? 0x50FFFFFF : 0xFFFFFFFF,
-                GruppenAnruf.eigeneKamera() ? "Kamera" : "Kamera aus", GruppenAnruf::kameraUmschalten);
+        AnrufSeite.kleinerKnopf(z, x0 + w, by, kamera ? 0x50FFFFFF : 0xFFFFFFFF, kamera ? "Kamera" : "Kamera aus",
+                GruppenAnruf::kameraUmschalten);
         AnrufSeite.kleinerKnopf(z, x0 + 2 * w, by, 0x50FFFFFF, "Drehen", Anrufe::kameraDrehen);
-        AnrufSeite.kleinerKnopf(z, x0 + 3 * w, by, 0xFFFF3B30, "Auflegen", GruppenAnruf::verlassen);
+        AnrufSeite.kleinerKnopf(z, x0 + 3 * w, by, schirm ? 0xFFFFFFFF : 0x50FFFFFF, schirm ? "Stopp" : "Teilen", () -> {
+            if (GruppenAnruf.bildschirm()) {
+                GruppenAnruf.bildschirmTeilen(false);
+            } else {
+                teilen.fragen(GruppenAnruf.bildschirmHindernis());
+            }
+        });
+        AnrufSeite.kleinerKnopf(z, x0 + 4 * w, by, 0xFFFF3B30, "Auflegen", GruppenAnruf::verlassen);
+        teilen.zeichnen(z, by - 6, null, () -> GruppenAnruf.bildschirmTeilen(true));
         String fehler = GruppenAnruf.tonFehler();
         if (fehler != null) {
             z.textMitte(z.gekuerzt(fehler, z.b - 12), z.x + z.b / 2, by - 18, 0xFFFF9F0A);
@@ -133,14 +144,27 @@ public final class GruppenAnrufSeite implements Seite {
         z.rund(x - 1, y - 1, b + 2, h + 2, 8f, rahmen);
         z.rund(x, y, b, h, 7f, 0xFF1C1C1E);
         boolean bild = false;
+        boolean geteilt = false;
         if (k.ich()) {
-            if (GruppenAnruf.eigeneKamera()) {
+            if (GruppenAnruf.bildschirm()) {
+                AnrufSeite.geteilt(z, x, y, b, h, gross && h > 90);
+                bild = true;
+            } else if (GruppenAnruf.eigeneKamera()) {
                 AnrufSeite.eigenesBild(z, x, y, b, h);
                 bild = true;
             }
         } else if (k.t().kamera()) {
-            GruppenAnruf.Bild v = GruppenAnruf.bild(name, AnrufSeite.pixel(z, h));
-            if (v != null) {
+            var g = GruppenAnruf.gespraech();
+            boolean quer = g != null && g.zeigtQuer(name);
+            GruppenAnruf.Bild v = GruppenAnruf.bild(name, AnrufSeite.pixel(z, quer ? b : h));
+            geteilt = v != null && v.b() > v.h();
+            if (geteilt) {
+                // In breiten Kacheln Platz für „Groß im Spiel zeigen“ und den Namen lassen
+                int frei = b > 120 ? Math.min(AnrufSeite.GROSS_KNOPF + 14, Math.max(0, h - Math.round(b * 9 / 16f))) : 0;
+                z.rechteck(x, y, b, h, 0xFF000000);
+                AnrufSeite.schirm(z, v.textur(), v.b(), v.h(), x, y, b, h - frei);
+                bild = true;
+            } else if (v != null) {
                 AnrufSeite.vollbild(z, v.textur(), v.b(), v.h(), x, y, b, h);
                 bild = true;
             }
@@ -165,6 +189,9 @@ public final class GruppenAnrufSeite implements Seite {
         }
         final String n = k.ich() ? Relay.ich() : name;
         z.klickbar(x, y, b, h, () -> fokus = n != null && n.equalsIgnoreCase(fokus) ? null : n);
+        if (geteilt && b > 120) {
+            AnrufSeite.grossKnopf(z, x + b / 2, y + h - AnrufSeite.GROSS_KNOPF - 8);
+        }
     }
 
     private static Freund freund(String name) {

@@ -29,6 +29,10 @@ public final class Anrufe {
     private static volatile boolean video;
     private static volatile boolean eigeneKamera = true;
     private static volatile boolean gegenueberKamera = true;
+    /** Geht statt der Kamera der ganze Minecraft-Bildschirm raus? */
+    private static volatile boolean bildschirm;
+    /** Protokoll, das die Mod des anderen beherrscht. */
+    private static volatile int mitKann = 1;
     private static boolean selfieVorher;
     private static volatile String meldung;
     private static volatile float pegelIch;
@@ -134,18 +138,84 @@ public final class Anrufe {
     }
 
     public static void kameraUmschalten() {
-        eigeneKamera = !eigeneKamera;
+        if (!video) {
+            if (!dazuschalten()) {
+                return;
+            }
+            eigeneKamera = false;
+        }
+        eigeneKamera = bildschirm || !eigeneKamera; // während der Bildschirm läuft, heißt der Knopf „zurück zur Kamera“
+        bildschirm = false;
+        bildStellen();
+    }
+
+    private static void bildStellen() {
         kameraStellen();
         if (zustand == Zustand.VERBUNDEN && video) {
             JsonObject o = Relay.obj("video_status");
             o.addProperty("id", id);
-            o.addProperty("an", eigeneKamera);
+            o.addProperty("an", eigeneKamera || bildschirm);
             Relay.senden(o);
         }
     }
 
     private static void kameraStellen() {
-        AnrufKamera.fuer(zustand == Zustand.VERBUNDEN && video && eigeneKamera ? gespraech : null);
+        AnrufKamera.fuer(zustand == Zustand.VERBUNDEN && video && (eigeneKamera || bildschirm) ? gespraech : null, bildschirm);
+    }
+
+    // ------------------------------------------------------------------ Bildschirm teilen
+
+    public static boolean bildschirm() {
+        return bildschirm;
+    }
+
+    /** Warum man gerade nicht teilen kann, oder null. */
+    static String bildschirmHindernis() {
+        if (gespraech == null) {
+            return Relay.serverAnrufe() ? mit + " braucht dafür HandyMod 0.17 oder neuer." : "Der Messenger-Server ist dafür zu alt.";
+        }
+        if (!video && !dazuschaltenMoeglich()) {
+            return mit + " braucht dafür HandyMod 0.18 oder neuer.";
+        }
+        return gespraech.bildMoeglich() ? null : "Der Server spart Daten: Bild geht gerade nur mit direkter Verbindung.";
+    }
+
+    public static void bildschirmTeilen(boolean an) {
+        if (an && (zustand != Zustand.VERBUNDEN || bildschirmHindernis() != null)) {
+            return;
+        }
+        if (an && !video) {
+            dazuschalten();
+            eigeneKamera = false;
+        }
+        bildschirm = an;
+        bildStellen();
+    }
+
+    /** Lässt sich in diesem Sprachanruf Bild dazuschalten? */
+    static boolean dazuschaltenMoeglich() {
+        return gespraech != null && mitKann >= 9 && Relay.serverDazuschalten();
+    }
+
+    /** Aus dem Sprachanruf wird ein Videoanruf, erst einmal mit beiden Kameras aus. */
+    private static boolean dazuschalten() {
+        if (video) {
+            return true;
+        }
+        if (!dazuschaltenMoeglich()) {
+            return false;
+        }
+        video = true;
+        videoStart();
+        eigeneKamera = false;
+        gegenueberKamera = false;
+        return true;
+    }
+
+    /** Teilt der andere gerade seinen Bildschirm (Querformat)? */
+    static boolean gegenueberBildschirm() {
+        Gespraech g = gespraech;
+        return g != null && video && gegenueberKamera && g.zeigtQuer(mit);
     }
 
     /** Front- und Rückkamera wechseln. */
@@ -314,6 +384,9 @@ public final class Anrufe {
             }
             case "video_status" -> {
                 if (rid != null && rid.equals(id) && o.has("an")) {
+                    if (o.get("an").getAsBoolean()) {
+                        dazuschalten();
+                    }
                     gegenueberKamera = o.get("an").getAsBoolean();
                 }
             }
@@ -336,6 +409,7 @@ public final class Anrufe {
     }
 
     private static void verbinden(int kann) {
+        mitKann = kann;
         zustand = Zustand.VERBUNDEN;
         seit = System.currentTimeMillis();
         meldung = null;
@@ -375,6 +449,8 @@ public final class Anrufe {
         MessengerDaten d = Relay.daten();
         Gespraech g = new Gespraech(id, d.videoQualitaet, d.anrufDirekt, Relay.draht(id));
         gespraech = g;
+        g.serverStufe(Relay.datenStufe());
+        AnrufProtokoll.beginnen(g, false);
         g.dazu(mit, true); // anrufen kann man nur Freunde
         final String name = mit;
         ton = new AnrufTon(block -> {
@@ -417,6 +493,7 @@ public final class Anrufe {
     private static void videoStart() {
         eigeneKamera = true;
         gegenueberKamera = true;
+        bildschirm = false;
         Video.zuruecksetzen();
         if (video) {
             selfieVorher = de.ja45.handy.erweiterung.kamera.KameraLive.selfie();
@@ -462,8 +539,9 @@ public final class Anrufe {
         eintragen();
         zustand = Zustand.KEINER;
         meldung = grund;
+        bildschirm = false;
         if (gespraech != null) {
-            AnrufKamera.fuer(null);
+            AnrufKamera.fuer(null, false);
             gespraech.stopp();
             gespraech = null;
         }

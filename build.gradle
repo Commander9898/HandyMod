@@ -93,6 +93,11 @@ dependencies {
     if (System.getenv('HANDY_MIT_MCEF') != null) {
         modLocalRuntime "net.dimaskama:mcef-modern:${project.mcef_version}"
     }
+    // Nur zum Testen mit Shadern: Ordner mit Iris, Sodium, Shaderpacks (.zip) und in libs/ den eingebetteten Bibliotheken
+    if (System.getenv('HANDY_MIT_IRIS') != null) {
+        modLocalRuntime fileTree(dir: System.getenv('HANDY_MIT_IRIS'), include: '*.jar')
+        localRuntime fileTree(dir: System.getenv('HANDY_MIT_IRIS') + '/libs', include: '*.jar') // die darin eingebetteten Bibliotheken
+    }
     mcefJar "net.dimaskama:mcef-modern:${project.mcef_version}"
     compileOnly "me.friwi:jcef-api:jcef-d3de827+cef-146.0.10+g8219561+chromium-146.0.7680.179"
     compileOnly "me.friwi:jcefmaven:146.0.10"

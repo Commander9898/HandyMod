@@ -27,8 +27,10 @@ final class WebSocket implements AutoCloseable {
     private final DataInputStream ein;
     private final OutputStream aus;
     private final String adresse;
+    private final java.util.function.LongConsumer zaehler;
 
-    private WebSocket(Socket socket, DataInputStream ein, OutputStream aus, String adresse) {
+    private WebSocket(Socket socket, DataInputStream ein, OutputStream aus, String adresse, java.util.function.LongConsumer zaehler) {
+        this.zaehler = zaehler;
         this.socket = socket;
         this.ein = ein;
         this.aus = aus;
@@ -41,9 +43,9 @@ final class WebSocket implements AutoCloseable {
 
     /**
      * Liest die HTTP-Anfrage. Ist es ein WebSocket-Upgrade, kommt die Verbindung zurück; sonst wird eine kurze
-     * Statusseite geschickt und {@code null} geliefert.
+     * Statusseite geschickt und {@code null} geliefert. {@code zaehler} erfährt, wie viele Bytes rausgehen.
      */
-    static WebSocket annehmen(Socket s, String statusText) throws IOException {
+    static WebSocket annehmen(Socket s, String statusText, java.util.function.LongConsumer zaehler) throws IOException {
         s.setSoTimeout(15_000);
         s.setTcpNoDelay(true); // Ton und Bild nicht sammeln, sondern sofort schicken
         InputStream roh = new BufferedInputStream(s.getInputStream());
@@ -85,7 +87,7 @@ final class WebSocket implements AutoCloseable {
                 + annahme + "\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
         aus.flush();
         s.setSoTimeout(120_000); // der Client pingt alle 30 s
-        return new WebSocket(s, new DataInputStream(roh), aus, adresse);
+        return new WebSocket(s, new DataInputStream(roh), aus, adresse, zaehler);
     }
 
     private static String zeile(InputStream in) throws IOException {
@@ -202,6 +204,7 @@ final class WebSocket implements AutoCloseable {
         }
         // In einem Rutsch, sonst werden aus einer kleinen Nachricht zwei Netzwerkpakete
         k.write(nutz);
+        zaehler.accept(k.size());
         k.writeTo(aus);
         aus.flush();
     }

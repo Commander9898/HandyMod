@@ -249,4 +249,18 @@ class SupabaseLagerTest {
         server.stop(0);
         assertThrows(IOException.class, l::messengerLaden, "nicht erreichbar ist etwas anderes als „gibt es nicht“");
     }
+
+    /** Datenzähler liegt neben der Messenger-Sicherung; Hochgeladenes zählt selbst mit. */
+    @Test
+    void datenverbrauchWirdAbgelegtUndGezaehlt() throws Exception {
+        SupabaseLager l = new SupabaseLager(url(), "sb_secret_x");
+        long[] bytes = {0};
+        l.zaehler(n -> bytes[0] += n);
+        assertNull(l.verbrauchLaden());
+        String json = "{\"monat\":\"2026-12\",\"bytes\":123456789}";
+        l.verbrauchSpeichern(json);
+        assertEquals(json, l.verbrauchLaden());
+        assertNull(l.messengerLaden(), "getrennt von der Messenger-Sicherung");
+        assertTrue(bytes[0] >= json.length() + 4 * 400, "gezählt: " + bytes[0]);
+    }
 }

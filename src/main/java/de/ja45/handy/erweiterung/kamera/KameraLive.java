@@ -81,16 +81,27 @@ public final class KameraLive {
             zoom = 1f; // Kamera neu geöffnet (auch beim Videoanruf): ohne alten Zoom anfangen
             SelfieWinkel.zuruecksetzen();
         }
-        sichtbarBis = jetzt + 250;
+        sichtbarBis = jetzt + frist();
         seitenverhaeltnis = Math.max(0.3f, Math.min(3f, verhaeltnis));
     }
 
     /** Ein laufender Videoanruf braucht {@code fps} Bilder pro Sekunde. */
     static void anruf(int fps) {
         if (fps > 0) {
-            anrufBis = System.currentTimeMillis() + 250;
+            anrufBis = System.currentTimeMillis() + frist();
             anrufFps = fps;
         }
+    }
+
+    private static long letzteWelt;
+    private static long bildDauer;
+
+    /**
+     * So lange (ms) bleibt die Kamera wach, ohne dass jemand nach ihr fragt. Gefragt wird einmal je Bild; läuft Minecraft sehr
+     * langsam (starke Shader), sind 250 ms zu kurz und die Kamera startete nie.
+     */
+    private static long frist() {
+        return Math.max(250, Math.min(3000, bildDauer * 3));
     }
 
     /** Nummer des letzten Kamerabilds (zählt mit jedem neuen Bild hoch). */
@@ -209,6 +220,9 @@ public final class KameraLive {
     // ------------------------------------------------------------------ vom Mixin um renderLevel herum
 
     public static void vorWelt() {
+        long welt = System.nanoTime() / 1_000_000;
+        bildDauer = letzteWelt == 0 ? 0 : welt - letzteWelt;
+        letzteWelt = welt;
         AnrufKamera.vorBild();
         if (selfieBild) {
             // renderLevel lief im letzten Bild nicht (z. B. kein Level) – Kamera zurückstellen

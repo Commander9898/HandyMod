@@ -128,6 +128,13 @@ public final class Strecke {
     private volatile int meinWunsch = 5;
     private volatile int seinWunsch = 5;
     private volatile int letzterVerlust;
+    /** Mehr Bild als das (kbit/s) verträgt der Server gerade nicht, siehe {@link #serverGrenze}. */
+    private volatile int serverGrenze = Integer.MAX_VALUE;
+
+    // Fürs Protokoll
+    private final Set<Integer> stunPorts = Collections.synchronizedSet(new LinkedHashSet<>());
+    private volatile int pings;
+    private volatile int pongs;
     /** Kommen Bild und Ton des anderen gerade über den Server? */
     private volatile boolean kamUeberServer = true;
 
@@ -290,7 +297,43 @@ public final class Strecke {
 
     /** Erlaubte Datenrate fürs Video in kbit/s. */
     public int kbit() {
-        return rate.kbit();
+        Rate r = rate;
+        return r == rateServer ? Math.min(r.kbit(), serverGrenze) : r.kbit();
+    }
+
+    /** Der Server muss Daten sparen: höchstens so viel Bild (kbit/s) über ihn schicken. */
+    public void serverGrenze(int kbit) {
+        serverGrenze = kbit;
+    }
+
+    /** Wie es um die Direktverbindung steht, ohne Adressen zu verraten. */
+    public String diagnose() {
+        if (socket == null) {
+            return "Direktverbindung aus (Einstellung, kein Freund oder kein Netzwerkzugriff)";
+        }
+        int v4 = 0;
+        int v6 = 0;
+        synchronized (eigene) {
+            for (InetSocketAddress a : eigene) {
+                if (a.getAddress() instanceof Inet6Address) {
+                    v6++;
+                } else {
+                    v4++;
+                }
+            }
+        }
+        String stand = "Wege: eigene " + v4 + "×IPv4 " + v6 + "×IPv6, vom anderen " + fremde.size() + "; STUN "
+                + (stunPorts.isEmpty() ? "keine Antwort" : stunPorts.size() == 1 ? "ok" : "ok, Router wechselt den Port")
+                + "; Schlüssel " + (schluessel.bereit() ? "ja" : "nein") + "; Pings rein " + pings + ", Antworten " + pongs;
+        if (direkt()) {
+            return stand;
+        }
+        String grund = pongs > 0 ? "der direkte Weg ist abgebrochen"
+                : !schluessel.bereit() || fremde.isEmpty() ? "der andere hat keine Direktverbindung angeboten"
+                : pings > 0 ? "der andere hört mich nicht (sein Router oder seine Firewall)"
+                : stunPorts.isEmpty() && v6 == 0 ? "die eigene Adresse ist unbekannt (Firewall?)"
+                : "es kommt nichts vom anderen an (Router oder Firewall)";
+        return stand + "; nicht direkt, weil: " + grund;
     }
 
     public int wunsch() {
@@ -490,6 +533,7 @@ public final class Strecke {
     private void udp(byte[] d, int laenge, InetSocketAddress von) {
         InetSocketAddress ich = Stun.antwort(d, laenge, stunKennung);
         if (ich != null) {
+            stunPorts.add(ich.getPort());
             if (eigene.add(ich)) {
                 JsonObject o = new JsonObject();
                 o.add("wege", wege(List.of(ich)));
@@ -508,6 +552,7 @@ public final class Strecke {
         ByteBuffer b = ByteBuffer.wrap(klar, 1, klar.length - 1);
         long zeit = b.getInt();
         if (art == PING) {
+            pings++;
             fremde.add(von); // so sieht mein Router den anderen – oft die einzige Adresse, die klappt
             roh(paket(PONG, 4).putInt((int) zeit).array(), von);
             if (ziel == null) {
@@ -521,6 +566,7 @@ public final class Strecke {
             if (r < 0 || r > 3000) {
                 return;
             }
+            pongs++;
             letztesDirekt = nun; // nur ein Pong beweist, dass auch mein Weg hin funktioniert
             InetSocketAddress z = ziel;
             if (z == null || !z.equals(von) && r < zielRtt - 8) {

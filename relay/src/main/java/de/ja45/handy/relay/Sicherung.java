@@ -11,4 +11,12 @@ interface Sicherung {
     String messengerLaden() throws IOException;
 
     void messengerSpeichern(String json) throws IOException;
+
+    /** Datenverbrauch des Monats (siehe {@link Datenzaehler}) oder null, wenn es noch keinen gibt. */
+    default String verbrauchLaden() throws IOException {
+        return null;
+    }
+
+    default void verbrauchSpeichern(String json) throws IOException {
+    }
 }

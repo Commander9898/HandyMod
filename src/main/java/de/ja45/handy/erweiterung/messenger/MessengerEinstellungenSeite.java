@@ -91,6 +91,22 @@ public final class MessengerEinstellungenSeite implements Seite {
                         + "technisch deine IP-Adresse sehen. Wer nicht dein Freund ist, läuft immer über den Server."
                 : "Anrufe laufen über den Server. Deine IP-Adresse bleibt verborgen, das Bild ist dafür weniger scharf.",
                 x + 2, y, b - 4, Farben.TEXT_GRAU) + 6;
+        int p = Relay.datenProzent();
+        if (p >= 0) {
+            Bausteine.karte(z, x, y, b, 30);
+            z.text("Server-Daten", x + 8, y + 6, Farben.TEXT);
+            z.textRechts(p + " %", x + b - 8, y + 6, Farben.TEXT_GRAU);
+            Bausteine.fortschritt(z, x + 8, y + 20, b - 16, 4, Math.min(1f, p / 100f), p >= 85 ? Farben.ROT : p >= 50 ? Bausteine.ORANGE : Farben.GRUEN);
+            y += 34;
+            y = Bausteine.absatz(z, switch (Relay.datenStufe()) {
+                case 0 -> "So viel vom Monat ist verbraucht. Ab 50 % wird das Bild in Anrufen über den Server kleiner, ab 85 % geht nur noch "
+                        + "Ton. So bleibt der Chat immer an. Direkte Anrufe zählen nicht mit.";
+                case 1 -> "Über die Hälfte ist verbraucht: Anrufe über den Server haben bis zum Monatsende ein kleineres Bild. Direkte "
+                        + "Anrufe bleiben scharf.";
+                default -> "Fast alles ist verbraucht: Anrufe über den Server haben bis zum Monatsende nur Ton, damit der Chat an bleibt. "
+                        + "Direkte Anrufe haben weiter Bild.";
+            }, x + 2, y, b - 4, Farben.TEXT_GRAU) + 6;
+        }
         rolle.beenden(z, y);
     }
 

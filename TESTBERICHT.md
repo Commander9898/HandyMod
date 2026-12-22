@@ -1,9 +1,31 @@
 # Testbericht
 
-Zwei Testebenen, beide grün:
+Drei Testebenen, alle grün (Stand 0.18.0):
 
-- **73 JUnit-Tests** (`./gradlew test`) für die gesamte Logik, darunter eine Simulation eines Servers mit mehreren Clients. Hier läuft echter Nachrichtenaustausch zwischen zwei bis drei Spielern.
-- **149 Prüfungen im In-Game-Test** (`./gradlew runClientGameTest`): echter Minecraft-1.21.11-Client mit HandyMod 0.3.0 und dieser Erweiterung, Testwelt, Screenshots in `screenshots/`.
+- **196 JUnit-Tests** der Mod (`./gradlew test`, einer davon übersprungen), darunter nachgestelltes gutes und schlechtes Internet für Anrufe.
+- **59 Tests des Messenger-Servers** (`./gradlew -p relay test`).
+- **361 Prüfungen im echten Minecraft-Client** (`./gradlew runClientGameTest`, mit Relay und Browser) in einer Testwelt, mit Screenshots. Ergebnis in
+  `kompiliert/ingame-testergebnis.txt`.
+
+## Bildschirm teilen und Datenbremse (0.18.0)
+
+| Prüfung | Wo | Ergebnis |
+|---|---|---|
+| Querformat im laufenden Gespräch und zurück; Protokoll ohne Namen und Adressen | JUnit `GespraechTest` | ✅ |
+| Datenbremse: Stufe 1 bleibt unter 330 kbit/s, Stufe 2 schickt kein Bild über den Server, direkt geht es weiter | JUnit `GespraechTest` | ✅ |
+| Handy beim Zuschauer zu: nur kleines Bild, beim Öffnen gleich wieder groß | JUnit `GespraechTest` | ✅ |
+| Zähler: übersteht einen Neustart, beginnt im neuen Monat bei 0, überschreibt bei nicht erreichbarer Ablage nichts | Relay-Test `RelayProtokoll9Test` | ✅ |
+| Kamera im Sprachanruf dazuschalten; alte Mods bekommen davon nichts mit | Relay-Test `RelayProtokoll9Test` | ✅ |
+| Teilen mit Rückfrage, im Handy und groß im Spiel, mit Inventar, mit geschlossenem Handy, Stopp auf dem Sperrbildschirm | In-Game `schirm18_01`–`05b` | ✅ |
+| Aus dem Sprachanruf heraus und im Gruppenanruf | In-Game `schirm18_08`–`13` | ✅ |
+| Freund teilt, während das Handy zu ist: Mitteilung, dann groß neben dem schräg gehaltenen Handy und klein in der Ecke | In-Game `werbung_*` (nur mit `HANDY_NUR_WERBUNG`) | ✅ |
+| Iris 1.10.8 mit Sodium 0.8.14: Selfie, Zoom, Rückkamera, Arm, F5-Ansicht, Videoanruf und Bildschirm teilen mit „Miniature“ und „MakeUp Ultra Fast“; Selfie und Zoom mit „Complementary Reimagined“ (für einen Anruf rechnet die Testumgebung dort zu langsam) | In-Game `shader_*` (nur mit `HANDY_MIT_IRIS`) | ✅ |
+
+Mit Shadern, die Kanten über mehrere Bilder glätten, wird das Spielbild bei laufender Selfie-Kamera stellenweise minimal
+unruhiger. Geisterbilder gibt es nicht.
+
+Nicht getestet: zwei echte PCs hinter echten Routern, 60 Bilder pro Sekunde auf einer echten Grafikkarte und der Zähler im echten
+Supabase-Projekt.
 
 ## Bessere Anrufe (0.17.0)
 
@@ -28,7 +50,7 @@ rechnet Minecraft in Software mit rund 10 Bildern pro Sekunde).
 | Messenger-Kamera mit Krone und Videoanruf mit eigenem Bild | In-Game `arm_09`, `snap_19b`, `snap_19c` | ✅ |
 | F5-Ansicht: Figur hält das Handy, Bildschirm nicht gespiegelt; Handy zu = Arm normal | In-Game `arm_10`–`13` | ✅ |
 
-Nicht getestet: mit Shadern (Iris) und mit zwei echten Minecraft-Konten.
+Nicht getestet: mit zwei echten Minecraft-Konten. Shader: siehe 0.18.0.
 
 ## Messenger, Suche und neue Spiele (0.15.0)
 

@@ -105,6 +105,13 @@ public final class AnrufListeSeite implements Seite {
             y = Bausteine.absatz(z, nurVerpasste ? "Keine verpassten Anrufe." : "Noch keine Anrufe. Ruf jemanden an: im Chat oben auf das "
                     + "Telefon oder die Kamera tippen.", x + 4, y + 6, b - 8, Farben.TEXT_GRAU);
         }
+        if (AnrufProtokoll.da() && !nurVerpasste) {
+            Bausteine.karte(z, x, y, b, 28);
+            z.text(z.gekuerzt("Lief der Anruf schlecht?", b - 12), x + 8, y + 5, Farben.TEXT);
+            z.text(AnrufProtokoll.knopf(), x + 8, y + 16, Farben.BLAU);
+            rolle.klickbar(z, x, y, b, 28, AnrufProtokoll::kopieren);
+            y += 31;
+        }
         for (Eintrag e : l) {
             int h = 28;
             if (rolle.sichtbar(y, h)) {

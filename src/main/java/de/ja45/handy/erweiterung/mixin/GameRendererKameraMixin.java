@@ -90,6 +90,12 @@ public abstract class GameRendererKameraMixin {
         }
     }
 
+    /** Alles gezeichnet, auch Anzeigen und Inventar: für „Bildschirm teilen“. */
+    @Inject(method = "render", at = @At("RETURN"))
+    private void handyErweiterung$bildFertig(DeltaTracker zeit, boolean welt, CallbackInfo ci) {
+        de.ja45.handy.erweiterung.kamera.AnrufKamera.bildFertig();
+    }
+
     @Inject(method = "renderLevel", at = @At("HEAD"))
     private void handyErweiterung$weltBeginn(DeltaTracker zeit, CallbackInfo ci) {
         SelbstArm.weltBeginn();

@@ -16,6 +16,13 @@ public final class Neuigkeiten {
 
     /** Neueste zuerst. */
     public static final List<Ausgabe> ALLE = List.of(
+            new Ausgabe("0.18.0", "Bildschirm teilen", List.of(
+                    new Punkt("app_messenger", "Bildschirm teilen", "Im Anruf auf „Teilen“ tippen: Deine Freunde sehen, was du in Minecraft siehst."),
+                    new Punkt("app_messenger", "Groß zuschauen", "Teilt ein Freund, zeig seinen Bildschirm groß im Spiel, auch mit geschlossenem Handy."),
+                    new Punkt("app_kamera", "Kamera mit Shadern", "Bei wenigen Bildern pro Sekunde blieb der Sucher schwarz. Das ist behoben."),
+                    new Punkt("app_messenger", "Kamera dazuschalten", "Aus einem Sprachanruf wird mit einem Tipp ein Videoanruf."),
+                    new Punkt("app_messenger", "Chat bleibt an", "Anrufe über den Server sparen Daten, bevor das Monats-Kontingent leer ist."),
+                    new Punkt("app_messenger", "Ruckelt es?", "In der Anrufliste kannst du ein Protokoll kopieren, das zeigt, woran es lag."))),
             new Ausgabe("0.17.0", "Bessere Anrufe", List.of(
                     new Punkt("app_messenger", "Scharfe Videoanrufe", "Bis 720×1280 Pixel und 60 Bilder pro Sekunde statt 270×480 mit 15."),
                     new Punkt("app_messenger", "Direkt verbunden", "Anrufe mit Freunden laufen von PC zu PC. Abschalten: Messenger-Einstellungen."),

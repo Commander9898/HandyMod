@@ -63,14 +63,21 @@ public final class AnrufSeite implements Seite {
             }
             case WAEHLT -> knopf(z, mitte, by, 0xFFFF3B30, "Auflegen", Anrufe::auflegen);
             case VERBUNDEN -> {
-                knopf(z, z.x + z.b / 4, by, Anrufe.stumm() ? 0xFFFFFFFF : 0x50FFFFFF, Anrufe.stumm() ? "Stumm an" : "Stumm",
+                boolean dazu = Anrufe.dazuschaltenMoeglich();
+                int sp = z.b / (dazu ? 8 : 4);
+                knopf(z, z.x + sp, by, Anrufe.stumm() ? 0xFFFFFFFF : 0x50FFFFFF, Anrufe.stumm() ? "Stumm an" : "Stumm",
                         Anrufe::stummUmschalten);
-                knopf(z, z.x + 3 * z.b / 4, by, 0xFFFF3B30, "Auflegen", Anrufe::auflegen);
+                if (dazu) {
+                    knopf(z, z.x + 3 * sp, by, 0x50FFFFFF, "Kamera", Anrufe::kameraUmschalten);
+                    knopf(z, z.x + 5 * sp, by, 0x50FFFFFF, "Teilen", () -> teilen.fragen(Anrufe.bildschirmHindernis()));
+                }
+                knopf(z, z.x + z.b - sp, by, 0xFFFF3B30, "Auflegen", Anrufe::auflegen);
                 // Pegel
                 float pi = Anrufe.pegelIch();
                 z.rund(z.x + 20, by - 26, z.b - 40, 3, 1.5f, 0x40FFFFFF);
                 z.rund(z.x + 20, by - 26, (z.b - 40) * Math.min(1f, pi), 3, 1.5f, 0xFF30D158);
                 z.textKleinMitte("Mikrofon", mitte, by - 20, 0.7f, 0x90FFFFFF);
+                teilen.zeichnen(z, by - 6, mit, () -> Anrufe.bildschirmTeilen(true));
             }
             default -> {
                 if (endeGesehen == 0) {
@@ -97,7 +104,7 @@ public final class AnrufSeite implements Seite {
             // Groß: der andere – oder, nach Antippen des kleinen Bildes, du selbst (wie bei WhatsApp/FaceTime)
             if (getauscht) {
                 eigeneFlaeche(z, z.x, z.y, z.b, z.h, true);
-                if (Anrufe.eigeneKamera()) {
+                if (Anrufe.eigeneKamera() && !Anrufe.bildschirm()) {
                     int unter = Math.round(Math.max(36, z.b / 4) / Video.VERHAELTNIS); // unter dem kleinen Bild
                     de.ja45.handy.erweiterung.kamera.SelfieWinkel.ziehen(z, z.x, z.y + 26 + unter, z.b, z.h - 96 - unter);
                 }
@@ -125,13 +132,22 @@ public final class AnrufSeite implements Seite {
             // Knöpfe unten
             int by = z.y + z.h - 58;
             z.rund(z.x + 4, by - 6, z.b - 8, 50, 14f, 0x90000000);
-            int w = (z.b - 8) / 4;
+            int w = (z.b - 8) / 5;
             int x0 = z.x + 4 + w / 2;
+            boolean schirm = Anrufe.bildschirm();
+            boolean kamera = Anrufe.eigeneKamera() && !schirm;
             kleinerKnopf(z, x0, by, Anrufe.stumm() ? 0xFFFFFFFF : 0x50FFFFFF, Anrufe.stumm() ? "Stumm an" : "Stumm", Anrufe::stummUmschalten);
-            kleinerKnopf(z, x0 + w, by, Anrufe.eigeneKamera() ? 0x50FFFFFF : 0xFFFFFFFF, Anrufe.eigeneKamera() ? "Kamera" : "Kamera aus",
-                    Anrufe::kameraUmschalten);
+            kleinerKnopf(z, x0 + w, by, kamera ? 0x50FFFFFF : 0xFFFFFFFF, kamera ? "Kamera" : "Kamera aus", Anrufe::kameraUmschalten);
             kleinerKnopf(z, x0 + 2 * w, by, 0x50FFFFFF, "Drehen", Anrufe::kameraDrehen);
-            kleinerKnopf(z, x0 + 3 * w, by, 0xFFFF3B30, "Auflegen", Anrufe::auflegen);
+            kleinerKnopf(z, x0 + 3 * w, by, schirm ? 0xFFFFFFFF : 0x50FFFFFF, schirm ? "Stopp" : "Teilen", () -> {
+                if (Anrufe.bildschirm()) {
+                    Anrufe.bildschirmTeilen(false);
+                } else {
+                    teilen.fragen(Anrufe.bildschirmHindernis());
+                }
+            });
+            kleinerKnopf(z, x0 + 4 * w, by, 0xFFFF3B30, "Auflegen", Anrufe::auflegen);
+            teilen.zeichnen(z, by - 6, mit, () -> Anrufe.bildschirmTeilen(true));
             String fehler = Anrufe.tonFehler();
             if (fehler != null) {
                 z.textMitte(z.gekuerzt(fehler, z.b - 12), z.x + z.b / 2, by - 18, 0xFFFF9F0A);
@@ -163,6 +179,7 @@ public final class AnrufSeite implements Seite {
         return (int) Math.ceil(h * Math.hypot(p.m10(), p.m11()) * net.minecraft.client.Minecraft.getInstance().getWindow().getGuiScale());
     }
 
+    private final TeilenFrage teilen = new TeilenFrage();
     private boolean details;
 
     /** Für Tests. */
@@ -177,7 +194,7 @@ public final class AnrufSeite implements Seite {
         }
         int fps = Anrufe.empfangFps();
         var g = Anrufe.gespraech();
-        String t = de.ja45.handy.erweiterung.messenger.leitung.Stufen.name(Anrufe.texturHoehe()) + " · " + fps + " fps";
+        String t = de.ja45.handy.erweiterung.messenger.leitung.Stufen.name(Math.max(Anrufe.texturBreite(), Anrufe.texturHoehe())) + " · " + fps + " fps";
         int b = Math.round(z.font.width(t) * 0.75f) + 18;
         int farbe = fps >= 24 ? 0xFF30D158 : fps >= 14 ? 0xFFFFD60A : 0xFFFF9F0A;
         z.rund(x, y, b, 11, 5.5f, 0x90000000);
@@ -194,7 +211,11 @@ public final class AnrufSeite implements Seite {
         } else {
             zeilen.add(g.direkt(Anrufe.mit()) ? "Direkt verbunden" : "Über den Server");
             zeilen.add("Verzögerung: " + g.rtt(Anrufe.mit()) / 2 + " ms");
-            zeilen.add("Deins: " + g.wahl().breite() + "×" + g.wahl().hoehe() + ", " + g.wahl().fps() + " fps");
+            zeilen.add("Deins: " + g.wahlB() + "×" + g.wahlH() + ", " + g.wahl().fps() + " fps");
+            if (Relay.datenStufe() > 0 && !g.direkt(Anrufe.mit())) {
+                zeilen.add("Server spart Daten (" + Relay.datenProzent() + " % weg)");
+            }
+            zeilen.add(AnrufProtokoll.knopf());
         }
         int bb = 0;
         for (String s : zeilen) {
@@ -202,7 +223,11 @@ public final class AnrufSeite implements Seite {
         }
         z.rund(x, y + 13, bb + 10, zeilen.size() * 8 + 6, 5f, 0xB0000000);
         for (int i = 0; i < zeilen.size(); i++) {
-            de.ja45.handy.erweiterung.ui.Bausteine.textSkaliert(z, zeilen.get(i), x + 5, y + 17 + i * 8, 0.65f, 0xFFE0E4EA);
+            boolean knopf = g != null && i == zeilen.size() - 1;
+            de.ja45.handy.erweiterung.ui.Bausteine.textSkaliert(z, zeilen.get(i), x + 5, y + 17 + i * 8, 0.65f, knopf ? 0xFF64B5FF : 0xFFE0E4EA);
+            if (knopf) {
+                z.klickbar(x, y + 14 + i * 8, bb + 10, 11, AnrufProtokoll::kopieren);
+            }
         }
     }
 
@@ -214,12 +239,20 @@ public final class AnrufSeite implements Seite {
     }
 
     private static void gegenueberFlaeche(Zeichner z, Freund f, String mit, int x, int y, int b, int h, boolean gross) {
-        Anrufe.gezeigt(pixel(z, h));
+        boolean quer = Anrufe.gegenueberBildschirm();
+        Anrufe.gezeigt(pixel(z, quer ? b : h));
         var tex = Anrufe.gegenueberTextur();
-        if (tex != null && Anrufe.gegenueberAktiv() && Anrufe.gegenueberKamera()) {
+        if (tex != null && quer && Anrufe.texturBreite() > Anrufe.texturHoehe()) {
+            schirm(z, tex, Anrufe.texturBreite(), Anrufe.texturHoehe(), x, y, b, h);
+            if (gross) {
+                grossKnopf(z, x + b / 2, y + (h + Math.round(b * 9 / 16f)) / 2 + 8);
+            }
+        } else if (tex != null && Anrufe.gegenueberAktiv() && Anrufe.gegenueberKamera()) {
             vollbild(z, tex, Anrufe.texturBreite(), Anrufe.texturHoehe(), x, y, b, h);
         } else if (gross) {
-            avatar(z, f, Anrufe.gegenueberKamera() ? "Verbinde Video …" : mit + " hat die Kamera aus");
+            var g = Anrufe.gespraech();
+            avatar(z, f, !Anrufe.gegenueberKamera() ? mit + " hat die Kamera aus" : g != null && Relay.datenStufe() == 2 && !g.direkt(mit)
+                    ? "Nur Ton: Server spart Daten" : "Verbinde Video …");
         } else {
             z.rechteck(x, y, b, h, 0xFF2C2C2E);
             int g = Math.min(b - 8, 22);
@@ -229,7 +262,9 @@ public final class AnrufSeite implements Seite {
     }
 
     private static void eigeneFlaeche(Zeichner z, int x, int y, int b, int h, boolean gross) {
-        if (Anrufe.eigeneKamera()) {
+        if (Anrufe.bildschirm()) {
+            geteilt(z, x, y, b, h, gross);
+        } else if (Anrufe.eigeneKamera()) {
             eigenesBild(z, x, y, b, h);
         } else {
             z.rechteck(x, y, b, h, gross ? 0xFF1C1C1E : 0xFF2C2C2E);
@@ -247,6 +282,53 @@ public final class AnrufSeite implements Seite {
         Bitmoji.kopf(z, f == null ? null : f.uuid(), f == null ? null : f.skin(), mitte - g / 2, ky, g, 0xFF2C2C2E);
         z.textKleinMitte(f == null ? Anrufe.mit() : f.name(), mitte, ky + g + 10, 1.4f, Farben.WEISS);
         z.textMitte(z.gekuerzt(text, z.b - 10), mitte, ky + g + 28, 0xFFB0B8C4);
+    }
+
+    /** Platzhalter für das eigene Bild, solange man teilt (das Bild selbst würde sich endlos wiederholen). */
+    static void geteilt(Zeichner z, int x, int y, int b, int h, boolean gross) {
+        z.rechteck(x, y, b, h, 0xFF16324F);
+        monitor(z, x + b / 2f, y + h / 2f - (gross ? 10 : 5), gross ? 30 : Math.min(18, b * 0.5f), 0xFFFFFFFF);
+        if (gross) {
+            z.textMitte("Du teilst deinen", x + b / 2, y + h / 2 + 14, Farben.WEISS);
+            z.textMitte("Bildschirm", x + b / 2, y + h / 2 + 25, Farben.WEISS);
+        } else {
+            z.textKleinMitte("Geteilt", x + b / 2, y + h / 2 + 6, 0.55f, 0xFFD0D6DE);
+        }
+    }
+
+    static void monitor(Zeichner z, float cx, float cy, float g, int farbe) {
+        float hb = g / 2;
+        float hh = g * 0.32f;
+        float d = Math.max(1f, g * 0.09f);
+        z.rund(cx - hb, cy - hh, g, d, 0.5f, farbe);
+        z.rund(cx - hb, cy + hh - d, g, d, 0.5f, farbe);
+        z.rund(cx - hb, cy - hh, d, hh * 2, 0.5f, farbe);
+        z.rund(cx + hb - d, cy - hh, d, hh * 2, 0.5f, farbe);
+        z.rund(cx - d / 2, cy + hh, d, g * 0.14f, 0f, farbe);
+        z.rund(cx - g * 0.22f, cy + hh + g * 0.12f, g * 0.44f, d, 0.5f, farbe);
+    }
+
+    /** Geteilter Bildschirm: ganz zeigen, nichts abschneiden. */
+    static void schirm(Zeichner z, net.minecraft.resources.Identifier tex, int tb, int th, int x, int y, int b, int h) {
+        z.rechteck(x, y, b, h, 0xFF000000);
+        int bb = b;
+        int bh = Math.round(b * th / (float) tb);
+        if (bh > h) {
+            bh = h;
+            bb = Math.round(h * tb / (float) th);
+        }
+        z.g.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, tex, x + (b - bb) / 2, y + (h - bh) / 2, 0, 0, bb, bh, tb, th, tb, th);
+    }
+
+    /** So viel Platz braucht {@link #grossKnopf} unter dem Bild. */
+    static final int GROSS_KNOPF = 24;
+
+    static void grossKnopf(Zeichner z, int mitte, int y) {
+        String t = SchirmGross.an() ? "Nur im Handy zeigen" : "Groß im Spiel zeigen";
+        int b = z.font.width(t) + 16;
+        z.rund(mitte - b / 2f, y, b, 16, 8f, 0xFF0A84FF);
+        z.textMitte(t, mitte, y + 4, Farben.WEISS);
+        z.klickbar(mitte - b / 2, y, b, 16, SchirmGross::umschalten);
     }
 
     /** Bild so zeichnen, dass es die Fläche ganz füllt (Ränder werden abgeschnitten). */
@@ -312,6 +394,7 @@ public final class AnrufSeite implements Seite {
         int f = farbe == 0xFFFFFFFF ? 0xFF000000 : Farben.WEISS;
         switch (text) {
             case "Auflegen" -> z.rund(cx - 6, y + 10, 12, 4, 2f, f);
+            case "Teilen", "Stopp" -> monitor(z, cx, y + 11, 13, f);
             case "Drehen" -> de.ja45.handy.erweiterung.musik.Symbole.wiederholen(z, cx, y + 12, 11, f);
             case "Kamera", "Kamera aus" -> {
                 z.rund(cx - 7, y + 8, 10, 8, 2f, f);
@@ -324,7 +407,8 @@ public final class AnrufSeite implements Seite {
             }
             default -> de.ja45.handy.erweiterung.musik.Symbole.mikrofon(z, cx, y + 12, 13, f, text.equals("Stumm an"));
         }
-        z.textKleinMitte(text, cx, y + 28, 0.65f, 0xFFD0D6DE);
+        // „Kamera aus“ zeigt schon das durchgestrichene Symbol; der lange Text stieße an den Nachbarn
+        z.textKleinMitte(text.equals("Kamera aus") ? "Kamera" : text, cx, y + 28, 0.65f, 0xFFD0D6DE);
         z.klickbar(cx - 14, y - 2, 28, 28, aktion);
     }
 
@@ -334,6 +418,11 @@ public final class AnrufSeite implements Seite {
         switch (text) {
             case "Annehmen" -> de.ja45.handy.erweiterung.musik.Symbole.telefon(z, cx, y + 14, 16, textFarbe);
             case "Ablehnen", "Auflegen" -> z.rund(cx - 7, y + 12, 14, 4, 2f, textFarbe);
+            case "Teilen" -> monitor(z, cx, y + 13, 16, textFarbe);
+            case "Kamera" -> {
+                z.rund(cx - 8, y + 9, 11, 10, 2f, textFarbe);
+                de.ja45.handy.erweiterung.musik.Symbole.dreieck(z, cx + 6, y + 14, 7f, false, textFarbe);
+            }
             default -> de.ja45.handy.erweiterung.musik.Symbole.mikrofon(z, cx, y + 14, 16, textFarbe, text.equals("Stumm an"));
         }
         z.textKleinMitte(text, cx, y + 33, 0.75f, 0xFFD0D6DE);

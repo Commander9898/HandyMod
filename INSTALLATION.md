@@ -2,31 +2,19 @@
 
 ## Für Spieler (fertige JAR)
 
-1. **Minecraft 1.21.11** mit **Fabric Loader ≥ 0.20.1** und **Fabric API**
-2. Im `mods`-Ordner die alte `handymod-0.3.0.jar` **löschen** und `kompiliert/handymod-0.3.3.jar` hineinlegen.
-   Eine separate `handymod-erweiterung-*.jar` darf **nicht** zusätzlich drin liegen, die Erweiterung steckt schon in der HandyMod.
+1. **Minecraft 1.21.11** mit **Fabric Loader ≥ 0.20.1** und **Fabric API**.
+2. Das neueste Release herunterladen: https://github.com/Commander9898/HandyMod/releases/latest. Die Datei `handymod-<version>.jar`
+   in den `mods`-Ordner legen und jede ältere `handymod-*.jar` löschen. Eine `handymod-erweiterung-*.jar` darf nicht zusätzlich
+   drin liegen, sie steckt schon in der HandyMod.
+3. Minecraft starten. `H` öffnet das Handy, mit gedrückter linker `Alt`-Taste bedienst du es mit der Maus. Weitere Apps gibt es
+   im AppStore.
 
-Danach: Handy öffnen → AppStore → gewünschte App (Block Blast, Flatterhuhn, Memory, Minesweeper, Family Link) → **Laden**.
-Installierte Apps, Family-Link-Verbindungen und Spielstände bleiben beim Update erhalten.
-
-### Server mit anderem Flüsterbefehl
-
-Standard ist `/msg`. Wenn dein Server private Nachrichten anders nennt:
-
-- in der App: *Family Link → Einstellungen → /tell, /w, /whisper, /m*
-- oder per Befehl: `/fam befehl tell`
-
-Beide Spieler sollten denselben Befehl eingestellt haben. Wichtig ist nur, dass der Befehl beim Empfänger ankommt.
+Updates kommen danach von selbst. Apps, Chats, Freunde und Spielstände bleiben erhalten.
 
 ### Gespeicherte Daten
 
-```
-.minecraft/config/handymod-erweiterung/
-├── apps.json          installierte Apps
-└── familylink.json    Verbindungen, Schlüssel, Berechtigungen, Flüsterbefehl
-```
-
-Ist eine Datei kaputt, wird sie als `*.kaputt` gesichert und durch Standardwerte ersetzt.
+Alles liegt in `.minecraft/config/handymod-erweiterung/` (Apps, Messenger, Spielstände, Wegpunkte, Einstellungen), Fotos in
+`.minecraft/config/handymod/fotos/`. Ist eine Datei kaputt, wird sie als `*.kaputt` gesichert und durch Standardwerte ersetzt.
 
 ---
 

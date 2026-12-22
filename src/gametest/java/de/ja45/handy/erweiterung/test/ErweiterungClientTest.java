@@ -180,6 +180,16 @@ public final class ErweiterungClientTest implements FabricClientGameTest {
                 bericht();
                 return;
             }
+            if (System.getenv("HANDY_MIT_IRIS") != null) {
+                shaderTest(ctx, welt);
+                bericht();
+                return;
+            }
+            if (System.getenv("HANDY_NUR_WERBUNG") != null) {
+                werbung(ctx, welt);
+                bericht();
+                return;
+            }
             if (System.getenv("HANDY_NUR_ANRUF") != null) {
                 anruf17Test(ctx, welt);
                 bericht();
@@ -1340,7 +1350,7 @@ public final class ErweiterungClientTest implements FabricClientGameTest {
             ws = java.net.http.HttpClient.newHttpClient().newWebSocketBuilder().buildAsync(java.net.URI.create(adresse), this)
                     .get(10, java.util.concurrent.TimeUnit.SECONDS);
             warte("hallo");
-            senden("{\"t\":\"login\",\"name\":\"" + name + "\",\"protokoll\":2,\"kann\":8}");
+            senden("{\"t\":\"login\",\"name\":\"" + name + "\",\"protokoll\":2,\"kann\":9}");
             warte("willkommen");
         }
 
@@ -1464,6 +1474,35 @@ public final class ErweiterungClientTest implements FabricClientGameTest {
                     }
                 }
             }, "Test-NeuesHandy");
+            t.setDaemon(true);
+            t.start();
+        }
+
+        /** Schickt ein Bild aus einer Datei (Querformat = geteilter Bildschirm) statt des Echos. */
+        void zeigen(java.nio.file.Path datei) throws java.io.IOException {
+            var img = javax.imageio.ImageIO.read(datei.toFile());
+            byte[] roh = new byte[img.getWidth() * img.getHeight() * 4];
+            for (int y = 0; y < img.getHeight(); y++) {
+                for (int x = 0; x < img.getWidth(); x++) {
+                    int v = img.getRGB(x, y);
+                    int o = ((img.getHeight() - 1 - y) * img.getWidth() + x) * 4;
+                    roh[o] = (byte) (v >> 16);
+                    roh[o + 1] = (byte) (v >> 8);
+                    roh[o + 2] = (byte) v;
+                }
+            }
+            echo = false;
+            var gespraech = g;
+            Thread t = new Thread(() -> {
+                while (g == gespraech) {
+                    gespraech.kamerabild(roh.clone(), img.getWidth(), img.getHeight(), System.nanoTime() / 1_000_000);
+                    try {
+                        Thread.sleep(100);
+                    } catch (InterruptedException e) {
+                        return;
+                    }
+                }
+            }, "Test-Zeigen");
             t.setDaemon(true);
             t.start();
         }
@@ -1623,6 +1662,7 @@ public final class ErweiterungClientTest implements FabricClientGameTest {
             ctx.takeScreenshot("anruf17_04_rueckkamera");
             finn.bildSpeichern("anruf17_bild_rueck");
             ctx.runOnClient(mc -> de.ja45.handy.erweiterung.messenger.Anrufe.kameraDrehen());
+            schirmTest(ctx, finn);
             // Direkter Weg fällt aus: der Server übernimmt
             finn.ueberServer.set(0);
             de.ja45.handy.erweiterung.messenger.leitung.Strecke.testBlockiert = true;
@@ -1641,10 +1681,33 @@ public final class ErweiterungClientTest implements FabricClientGameTest {
             });
             ctx.waitTicks(10);
             ctx.takeScreenshot("anruf17_06_einstellungen");
+            // Datenbremse: Stufe 2 = kein Bild mehr über den Server
+            ctx.runOnClient(mc -> {
+                de.ja45.handy.erweiterung.messenger.Relay.testDaten(2, 91);
+                HandyIntegration.oeffnen(new de.ja45.handy.erweiterung.messenger.AnrufSeite());
+            });
+            ctx.waitTicks(20);
+            int b2 = finn.ueberServer.get();
+            ctx.waitTicks(80);
+            ctx.takeScreenshot("schirm18_06_nur_ton");
+            pruefen("0.18 Datenbremse: kein Bild mehr über den Server (" + (finn.ueberServer.get() - b2) + ")", finn.ueberServer.get() == b2);
+            ctx.runOnClient(mc -> de.ja45.handy.erweiterung.messenger.Relay.testDaten(0, 12));
             finn.senden("{\"t\":\"anruf_ende\",\"id\":\"" + id + "\"}");
             ctx.waitTicks(15);
             pruefen("0.17 Anrufe: aufgelegt, Kamera frei", ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.messenger.Anrufe.gespraech() == null
                     && !de.ja45.handy.erweiterung.kamera.KameraLive.selfie()));
+            String protokoll = ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.messenger.AnrufProtokoll.text());
+            java.nio.file.Files.writeString(java.nio.file.Path.of("anruf-protokoll.txt"), protokoll);
+            pruefen("0.18 Protokoll: Verlauf da, ohne Namen und Adressen", protokoll.contains("direkt verbunden") && protokoll.contains("zurück auf den Server")
+                    && protokoll.contains("Bildschirm teilen an") && !protokoll.contains("Finn") && !protokoll.contains(ich) && !protokoll.contains("127.0.0"));
+            ctx.runOnClient(mc -> HandyIntegration.oeffnen(new de.ja45.handy.erweiterung.messenger.AnrufListeSeite()));
+            ctx.waitTicks(10);
+            ctx.takeScreenshot("schirm18_07_anrufliste");
+            finn.g.stopp();
+            finn.g = null;
+            de.ja45.handy.erweiterung.messenger.leitung.Strecke.testBlockiert = false;
+            sprachanrufMitSchirm(ctx, finn, ich);
+            gruppeMitSchirm(ctx, finn, ich);
         } catch (Exception e) {
             java.io.StringWriter w = new java.io.StringWriter();
             e.printStackTrace(new java.io.PrintWriter(w));
@@ -1670,6 +1733,406 @@ public final class ErweiterungClientTest implements FabricClientGameTest {
             });
             ctx.waitTicks(10);
         }
+    }
+
+    /** Bilder für die Info-Seite: ein Freund teilt seinen Bildschirm (Dorf), du schaust zu. Prüft nebenbei den Empfang fremder Bilder. */
+    private void werbung(ClientGameTestContext ctx, TestSingleplayerContext welt) {
+        NeuesHandy finn = null;
+        try {
+            relayStarten(ctx);
+            de.ja45.handy.erweiterung.messenger.leitung.Strecke.testLokal = true;
+            String ich = ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.messenger.Relay.ich());
+            ctx.getInput().resizeWindow(1920, 1080);
+            ctx.runOnClient(mc -> {
+                mc.options.guiScale().set(3);
+                mc.resizeDisplay();
+                de.ja45.handy.erweiterung.visuals.Visuals.setzenAn("watermark", false);
+                HandyMod.einstellungen().position = "rechts";
+                if (HandyMod.anzeige().offen()) {
+                    HandyMod.anzeige().umschalten();
+                }
+            });
+            var server = welt.getServer();
+            de.ja45.handy.erweiterung.messenger.ton.Ton.testMikrofon = () -> new short[960];
+            de.ja45.handy.erweiterung.messenger.ton.Ton.testLautsprecher = b -> { };
+            server.runCommand("gamerule minecraft:show_advancement_messages false");
+            server.runCommand("time set 1500");
+            server.runCommand("forceload add -40 -40 120 120");
+            ctx.waitTicks(40);
+            server.runCommand("place structure minecraft:village_plains 48 -60 48");
+            ctx.waitTicks(100);
+            server.runCommand("give @p minecraft:diamond_sword");
+            server.runCommand("give @p minecraft:bow");
+            server.runCommand("give @p minecraft:cooked_beef 32");
+            server.runCommand("give @p minecraft:torch 64");
+            server.runCommand("give @p minecraft:oak_planks 64");
+            int[][] orte = {{14, -50, 14, 48}, {90, -52, 40, 48}, {48, -51, 100, 48}, {20, -54, 60, 50}, {60, -55, 10, 50}};
+            for (int i = 0; i < orte.length; i++) {
+                server.runCommand("setblock " + orte[i][0] + " " + (orte[i][1] - 1) + " " + orte[i][2] + " minecraft:barrier");
+                server.runCommand("tp @p " + orte[i][0] + ".5 " + orte[i][1] + " " + orte[i][2] + ".5 facing " + orte[i][3] + " -58 " + orte[i][3]);
+                ctx.waitTicks(60);
+                ctx.takeScreenshot("werbung_ort" + i);
+            }
+            int ortFinn = Integer.parseInt(System.getenv().getOrDefault("HANDY_ORT_FINN", "0"));
+            int ortIch = Integer.parseInt(System.getenv().getOrDefault("HANDY_ORT_ICH", "1"));
+            server.runCommand("tp @p " + orte[ortFinn][0] + ".5 " + orte[ortFinn][1] + " " + orte[ortFinn][2] + ".5 facing " + orte[ortFinn][3] + " -58 " + orte[ortFinn][3]);
+            ctx.waitTicks(80);
+            java.nio.file.Path dorf = ctx.takeScreenshot("werbung_dorf");
+            server.runCommand("clear @p");
+            server.runCommand("give @p minecraft:iron_pickaxe");
+            server.runCommand("give @p minecraft:cobblestone 40");
+            server.runCommand("give @p minecraft:bread 9");
+            server.runCommand("tp @p " + orte[ortIch][0] + ".5 " + orte[ortIch][1] + " " + orte[ortIch][2] + ".5 facing " + orte[ortIch][3] + " -58 " + orte[ortIch][3]);
+            ctx.waitTicks(60);
+            finn = new NeuesHandy("ws://127.0.0.1:" + relayPort, "Finn");
+            finn.senden("{\"t\":\"anfrage\",\"an\":\"" + ich + "\"}");
+            ctx.waitTicks(20);
+            ctx.runOnClient(mc -> de.ja45.handy.erweiterung.messenger.Relay.annehmen("Finn"));
+            finn.warte("neuer_freund");
+            ctx.waitTicks(130); // Mitteilungen dazu sind wieder weg
+            ctx.runOnClient(mc -> {
+                mc.gui.getChat().clearMessages(true);
+                HandyMod.anzeige().umschalten();
+                HandyMod.anzeige().home();
+                HandyIntegration.oeffnen(new de.ja45.handy.erweiterung.messenger.AnrufSeite());
+                de.ja45.handy.erweiterung.messenger.Anrufe.anrufen("Finn", true);
+            });
+            String id = finn.warte("anruf").get("id").getAsString();
+            finn.senden("{\"t\":\"anruf_annehmen\",\"id\":\"" + id + "\"}");
+            finn.warte("anruf_verbunden");
+            finn.verbinden(id, ich);
+            // Handy zu, wenn Finn anfängt: es kommt eine Mitteilung
+            ctx.runOnClient(mc -> HandyMod.anzeige().umschalten());
+            ctx.waitTicks(20);
+            finn.zeigen(dorf);
+            for (int i = 0; i < 60 && !ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.messenger.Anrufe.gespraech().zeigtQuer("Finn")); i++) {
+                ctx.waitTick();
+            }
+            ctx.waitTicks(5);
+            ctx.takeScreenshot("werbung_0_mitteilung");
+            pruefen("Werbung: Mitteilung, dass Finn teilt", ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.mitteilungen.Mitteilungen.alle().stream()
+                    .anyMatch(m -> m.text().contains("Teilt den Bildschirm"))));
+            ctx.runOnClient(mc -> de.ja45.handy.erweiterung.messenger.AnrufRueckkehr.zurueck());
+            ctx.waitTicks(80);
+            ctx.takeScreenshot("werbung_1_handy");
+            pruefen("Werbung: Mitteilung führt bei geschlossenem Handy zurück in den Anruf", ctx.computeOnClient(mc -> HandyMod.anzeige().offen()
+                    && HandyMod.anzeige().aktuelle() instanceof de.ja45.handy.erweiterung.messenger.AnrufSeite));
+            pruefen("Werbung: fremder Bildschirm kommt an", ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.messenger.Anrufe.gespraech().zeigtQuer("Finn")));
+            ctx.runOnClient(mc -> de.ja45.handy.erweiterung.messenger.SchirmGross.umschalten());
+            ctx.waitTicks(80);
+            ctx.takeScreenshot("werbung_2_gross");
+            ctx.runOnClient(mc -> HandyMod.anzeige().umschalten());
+            ctx.waitTicks(60);
+            ctx.takeScreenshot("werbung_3_ecke");
+        } catch (Exception e) {
+            java.io.StringWriter w = new java.io.StringWriter();
+            e.printStackTrace(new java.io.PrintWriter(w));
+            pruefen("Werbung ohne Ausnahme (" + w.toString().lines().limit(5).toList() + ")", false);
+        } finally {
+            de.ja45.handy.erweiterung.messenger.ton.Ton.testMikrofon = null;
+            de.ja45.handy.erweiterung.messenger.ton.Ton.testLautsprecher = null;
+            if (finn != null) {
+                finn.ende();
+            }
+            de.ja45.handy.erweiterung.messenger.leitung.Strecke.testLokal = false;
+        }
+    }
+
+    private static void shader(ClientGameTestContext ctx, String pack) {
+        ctx.runOnClient(mc -> {
+            try {
+                Class<?> iris = Class.forName("net.irisshaders.iris.Iris");
+                Object config = iris.getMethod("getIrisConfig").invoke(null);
+                config.getClass().getMethod("setShaderPackName", String.class).invoke(config, pack);
+                config.getClass().getMethod("setShadersEnabled", boolean.class).invoke(config, pack != null);
+                config.getClass().getMethod("save").invoke(config);
+                iris.getMethod("reload").invoke(null);
+            } catch (ReflectiveOperationException e) {
+                e.printStackTrace();
+                throw new IllegalStateException(e.getCause() == null ? e : e.getCause());
+            }
+        });
+        ctx.waitTicks(40);
+    }
+
+    /** Kameras, Videoanruf, Arm und Bildschirm teilen mit Iris-Shadern (nur mit HANDY_MIT_IRIS=Ordner mit Iris, Sodium und Shaderpacks). */
+    private void shaderTest(ClientGameTestContext ctx, TestSingleplayerContext welt) {
+        NeuesHandy finn = null;
+        try {
+            java.nio.file.Files.createDirectories(java.nio.file.Path.of("shaderpacks"));
+            List<String> packs = new java.util.ArrayList<>();
+            try (var l = java.nio.file.Files.list(java.nio.file.Path.of(System.getenv("HANDY_MIT_IRIS")))) {
+                for (var f : l.filter(p -> p.toString().endsWith(".zip")).sorted().toList()) {
+                    java.nio.file.Files.copy(f, java.nio.file.Path.of("shaderpacks", f.getFileName().toString()),
+                            java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                    packs.add(f.getFileName().toString());
+                }
+            }
+            relayStarten(ctx);
+            de.ja45.handy.erweiterung.messenger.leitung.Strecke.testLokal = true;
+            String ich = ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.messenger.Relay.ich());
+            welt.getServer().runCommand("time set 2000");
+            welt.getServer().runCommand("summon minecraft:pig ^ ^ ^5");
+            welt.getServer().runCommand("setblock ~3 ~ ~3 minecraft:oak_log");
+            finn = new NeuesHandy("ws://127.0.0.1:" + relayPort, "Finn");
+            finn.senden("{\"t\":\"anfrage\",\"an\":\"" + ich + "\"}");
+            ctx.waitTicks(20);
+            ctx.runOnClient(mc -> de.ja45.handy.erweiterung.messenger.Relay.annehmen("Finn"));
+            finn.warte("neuer_freund");
+            packs.add(0, null); // zum Vergleich ohne Shader
+            if (System.getenv("HANDY_SHADER_KLEIN") != null) {
+                ctx.getInput().resizeWindow(854, 480); // schwere Packs rechnen hier sonst minutenlang
+                ctx.waitTicks(10);
+            }
+            for (String pack : packs) {
+                String n = pack == null ? "ohne" : pack.replaceAll("[^A-Za-z].*", "").toLowerCase(java.util.Locale.ROOT);
+                shader(ctx, pack);
+                ctx.runOnClient(mc -> {
+                    mc.setScreen(null);
+                    HandyMod.einstellungen().position = "rechts";
+                    mc.player.setYRot(40);
+                    mc.player.setXRot(4);
+                    if (HandyMod.anzeige().offen()) {
+                        HandyMod.anzeige().umschalten();
+                    }
+                });
+                ctx.waitTicks(20);
+                ctx.takeScreenshot("shader_" + n + "_1_normal");
+                // Kamera-App: Das Extrabild darf im normalen Bild keine Spuren hinterlassen (Kantenglättung über mehrere Bilder)
+                ctx.runOnClient(mc -> {
+                    HandyMod.anzeige().umschalten();
+                    HandyMod.anzeige().home();
+                    HandyIntegration.oeffnen(new de.ja45.handy.mod.ui.seiten.KameraSeite());
+                    de.ja45.handy.erweiterung.kamera.KameraLive.setzeSelfie(true);
+                });
+                ctx.waitTicks(30);
+                ctx.takeScreenshot("shader_" + n + "_1b_selfie");
+                ctx.runOnClient(mc -> {
+                    de.ja45.handy.erweiterung.kamera.KameraLive.setzeSelfie(false);
+                    de.ja45.handy.erweiterung.kamera.KameraLive.setzeZoom(8);
+                });
+                ctx.waitTicks(30);
+                ctx.takeScreenshot("shader_" + n + "_1c_zoom");
+                ctx.runOnClient(mc -> {
+                    de.ja45.handy.erweiterung.kamera.KameraLive.setzeZoom(1);
+                    HandyMod.anzeige().umschalten();
+                });
+                ctx.waitTicks(10);
+                if (ctx.computeOnClient(mc -> mc.getFps()) < 5) {
+                    ergebnisZeile("Shader " + n + ": zu langsam für einen Anruf in dieser Testumgebung");
+                    continue;
+                }
+                ctx.runOnClient(mc -> {
+                    HandyMod.anzeige().umschalten();
+                    HandyMod.anzeige().home();
+                    HandyIntegration.oeffnen(new de.ja45.handy.erweiterung.messenger.AnrufSeite());
+                    de.ja45.handy.erweiterung.messenger.Anrufe.anrufen("Finn", true);
+                });
+                String id = finn.warte("anruf").get("id").getAsString();
+                finn.senden("{\"t\":\"anruf_annehmen\",\"id\":\"" + id + "\"}");
+                finn.warte("anruf_verbunden");
+                finn.verbinden(id, ich);
+                ctx.waitTicks(60);
+                anrufMessen(ctx, finn, "Shader " + n);
+                ctx.takeScreenshot("shader_" + n + "_2_selfie");
+                finn.bildSpeichern("shader_" + n + "_bild_selfie");
+                ctx.runOnClient(mc -> de.ja45.handy.erweiterung.messenger.Anrufe.kameraDrehen());
+                ctx.waitTicks(40);
+                finn.bildSpeichern("shader_" + n + "_bild_rueck");
+                ctx.runOnClient(mc -> de.ja45.handy.erweiterung.kamera.KameraLive.setzeZoom(4));
+                ctx.waitTicks(40);
+                ctx.takeScreenshot("shader_" + n + "_3_zoom");
+                finn.bildSpeichern("shader_" + n + "_bild_zoom");
+                ctx.runOnClient(mc -> {
+                    de.ja45.handy.erweiterung.messenger.Anrufe.kameraDrehen();
+                    de.ja45.handy.erweiterung.messenger.Anrufe.bildschirmTeilen(true);
+                });
+                ctx.waitTicks(50);
+                finn.bildSpeichern("shader_" + n + "_bild_schirm");
+                pruefen("Shader " + n + ": Extrabild ohne Fehler, Bildschirm kommt an (" + finn.b + "×" + finn.h + ")",
+                        !de.ja45.handy.erweiterung.kamera.KameraLive.testExtraKaputt() && finn.b > finn.h);
+                finn.senden("{\"t\":\"anruf_ende\",\"id\":\"" + id + "\"}");
+                ctx.waitTicks(10);
+                finn.g.stopp();
+                finn.g = null;
+                finn.ein.clear();
+                ctx.runOnClient(mc -> {
+                    mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT);
+                });
+                ctx.waitTicks(20);
+                ctx.takeScreenshot("shader_" + n + "_4_f5");
+                ctx.runOnClient(mc -> mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON));
+            }
+        } catch (Exception e) {
+            java.io.StringWriter w = new java.io.StringWriter();
+            e.printStackTrace(new java.io.PrintWriter(w));
+            pruefen("Shader-Test ohne Ausnahme (" + w.toString().lines().limit(5).toList() + ")", false);
+        } finally {
+            if (finn != null) {
+                finn.ende();
+            }
+            de.ja45.handy.erweiterung.messenger.leitung.Strecke.testLokal = false;
+        }
+    }
+
+    /** Knopf in der unteren Reihe eines Videoanrufs antippen (0 = Stumm … 4 = Auflegen). */
+    private void anrufKnopf(ClientGameTestContext ctx, int nr) {
+        float f = ctx.computeOnClient(mc -> ((de.ja45.handy.erweiterung.mixin.HandyAnzeigeZugriff) (Object) HandyMod.anzeige()).handyErweiterung$faktor());
+        var l = flaechen(ctx).stream().filter(a -> Math.abs(a[2] - 28 * f) < 1 && Math.abs(a[3] - 28 * f) < 1)
+                .sorted(java.util.Comparator.comparingDouble(a -> a[0])).toList();
+        if (l.size() > nr) {
+            mausKlick(ctx, l.get(nr));
+        }
+        ctx.waitTicks(4);
+    }
+
+    /** „Teilen“ in der Rückfrage bestätigen: der zuletzt gezeichnete Knopf der Karte. */
+    private void teilenBestaetigen(ClientGameTestContext ctx) {
+        float f = ctx.computeOnClient(mc -> ((de.ja45.handy.erweiterung.mixin.HandyAnzeigeZugriff) (Object) HandyMod.anzeige()).handyErweiterung$faktor());
+        var l = flaechen(ctx).stream().filter(a -> Math.abs(a[3] - 16 * f) < 1).toList();
+        if (!l.isEmpty()) {
+            mausKlick(ctx, l.get(l.size() - 1));
+        }
+        ctx.waitTicks(4);
+    }
+
+    private void bedienen(ClientGameTestContext ctx) {
+        ctx.runOnClient(mc -> {
+            HandyMod.einstellungen().bedienen = "umschalten";
+            mc.setScreen(new de.ja45.handy.mod.ui.BedienScreen(HandyMod.anzeige()));
+        });
+        ctx.waitTicks(15);
+    }
+
+    /** 0.18: Bildschirm teilen im laufenden Videoanruf; Finn schickt zurück, was er sieht (so ist auch die Empfangsseite dran). */
+    private void schirmTest(ClientGameTestContext ctx, NeuesHandy finn) {
+        ctx.runOnClient(mc -> {
+            HandyMod.einstellungen().position = "rechts";
+            HandyIntegration.oeffnen(new de.ja45.handy.erweiterung.messenger.AnrufSeite());
+        });
+        bedienen(ctx);
+        anrufKnopf(ctx, 3);
+        ctx.takeScreenshot("schirm18_01_frage");
+        pruefen("0.18 Teilen: erst nach der Rückfrage", ctx.computeOnClient(mc -> !de.ja45.handy.erweiterung.messenger.Anrufe.bildschirm()));
+        teilenBestaetigen(ctx);
+        pruefen("0.18 Teilen: läuft", ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.messenger.Anrufe.bildschirm()));
+        ctx.waitTicks(60);
+        anrufMessen(ctx, finn, "Bildschirm");
+        ctx.takeScreenshot("schirm18_02_geteilt");
+        finn.bildSpeichern("schirm18_bild_handy");
+        pruefen("0.18 Teilen: Finn sieht Querformat (" + finn.b + "×" + finn.h + ")", finn.b * 9 == finn.h * 16);
+        ctx.runOnClient(mc -> de.ja45.handy.erweiterung.messenger.SchirmGross.umschalten());
+        ctx.waitTicks(40);
+        ctx.takeScreenshot("schirm18_03_gross");
+        ctx.runOnClient(mc -> mc.setScreen(null)); // Handy wieder schräg in der Hand
+        ctx.waitTicks(20);
+        ctx.takeScreenshot("schirm18_03b_gross_schraeg");
+        int[] gross = ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.messenger.SchirmGross.flaeche());
+        int breiteGui = ctx.computeOnClient(mc -> mc.getWindow().getGuiScaledWidth());
+        pruefen("0.18 Teilen: groß neben dem schräg gehaltenen Handy (" + java.util.Arrays.toString(gross) + " von " + breiteGui + ")",
+                gross != null && gross[2] > breiteGui * 0.4 && gross[0] + gross[2] < breiteGui * 0.68);
+        ctx.runOnClient(mc -> {
+            mc.setScreen(null);
+            HandyMod.anzeige().umschalten();
+        });
+        ctx.waitTicks(20);
+        ctx.takeScreenshot("schirm18_04_handy_zu");
+        ctx.runOnClient(mc -> {
+            de.ja45.handy.erweiterung.messenger.SchirmGross.umschalten();
+            mc.setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player));
+        });
+        ctx.waitTicks(40);
+        finn.bildSpeichern("schirm18_bild_inventar");
+        ctx.takeScreenshot("schirm18_05_inventar");
+        int vorher = finn.bilder.get();
+        ctx.waitTicks(40);
+        pruefen("0.18 Teilen: läuft mit offenem Inventar und geschlossenem Handy weiter", finn.bilder.get() > vorher + 5);
+        // Handy wieder auf: der Sperrbildschirm zeigt „Bildschirm geteilt“ mit Stopp
+        ctx.runOnClient(mc -> {
+            mc.setScreen(null);
+            HandyMod.anzeige().umschalten();
+        });
+        bedienen(ctx);
+        ctx.takeScreenshot("schirm18_05b_sperrbildschirm");
+        ctx.runOnClient(mc -> de.ja45.handy.erweiterung.messenger.AnrufRueckkehr.zurueck());
+        ctx.waitTicks(5);
+        anrufKnopf(ctx, 3);
+        ctx.waitTicks(40);
+        pruefen("0.18 Teilen: beendet, Kamera wieder im Hochformat (" + finn.b + "×" + finn.h + ")",
+                ctx.computeOnClient(mc -> !de.ja45.handy.erweiterung.messenger.Anrufe.bildschirm()) && finn.h > finn.b);
+        ctx.runOnClient(mc -> mc.setScreen(null));
+    }
+
+    /** 0.18: Aus einem Sprachanruf heraus teilen, und Finn schaltet seine Kamera dazu. */
+    private void sprachanrufMitSchirm(ClientGameTestContext ctx, NeuesHandy finn, String ich) throws Exception {
+        finn.ein.clear();
+        ctx.runOnClient(mc -> {
+            HandyMod.anzeige().home();
+            HandyIntegration.oeffnen(new de.ja45.handy.erweiterung.messenger.AnrufSeite());
+            de.ja45.handy.erweiterung.messenger.Anrufe.anrufen("Finn", false);
+        });
+        var klingelt = finn.warte("anruf");
+        String id = klingelt.get("id").getAsString();
+        finn.senden("{\"t\":\"anruf_annehmen\",\"id\":\"" + id + "\"}");
+        finn.warte("anruf_verbunden");
+        finn.verbinden(id, ich);
+        ctx.waitTicks(40);
+        ctx.takeScreenshot("schirm18_08_sprachanruf");
+        ctx.runOnClient(mc -> de.ja45.handy.erweiterung.messenger.Anrufe.bildschirmTeilen(true));
+        var status = finn.warte("video_status");
+        ctx.waitTicks(60);
+        pruefen("0.18 Sprachanruf: Bildschirm dazugeschaltet (" + finn.b + "×" + finn.h + ", " + status + ")", status != null && finn.b > finn.h
+                && ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.messenger.Anrufe.video() && !de.ja45.handy.erweiterung.messenger.Anrufe.eigeneKamera()));
+        finn.senden("{\"t\":\"video_status\",\"id\":\"" + id + "\",\"an\":true}");
+        ctx.waitTicks(20);
+        pruefen("0.18 Sprachanruf: Bild von Finn ist zu sehen", ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.messenger.Anrufe.gegenueberKamera()
+                && de.ja45.handy.erweiterung.messenger.Anrufe.gegenueberAktiv()));
+        ctx.takeScreenshot("schirm18_09_dazugeschaltet");
+        finn.senden("{\"t\":\"anruf_ende\",\"id\":\"" + id + "\"}");
+        ctx.waitTicks(15);
+        pruefen("0.18 Sprachanruf: aufgelegt, nichts wird mehr geteilt", ctx.computeOnClient(mc -> !de.ja45.handy.erweiterung.messenger.SchirmGross.teilt()
+                && !de.ja45.handy.erweiterung.kamera.KameraLive.selfie()));
+        finn.g.stopp();
+        finn.g = null;
+    }
+
+    /** 0.18: Bildschirm im Gruppenanruf. */
+    private void gruppeMitSchirm(ClientGameTestContext ctx, NeuesHandy finn, String ich) throws Exception {
+        finn.ein.clear();
+        ctx.runOnClient(mc -> de.ja45.handy.erweiterung.messenger.Relay.gruppeAnlegen("Bautrupp", List.of("Finn")));
+        ctx.waitTicks(15);
+        String gid = ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.messenger.Relay.gruppen().stream().filter(g -> g.name().equals("Bautrupp"))
+                .findFirst().orElseThrow().id());
+        ctx.runOnClient(mc -> {
+            de.ja45.handy.erweiterung.messenger.GruppenAnruf.starten(gid, true);
+            HandyMod.anzeige().home();
+            HandyIntegration.oeffnen(new de.ja45.handy.erweiterung.messenger.GruppenAnrufSeite());
+        });
+        String id = finn.warte("gruppenanruf").get("id").getAsString();
+        finn.senden("{\"t\":\"gruppenanruf_beitreten\",\"id\":\"" + id + "\"}");
+        ctx.waitTicks(10);
+        finn.verbinden(id, ich);
+        finn.senden("{\"t\":\"video_status\",\"id\":\"" + id + "\",\"an\":true}");
+        ctx.waitTicks(80);
+        ctx.takeScreenshot("schirm18_10_gruppe_kamera");
+        bedienen(ctx);
+        anrufKnopf(ctx, 3);
+        ctx.takeScreenshot("schirm18_11_gruppe_frage");
+        teilenBestaetigen(ctx);
+        ctx.waitTicks(70);
+        ctx.takeScreenshot("schirm18_12_gruppe_geteilt");
+        pruefen("0.18 Gruppe: Finn sieht deinen Bildschirm (" + finn.b + "×" + finn.h + ")", finn.b > finn.h
+                && ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.messenger.GruppenAnruf.bildschirm()));
+        ctx.runOnClient(mc -> de.ja45.handy.erweiterung.messenger.SchirmGross.umschalten());
+        ctx.waitTicks(20);
+        ctx.takeScreenshot("schirm18_13_gruppe_gross");
+        ctx.runOnClient(mc -> {
+            mc.setScreen(null);
+            de.ja45.handy.erweiterung.messenger.GruppenAnruf.verlassen();
+        });
+        ctx.waitTicks(10);
+        pruefen("0.18 Gruppe: verlassen, nichts wird mehr geteilt", ctx.computeOnClient(mc -> !de.ja45.handy.erweiterung.messenger.SchirmGross.teilt()
+                && !de.ja45.handy.erweiterung.messenger.SchirmGross.an()));
     }
 
     private void anrufMessen(ClientGameTestContext ctx, NeuesHandy finn, String was) {
@@ -2510,9 +2973,11 @@ public final class ErweiterungClientTest implements FabricClientGameTest {
                 relayPort = frei.getLocalPort();
             }
             java.nio.file.Path daten = java.nio.file.Files.createTempDirectory("relay");
-            relayProzess = new ProcessBuilder(java.nio.file.Path.of(System.getProperty("java.home"), "bin", "java").toString(), "-jar",
+            var pb = new ProcessBuilder(java.nio.file.Path.of(System.getProperty("java.home"), "bin", "java").toString(), "-jar",
                     relayJar, "--offline", "--port", String.valueOf(relayPort), "--daten", daten.toString()).redirectErrorStream(true)
-                    .redirectOutput(daten.resolve("log.txt").toFile()).start();
+                    .redirectOutput(daten.resolve("log.txt").toFile());
+            pb.environment().put("HANDY_DATEN_GB", "5"); // wie bei Render
+            relayProzess = pb.start();
             Thread.sleep(2500);
         } catch (Exception e) {
             pruefen("Relay startet (" + e + ")", false);

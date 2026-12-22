@@ -47,7 +47,7 @@ public final class Relay {
 
     public static final int PROTOKOLL = 2;
     /** Was diese Mod wirklich kann (steht getrennt, damit sich ältere Server nicht beschweren). */
-    static final int KANN = 8;
+    static final int KANN = 9;
     /** Der Server von HandyMod – ein Tipp genügt, niemand muss die Adresse abtippen. */
     public static final String STANDARD_SERVER = "wss://handymod-relay.onrender.com";
     private static volatile int serverProtokoll = 1;
@@ -309,6 +309,46 @@ public final class Relay {
     /** Kann der verbundene Server Anrufe in voller Qualität (Relay ab Protokoll 8)? */
     public static boolean serverAnrufe() {
         return serverProtokoll >= 8;
+    }
+
+    /** Kann man in einem Sprachanruf Kamera oder Bildschirm dazuschalten (Relay ab Protokoll 9)? */
+    public static boolean serverDazuschalten() {
+        return serverProtokoll >= 9;
+    }
+
+    static int serverProtokoll() {
+        return serverProtokoll;
+    }
+
+    private static volatile int datenStufe;
+    private static volatile int datenProzent = -1;
+
+    /** Wie sparsam Anrufe über den Server sein müssen: 0 = gar nicht, 1 = kleines Bild, 2 = nur Ton. */
+    public static int datenStufe() {
+        return datenStufe;
+    }
+
+    /** Verbrauchter Anteil der Server-Daten dieses Monats oder -1, wenn der Server keine Grenze hat. */
+    public static int datenProzent() {
+        return datenProzent;
+    }
+
+    /** Für Tests. */
+    public static void testDaten(int stufe, int prozent) {
+        JsonObject o = obj("daten");
+        o.addProperty("stufe", stufe);
+        o.addProperty("prozent", prozent);
+        datenStand(o);
+    }
+
+    private static void datenStand(JsonObject o) {
+        datenStufe = o.has("stufe") ? o.get("stufe").getAsInt() : 0;
+        datenProzent = o.has("prozent") ? o.get("prozent").getAsInt() : -1;
+        for (var g : new de.ja45.handy.erweiterung.messenger.leitung.Gespraech[] {Anrufe.gespraech(), GruppenAnruf.gespraech()}) {
+            if (g != null) {
+                g.serverStufe(datenStufe);
+            }
+        }
     }
 
     /** Kann der verbundene Server schon Gruppen, Sprachnachrichten und Anrufe? */
@@ -627,6 +667,8 @@ public final class Relay {
         String t = str(o, "t");
         if ("hallo".equals(t)) {
             serverProtokoll = o.has("protokoll") ? o.get("protokoll").getAsInt() : 1;
+            datenStufe = 0;
+            datenProzent = -1;
             boolean offline = o.has("offline") && o.get("offline").getAsBoolean();
             anmelden(h, w, str(o, "serverId"), offline);
             return;
@@ -798,6 +840,7 @@ public final class Relay {
                 }
             }
             case "wiederhergestellt" -> wiederherstellung = false;
+            case "daten" -> datenStand(o);
             case "fehler" -> {
                 fehler = str(o, "text");
                 Mitteilungen.hinzufuegen("Messenger", "app_messenger", "Messenger", fehler, null);

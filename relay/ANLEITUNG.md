@@ -55,7 +55,7 @@ Neustart leer** – dafür gibt es Supabase (kostenlos):
 
 **Seit 0.15 sichert der Relay mit denselben zwei Variablen auch die Messenger-Daten** (Freundschaften, Gruppen, noch nicht
 zugestellte Nachrichten, Storys) im privaten Bild-Speicher, Datei `messenger/relay.json`: alle 20 Sekunden, wenn sich
-etwas geändert hat, und beim Herunterfahren. Nach einem Neustart bei Render ist dann alles wieder da. Ohne Supabase
+etwas geändert hat (bei vielen wartenden Bildern seltener), und beim Herunterfahren. Nach einem Neustart bei Render ist dann alles wieder da. Ohne Supabase
 stellen die Mods Freundschaften und Gruppen wie bisher aus ihrer eigenen Kopie wieder her.
 
 Gemeldete Posts: Melden drei verschiedene Spieler einen Post, wird er für alle außer dem Autor ausgeblendet.
@@ -66,10 +66,30 @@ Reaktionen, Antworten, Löschen, Standorte, Spiele und die sichere Zustellung br
 
 Anrufe in voller Qualität brauchen den Relay **ab 0.17** (Protokoll 8). Freunde verbinden sich dabei direkt; der Relay
 vermittelt nur die Adressen. Klappt das nicht (strenger Router, Firmennetz) oder hat jemand „Direkte Verbindung“ aus, läuft der
-Anruf über den Relay. Das sind bis zu 0,9 Mbit/s je Richtung, also höchstens etwa 0,8 GB pro Stunde Videoanruf. Bei Render sind im
-Gratis-Tarif zurzeit 5 GB ausgehende Daten im Monat enthalten.
+Anruf über den Relay. Das sind bis zu 0,9 Mbit/s je Richtung, also höchstens etwa 0,8 GB pro Stunde Videoanruf.
+
+Die Datenbremse (unten) sowie Kamera und Bildschirm in einem Sprachanruf brauchen den Relay **ab 0.18** (Protokoll 9).
+
 Pixelgram braucht den Relay **ab 0.14** (Protokoll 6). Gruppenchats, Sprachnachrichten und Anrufe brauchen den Relay **ab 0.6**. Ältere Relays funktionieren weiter für Chat, Snaps
 und Storys; die Mod meldet dann „Server veraltet“. Ein Anruf braucht etwa 8 KB/s pro Richtung.
+
+## Datenbremse
+
+Bei Render sind im Gratis-Tarif zurzeit 5 GB ausgehende Daten im Monat enthalten. Ohne hinterlegte Zahlungsart hält Render den
+Dienst danach bis zum Monatsende an, dann geht auch kein Chat mehr. Der Relay zählt deshalb mit:
+
+| Verbraucht | Anrufe über den Server | Direkte Anrufe, Chat |
+|---|---|---|
+| unter 50 % | Bild bis 0,9 Mbit/s je Richtung | normal |
+| ab 50 % | Bild bis 0,22 Mbit/s je Richtung | normal |
+| ab 85 % | nur Ton | normal |
+
+- `HANDY_DATEN_GB` legt die Grenze fest, z. B. `100`; `0` = keine Grenze. Ohne Angabe gelten bei Render 5 GB, auf eigenen Servern
+  keine Grenze.
+- Der Zähler beginnt jeden Monat (UTC) neu. Mit Supabase liegt er in `messenger/verbrauch.json` und übersteht Neustarts, sonst nur
+  im Datenordner.
+- Den Stand zeigen die Mod (Messenger → Einstellungen → Anrufe) und die Adresse des Relays im Browser. Gezählt wird, was der Relay
+  selbst verschickt; genau abgerechnet wird nach dem Wert im Render-Dashboard.
 
 ## Optionen
 

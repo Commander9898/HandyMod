@@ -34,8 +34,9 @@ public final class RelayServer {
      * 3: Videoanrufe (FaceTime) mit Video-Bildern. 4: Wiederherstellung. 5: Gruppenanrufe. 6: Pixelgram.
      * 7: bestätigte Zustellung, Antworten, Reaktionen, Löschen, Standort, Spiele, verpasste Anrufe.
      * 8: Bild und Ton in Anrufen als Binärpakete, Verbindungsdaten für die Direktverbindung.
+     * 9: Datenbremse (Meldung „daten“), Kamera und Bildschirm in einem Sprachanruf dazuschalten.
      */
-    static final int PROTOKOLL = 8;
+    static final int PROTOKOLL = 9;
     /** Höchstens so viele Leute gleichzeitig in einem Gruppenanruf. */
     static final int MAX_GRUPPENANRUF = 8;
     static final int MAX_VIDEO_BILD = 200_000; // Base64-Zeichen eines JPEG-Bildes
@@ -63,12 +64,17 @@ public final class RelayServer {
     private ServerSocket server;
     /** Zweite Kopie außerhalb der Festplatte (Supabase) oder null. */
     private final Sicherung sicherung;
+    private final Datenzaehler daten;
+    private int gemeldeteProzent = -1;
     /** Erst sichern, wenn der alte Stand gelesen wurde – sonst überschreibt ein leerer Server die gute Sicherung. */
     private volatile boolean sicherungErlaubt;
     private volatile boolean sicherungOffen;
     private volatile long letzteSicherung;
     private final java.util.concurrent.atomic.AtomicBoolean sichertGerade = new java.util.concurrent.atomic.AtomicBoolean();
     static final long SICHERN_ALLE_MS = 20_000;
+    /** Eine große Sicherung (viele wartende Bilder) kommt seltener dran: im Schnitt höchstens 20 kB pro Sekunde. */
+    private static final int SICHERN_BYTES_JE_MS = 20;
+    private volatile int letzteSicherungGroesse;
     private static final int MAX_SICHERUNG = 20_000_000;
 
     public RelayServer(int port, Path daten, boolean offline) throws IOException {
@@ -76,10 +82,18 @@ public final class RelayServer {
     }
 
     RelayServer(int port, Path daten, boolean offline, PixelgramLager lager) throws IOException {
+        this(port, daten, offline, lager, Datenzaehler.grenzeAusUmgebung(System.getenv("HANDY_DATEN_GB"), System.getenv("RENDER") != null));
+    }
+
+    RelayServer(int port, Path daten, boolean offline, PixelgramLager lager, long datenGrenze) throws IOException {
         this.port = port;
         this.offline = offline;
         this.speicher = new Speicher(daten);
         this.sicherung = lager instanceof Sicherung si ? si : null;
+        this.daten = new Datenzaehler(datenGrenze, daten.resolve("verbrauch.json"), sicherung, System::currentTimeMillis);
+        if (lager instanceof SupabaseLager sl) {
+            sl.zaehler(this.daten::raus);
+        }
         this.pixelgram = new Pixelgram(lager, new Pixelgram.Ausgang() {
             @Override
             public void an(String uuid, JsonObject o) {
@@ -217,6 +231,7 @@ public final class RelayServer {
             synchronized (this) {
                 json = speicher.alsJsonHoechstens(MAX_SICHERUNG);
             }
+            letzteSicherungGroesse = json.length();
             sicherung.messengerSpeichern(json);
         } catch (IOException | RuntimeException e) {
             sicherungOffen = true; // beim nächsten Mal wieder
@@ -253,6 +268,7 @@ public final class RelayServer {
         takt.shutdownNow();
         speichern();
         sichern();
+        daten.takt(true);
     }
 
     private void annehmen() {
@@ -278,9 +294,10 @@ public final class RelayServer {
                 speichern();
             }
             long jetzt = System.currentTimeMillis();
-            if (sicherungOffen && jetzt - letzteSicherung > SICHERN_ALLE_MS) {
+            if (sicherungOffen && jetzt - letzteSicherung > SICHERN_ALLE_MS + letzteSicherungGroesse / SICHERN_BYTES_JE_MS) {
                 Thread.ofVirtual().start(this::sichern);
             }
+            datenTakt();
             for (Anruf a : new ArrayList<>(anrufe.values())) {
                 if (!a.aktiv && jetzt - a.start > KLINGELN_MS) {
                     anrufEnde(a.id, "keine_antwort");
@@ -290,6 +307,46 @@ public final class RelayServer {
         } catch (Exception e) {
             System.err.println("[Relay] Takt: " + e);
         }
+    }
+
+    private final java.util.concurrent.atomic.AtomicBoolean zaehltGerade = new java.util.concurrent.atomic.AtomicBoolean();
+
+    void datenTakt() {
+        if (!daten.begrenzt()) {
+            return;
+        }
+        if (zaehltGerade.compareAndSet(false, true)) {
+            Thread.ofVirtual().start(() -> {
+                try {
+                    daten.takt(false);
+                } finally {
+                    zaehltGerade.set(false);
+                }
+            });
+        }
+        int p = daten.prozent();
+        if (p != gemeldeteProzent) {
+            gemeldeteProzent = p;
+            JsonObject o = datenStand();
+            for (Sitzung s : online.values()) {
+                if (s.kann >= 9) {
+                    s.senden(o);
+                }
+            }
+        }
+    }
+
+    /** Wie viel vom Monats-Kontingent weg ist und wie sparsam Anrufe über den Server deshalb sein müssen. */
+    private JsonObject datenStand() {
+        JsonObject o = obj("daten");
+        o.addProperty("stufe", daten.stufe());
+        o.addProperty("prozent", daten.prozent());
+        return o;
+    }
+
+    /** Für Tests. */
+    Datenzaehler daten() {
+        return daten;
     }
 
     // ------------------------------------------------------------------ Sitzung
@@ -438,14 +495,18 @@ public final class RelayServer {
         long videoFenster;
         int videoAnzahl;
 
-        /** Video-Bilder: höchstens 25 pro Sekunde. */
+        /** Video-Bilder: höchstens 25 pro Sekunde (8, wenn die Daten knapp werden; keins, wenn sie fast weg sind). */
         boolean videoDrosseln() {
+            int stufe = daten.stufe();
+            if (stufe == Datenzaehler.NUR_TON) {
+                return true;
+            }
             long jetzt = System.currentTimeMillis();
             if (jetzt - videoFenster > 1000) {
                 videoFenster = jetzt;
                 videoAnzahl = 0;
             }
-            return ++videoAnzahl > 25;
+            return ++videoAnzahl > (stufe == Datenzaehler.SPARSAM ? 8 : 25);
         }
 
         private long bildFenster;
@@ -483,7 +544,8 @@ public final class RelayServer {
     private void verbindung(Socket socket) {
         WebSocket ws;
         try {
-            ws = WebSocket.annehmen(socket, "HandyMod-Relay läuft (Protokoll " + PROTOKOLL + "). Verbinde dich über die HandyMod.\n");
+            ws = WebSocket.annehmen(socket, "HandyMod-Relay läuft (Protokoll " + PROTOKOLL + "). Verbinde dich über die HandyMod.\n"
+                    + (daten.begrenzt() ? "Daten in diesem Monat: " + daten.prozent() + " %\n" : ""), daten::raus);
         } catch (IOException e) {
             try {
                 socket.close();
@@ -787,6 +849,9 @@ public final class RelayServer {
             w.addProperty("skin", p.skin());
         }
         s.senden(w);
+        if (s.kann >= 9 && daten.begrenzt()) {
+            s.senden(datenStand());
+        }
         freundesliste(s);
         gruppenSchicken(s.uuid);
         quittungen.forEach((id, art) -> s.senden(quittungBauen(id, art, null)));
@@ -1823,6 +1888,9 @@ public final class RelayServer {
         if (an == null || o >= d.length) {
             return;
         }
+        if (d[o] == 1 && daten.stufe() == Datenzaehler.NUR_TON) {
+            return; // Daten fast aufgebraucht: Bild nur noch auf dem direkten Weg
+        }
         byte[] name = s.name.getBytes(java.nio.charset.StandardCharsets.UTF_8);
         byte[] f = new byte[2 + name.length + d.length - o];
         f[0] = 1;
@@ -1873,11 +1941,11 @@ public final class RelayServer {
     private void videoStatus(Sitzung s, JsonObject o) {
         String id = str(o, "id");
         Anruf a = id == null ? null : anrufe.get(id);
-        if (a == null || !a.video || !o.has("an")) {
+        if (a == null || !o.has("an")) {
             return;
         }
         Sitzung anderer = a.anderer(s);
-        if (anderer == null) {
+        if (anderer == null || !a.video && anderer.kann < 9) { // Bild im Sprachanruf dazuschalten kennen alte Mods nicht
             return;
         }
         JsonObject f = obj("video_status");

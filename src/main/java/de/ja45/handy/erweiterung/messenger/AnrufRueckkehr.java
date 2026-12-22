@@ -100,7 +100,7 @@ public final class AnrufRueckkehr {
             return;
         }
         de.ja45.handy.erweiterung.mitteilungen.Zentrale.schliessen();
-        if (istAnrufSeite(a.aktuelle())) {
+        if (a.offen() && istAnrufSeite(a.aktuelle())) {
             return;
         }
         if (!a.offen()) {

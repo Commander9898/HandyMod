@@ -52,6 +52,8 @@ public final class GruppenAnruf {
     private static volatile long klingeltSeit;
     private static volatile boolean stumm;
     private static volatile boolean eigeneKamera;
+    /** Geht statt der Kamera der ganze Minecraft-Bildschirm raus? */
+    private static volatile boolean bildschirm;
     private static volatile String meldung;
     private static volatile float pegelIch;
     private static volatile List<Teilnehmer> teilnehmer = List.of();
@@ -165,7 +167,28 @@ public final class GruppenAnruf {
     }
 
     private static void kameraStellen() {
-        AnrufKamera.fuer(zustand == Zustand.VERBUNDEN && eigeneKamera ? gespraech : null);
+        AnrufKamera.fuer(zustand == Zustand.VERBUNDEN && (eigeneKamera || bildschirm) ? gespraech : null, bildschirm);
+    }
+
+    public static boolean bildschirm() {
+        return bildschirm;
+    }
+
+    /** Warum man gerade nicht teilen kann, oder null. */
+    static String bildschirmHindernis() {
+        if (gespraech == null) {
+            return "Der Messenger-Server ist dafür zu alt.";
+        }
+        return gespraech.dabei().isEmpty() ? "Es ist noch niemand dabei, der das sehen kann."
+                : gespraech.bildMoeglich() ? null : "Der Server spart Daten: Bild geht gerade nur mit direkter Verbindung.";
+    }
+
+    public static void bildschirmTeilen(boolean an) {
+        if (an && (zustand != Zustand.VERBUNDEN || bildschirmHindernis() != null)) {
+            return;
+        }
+        bildschirm = an;
+        bildStellen();
     }
 
     public static long dauerMs() {
@@ -296,15 +319,20 @@ public final class GruppenAnruf {
     }
 
     public static void kameraUmschalten() {
-        eigeneKamera = !eigeneKamera;
+        eigeneKamera = bildschirm || !eigeneKamera; // während der Bildschirm läuft, heißt der Knopf „zurück zur Kamera“
+        bildschirm = false;
         if (eigeneKamera) {
             Video.zuruecksetzen();
         }
+        bildStellen();
+    }
+
+    private static void bildStellen() {
         kameraStellen();
         if (zustand == Zustand.VERBUNDEN) {
             JsonObject o = Relay.obj("video_status");
             o.addProperty("id", id);
-            o.addProperty("an", eigeneKamera);
+            o.addProperty("an", eigeneKamera || bildschirm);
             Relay.senden(o);
         }
     }
@@ -315,6 +343,7 @@ public final class GruppenAnruf {
         gruppenName = name;
         video = istVideo;
         eigeneKamera = kamera;
+        bildschirm = false;
         stumm = false;
         meldung = null;
         teilnehmer = List.of();
@@ -339,6 +368,8 @@ public final class GruppenAnruf {
         kodierer = new Adpcm();
         Gespraech g = new Gespraech(id, d.videoQualitaet, d.anrufDirekt, Relay.draht(id));
         gespraech = g;
+        g.serverStufe(Relay.datenStufe());
+        AnrufProtokoll.beginnen(g, true);
         final String rid = id;
         final short[] alt = new short[TonPuffer.BLOCK * 3];
         final int[] n = new int[1];
@@ -471,6 +502,7 @@ public final class GruppenAnruf {
         boolean warVideo = video || eigeneKamera;
         zustand = Zustand.KEINER;
         meldung = grund;
+        bildschirm = false;
         if (aufnahme != null) {
             aufnahme.stopp();
             aufnahme = null;
@@ -480,7 +512,7 @@ public final class GruppenAnruf {
             wiedergabe = null;
         }
         if (gespraech != null) {
-            AnrufKamera.fuer(null);
+            AnrufKamera.fuer(null, false);
             gespraech.stopp();
             gespraech = null;
         }
@@ -510,7 +542,7 @@ public final class GruppenAnruf {
 
     /** Jedes Bild, solange der Gruppenanruf zu sehen ist: eigenes Kamerabild schicken. */
     public static void videoTick() {
-        if (zustand != Zustand.VERBUNDEN || !eigeneKamera || gespraech != null && !alteDabei()) {
+        if (zustand != Zustand.VERBUNDEN || !eigeneKamera || bildschirm || gespraech != null && !alteDabei()) {
             return;
         }
         // Mehr Leute = kleinere Bilder, damit es für alle flüssig bleibt

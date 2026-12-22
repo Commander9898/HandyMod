@@ -37,6 +37,7 @@ public final class Gespraech {
 
     private final class Partner {
         final String name;
+        final int nr;
         final Strecke strecke;
         final TonPuffer ton;
         final BildPuffer bilder = new BildPuffer();
@@ -45,6 +46,16 @@ public final class Gespraech {
         volatile boolean ueberfordert;
         volatile long ueberfordertBis;
         volatile int wunsch = 5;
+        /** Wann das Bild zuletzt zu sehen war (0 = noch nie). */
+        volatile long gezeigtZeit;
+        /** Wann es zuletzt in der Größe {@link #wunsch} zu sehen war. */
+        volatile long gezeigtGross;
+        long gemessen;
+        long empfangenVorher;
+        long gesendetVorher;
+        long bilderVorher;
+        Boolean warDirekt;
+        String diagnose;
         volatile int breite;
         volatile int hoehe;
         double dekMs;
@@ -53,6 +64,7 @@ public final class Gespraech {
         Partner(String name, boolean direkt) {
             this.name = name;
             ton = new TonPuffer(direkt ? 3 : 5);
+            nr = ++partnerNr;
             strecke = new Strecke(id, direkt, Stufen.max(modus, true), Stufen.max(modus, false), new Strecke.Server() {
                 @Override
                 public void signal(JsonObject d) {
@@ -97,7 +109,11 @@ public final class Gespraech {
             while (da) {
                 try {
                     Object[] o = schlange.poll(200, TimeUnit.MILLISECONDS);
+                    messen();
                     if (o == null) {
+                        if (Strecke.jetzt() >= ueberfordertBis) {
+                            strecke.meinWunsch(wunschJetzt());
+                        }
                         continue;
                     }
                     long t0 = System.nanoTime();
@@ -119,9 +135,9 @@ public final class Gespraech {
                     if (dekMs > 1000.0 / fps * 0.85) {
                         ueberfordertBis = Strecke.jetzt() + 10_000;
                     }
-                    int w = wunsch;
+                    int w = wunschJetzt();
                     if (Strecke.jetzt() < ueberfordertBis) {
-                        w = Math.min(w, Math.max(2, stufeVon(hoehe) - (ueberfordert ? 0 : 1)));
+                        w = Math.min(w, Math.max(2, stufeVon(Math.max(breite, hoehe)) - (ueberfordert ? 0 : 1)));
                         ueberfordert = true;
                     } else {
                         ueberfordert = false;
@@ -135,7 +151,50 @@ public final class Gespraech {
             }
         }
 
+        /** Sieht gerade niemand hin (Handy zu), reicht das kleinste Bild – das spart Daten und Rechenzeit auf beiden Seiten. */
+        private int wunschJetzt() {
+            return gezeigtZeit != 0 && Strecke.jetzt() - gezeigtZeit > 3000 ? 1 : wunsch;
+        }
+
+        /** Ab und zu aufschreiben, wie es läuft. */
+        private void messen() {
+            long jetzt = Strecke.jetzt();
+            boolean d = strecke.direkt();
+            if (warDirekt == null || warDirekt != d) {
+                diagnose = strecke.diagnose();
+                protokoll.zeile("Partner " + nr + ": " + (d ? "jetzt direkt verbunden" : warDirekt == null ? "beginnt über den Server"
+                        : "zurück auf den Server") + " | " + diagnose);
+                warDirekt = d;
+            }
+            if (gemessen == 0) {
+                gemessen = jetzt;
+                return;
+            }
+            long dt = jetzt - gemessen;
+            if (dt < protokoll.abstand()) {
+                return;
+            }
+            gemessen = jetzt;
+            long rein = strecke.empfangen();
+            long raus = strecke.gesendet();
+            long bilder = bilderGesendet;
+            protokoll.zeile(String.format(Locale.ROOT, "Partner %d: %s, %d ms | raus %dx%d %.0f fps %d kbit/s (erlaubt %d, Verlust %d %%) | "
+                            + "rein %dx%d %d fps %d kbit/s | kodieren %.0f ms, dekodieren %.0f ms | Minecraft %d fps, Vollbilder %d, ausgelassen %d",
+                    nr, d ? "direkt" : "Server", strecke.rtt(), wahlB(), wahlH(), (bilder - bilderVorher) * 1000.0 / dt,
+                    (raus - gesendetVorher) * 8 / dt, strecke.kbit(), strecke.verlust(), breite, hoehe, this.bilder.fps(), (rein - empfangenVorher) * 8 / dt,
+                    msJeMio * wahl.breite() * wahl.hoehe() / 1e6, dekMs, spielFps, vollbilder, bilderVerworfen));
+            String neu = d ? null : strecke.diagnose();
+            if (neu != null && !neu.equals(diagnose)) {
+                protokoll.zeile("Partner " + nr + ": " + neu);
+                diagnose = neu;
+            }
+            empfangenVorher = rein;
+            gesendetVorher = raus;
+            bilderVorher = bilder;
+        }
+
         void stopp() {
+            protokoll.zeile("Partner " + nr + ": Ende | " + strecke.diagnose());
             da = false;
             strecke.stopp();
         }
@@ -150,6 +209,15 @@ public final class Gespraech {
         return 5;
     }
 
+    /** Mehr Bild (kbit/s) geht nicht über den Server, wenn er Daten sparen muss. */
+    public static final int SPARSAM_KBIT = 220;
+
+    private final Protokoll protokoll = new Protokoll();
+    private int partnerNr;
+    /** Datenbremse des Servers: 0 = keine, 1 = sparsames Bild, 2 = nur Ton (siehe Datenzaehler im Relay). */
+    private volatile int serverStufe;
+    private volatile boolean quer;
+    private int letzterWunsch = 5;
     private final String id;
     private final Draht draht;
     private volatile int modus;
@@ -207,6 +275,7 @@ public final class Gespraech {
         }
         Partner p = new Partner(name, direkt && direktErlaubt);
         partner.put(k(name), p);
+        p.strecke.serverGrenze(serverStufe > 0 ? SPARSAM_KBIT : Integer.MAX_VALUE);
         p.strecke.start();
         vollbildNoetig = true;
         List<JsonObject> l = frueh.remove(k(name));
@@ -269,7 +338,56 @@ public final class Gespraech {
 
     /** Wie viele Kamerabilder pro Sekunde gerade gebraucht werden. */
     public int kameraFps() {
-        return partner.isEmpty() ? 0 : wahl.fps();
+        return bildMoeglich() ? wahl.fps() : 0;
+    }
+
+    /** Kann gerade überhaupt jemand mein Bild bekommen? */
+    public boolean bildMoeglich() {
+        if (serverStufe < 2) {
+            return !partner.isEmpty();
+        }
+        for (Partner p : partner.values()) {
+            if (p.strecke.direkt()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Der Server sagt, wie sparsam Anrufe über ihn sein müssen. */
+    public void serverStufe(int stufe) {
+        if (stufe == serverStufe) {
+            return;
+        }
+        serverStufe = stufe;
+        protokoll.zeile("Datenbremse des Servers: Stufe " + stufe);
+        partner.values().forEach(p -> p.strecke.serverGrenze(stufe > 0 ? SPARSAM_KBIT : Integer.MAX_VALUE));
+        vollbildNoetig = true;
+    }
+
+    /** Ab jetzt im Querformat (Bildschirm teilen) oder wieder im Hochformat (Kamera). */
+    public void quer(boolean an) {
+        if (quer != an) {
+            quer = an;
+            protokoll.zeile(an ? "Bildschirm teilen an" : "Bildschirm teilen aus");
+        }
+    }
+
+    public boolean quer() {
+        return quer;
+    }
+
+    /** Größe, in der das nächste Bild gebraucht wird. */
+    public int wahlB() {
+        return quer ? wahl.hoehe() : wahl.breite();
+    }
+
+    public int wahlH() {
+        return quer ? wahl.breite() : wahl.hoehe();
+    }
+
+    public Protokoll protokoll() {
+        return protokoll;
     }
 
     public Stufen.Wahl wahl() {
@@ -300,21 +418,21 @@ public final class Gespraech {
             rohZeit = zeit;
             rohNeu = true;
             if (!passend(b, h)) {
-                quelleB = b;
+                quelleB = Math.min(b, h);
             }
             kameraSchloss.notifyAll();
             return alt;
         }
     }
 
-    /** Echte Breite der Kamera in Pixeln, wenn die Bilder schon auf {@link #wahl()} verkleinert ankommen. */
+    /** Echte Breite der Kamera (kurze Seite) in Pixeln, wenn die Bilder schon auf {@link #wahl()} verkleinert ankommen. */
     public void quelle(int breite) {
         quelleB = breite;
     }
 
     private static boolean passend(int b, int h) {
         for (int[] g : Stufen.GROESSE) {
-            if (g[0] == b && g[1] == h) {
+            if (g[0] == b && g[1] == h || g[0] == h && g[1] == b) {
                 return true;
             }
         }
@@ -356,8 +474,10 @@ public final class Gespraech {
                     if (p.strecke.direkt()) {
                         direkte.add(p);
                         stau |= p.strecke.stau();
-                    } else {
+                    } else if (serverStufe < 2) {
                         andere.add(p);
+                    } else {
+                        continue; // Server hat fast keine Daten mehr: Bild nur auf dem direkten Weg
                     }
                     kbit = Math.min(kbit, p.strecke.kbit());
                     wunsch = Math.max(wunsch, p.strecke.wunsch());
@@ -374,12 +494,15 @@ public final class Gespraech {
                     continue;
                 }
                 Stufen.Wahl w = waehlen(kbit, wunsch);
+                if (w.stufe() == 1) {
+                    kbit = Math.min(kbit, 250); // mehr sieht man bei so kleinen Bildern nicht
+                }
                 boolean voll = vollbildNoetig;
                 vollbildNoetig = false;
                 long t0 = System.nanoTime();
                 boolean schon = passend(b, h); // neue Größe gilt dann ab der nächsten Aufnahme
-                int zb = schon ? b : w.breite();
-                int zh = schon ? h : w.hoehe();
+                int zb = schon ? b : b > h ? w.hoehe() : w.breite();
+                int zh = schon ? h : b > h ? w.breite() : w.hoehe();
                 byte[] d = kod.bild(q, b, h, zb, zh, voll, (int) (kbit * 1000L * 0.92 / w.fps()));
                 double ms = (System.nanoTime() - t0) / 1e6 / (zb * zh / 1e6);
                 msJeMio = msJeMio == 0 ? ms * 0.5 : msJeMio * 0.95 + ms * 0.05;
@@ -416,11 +539,16 @@ public final class Gespraech {
             if (wahlHoch == 0) {
                 wahlHoch = jetzt;
             }
+            if (wunsch > letzterWunsch) {
+                wahlHoch = jetzt - 10_000; // der andere schaut jetzt wieder (größer) hin: nicht warten lassen
+            }
+            letzterWunsch = wunsch;
             if (jetzt - wahlHoch < (bilderGesendet < 60 ? 500 : 2000)) {
                 return alt;
             }
         }
         wahlHoch = 0;
+        letzterWunsch = wunsch;
         wahl = neu;
         return neu;
     }
@@ -488,12 +616,25 @@ public final class Gespraech {
         return p == null ? null : p.bilder;
     }
 
-    /** So hoch (in echten Bildschirmpixeln) wird das Bild dieses Teilnehmers gerade gezeigt. */
-    public void gezeigt(String name, int hoehe) {
+    /** So groß (lange Seite in echten Bildschirmpixeln) wird das Bild dieses Teilnehmers gerade gezeigt. */
+    public void gezeigt(String name, int laenge) {
         Partner p = partner.get(k(name));
         if (p != null) {
-            p.wunsch = Stufen.fuerHoehe(hoehe);
+            long jetzt = Strecke.jetzt();
+            int w = Stufen.fuerHoehe(laenge);
+            // Ist es zweimal zu sehen (im Handy und groß im Spiel), zählt das größere
+            if (w >= p.wunsch || jetzt - p.gezeigtGross > 500) {
+                p.wunsch = w;
+                p.gezeigtGross = jetzt;
+            }
+            p.gezeigtZeit = jetzt;
         }
+    }
+
+    /** Kommt von ihm gerade ein geteilter Bildschirm (Querformat) statt der Kamera? */
+    public boolean zeigtQuer(String name) {
+        Partner p = partner.get(k(name));
+        return p != null && p.breite > p.hoehe && p.bilder.aktiv();
     }
 
     public boolean kennt(String name) {

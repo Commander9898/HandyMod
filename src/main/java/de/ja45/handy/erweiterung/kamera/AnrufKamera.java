@@ -2,6 +2,7 @@ package de.ja45.handy.erweiterung.kamera;
 
 import com.mojang.blaze3d.buffers.GpuBuffer;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
+import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.platform.DepthTestFunction;
 import com.mojang.blaze3d.systems.RenderSystem;
@@ -26,6 +27,9 @@ public final class AnrufKamera {
     private static final int PUFFER = 4;
 
     private static RenderPipeline pipeline;
+    private static RenderPipeline schirmPipeline;
+    /** Statt der Kamera den ganzen Minecraft-Bildschirm schicken. */
+    private static boolean bildschirm;
     private static TextureTarget klein;
     private static final ArrayDeque<GpuBuffer> FREI = new ArrayDeque<>();
     private static int pufferGroesse;
@@ -40,11 +44,11 @@ public final class AnrufKamera {
     private AnrufKamera() {
     }
 
-    private static void vorbereiten() {
-        pipeline = RenderPipelines.register(RenderPipeline.builder()
-                .withLocation(HandyMod.id("pipeline/anrufbild"))
+    private static RenderPipeline vorbereiten(String name) {
+        return RenderPipelines.register(RenderPipeline.builder()
+                .withLocation(HandyMod.id("pipeline/" + name))
                 .withVertexShader("core/screenquad")
-                .withFragmentShader(HandyMod.id("core/anrufbild"))
+                .withFragmentShader(HandyMod.id("core/" + name))
                 .withSampler("InSampler")
                 .withDepthWrite(false)
                 .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
@@ -52,8 +56,15 @@ public final class AnrufKamera {
                 .build());
     }
 
-    /** Dieses Gespräch bekommt ab jetzt Kamerabilder; null = Kamera aus. */
-    public static void fuer(Gespraech g) {
+    /** Dieses Gespräch bekommt ab jetzt Bilder – von der Kamera oder vom ganzen Bildschirm; null = keine mehr. */
+    public static void fuer(Gespraech g, boolean schirm) {
+        if (g != null) {
+            g.quer(schirm);
+        }
+        if (bildschirm != schirm) {
+            bildschirm = schirm;
+            naechstes = 0;
+        }
         if (gespraech != g) {
             gespraech = g;
             naechstes = 0;
@@ -72,6 +83,10 @@ public final class AnrufKamera {
         }
         Minecraft mc = Minecraft.getInstance();
         g.spielFps(luft(mc, g));
+        if (bildschirm) {
+            g.quelle(Math.min(mc.getMainRenderTarget().height, mc.getMainRenderTarget().width * 9 / 16));
+            return;
+        }
         int hoehe = Math.round(mc.getMainRenderTarget().height * 0.92f);
         g.quelle(Math.min(mc.getMainRenderTarget().width, hoehe * 9 / 16));
         KameraLive.anruf(g.kameraFps());
@@ -106,7 +121,7 @@ public final class AnrufKamera {
     static void nachBild() {
         Gespraech g = gespraech;
         int fps = g == null ? 0 : g.kameraFps();
-        if (fps <= 0) {
+        if (fps <= 0 || bildschirm) {
             return;
         }
         TextureTarget bild = KameraLive.sucherBild();
@@ -126,27 +141,52 @@ public final class AnrufKamera {
         naechstes = Math.max(naechstes + abstand, nun - abstand / 2);
         letztesBild = nun;
         letzteNr = nr;
-        Stufen.Wahl w = g.wahl();
+        abholen(g, bild);
+    }
+
+    /**
+     * Ganz am Ende eines Bildes, wenn auch alle Anzeigen gezeichnet sind: ist der Bildschirm geteilt, geht er so raus. Ohne
+     * Welt (Hauptmenü, Serverliste mit Adressen) nicht.
+     */
+    public static void bildFertig() {
+        Gespraech g = gespraech;
+        if (g == null || !bildschirm || Minecraft.getInstance().level == null) {
+            return;
+        }
+        int fps = g.kameraFps();
+        long nun = System.nanoTime();
+        long abstand = 1_000_000_000L / Math.max(1, fps);
+        if (fps <= 0 || nun < naechstes - abstand / 8 || unterwegs >= PUFFER) {
+            return;
+        }
+        naechstes = Math.max(naechstes + abstand, nun - abstand / 2);
+        abholen(g, Minecraft.getInstance().getMainRenderTarget());
+    }
+
+    private static void abholen(Gespraech g, RenderTarget bild) {
         try {
-            holen(g, bild, w.breite(), w.hoehe());
+            holen(g, bild, g.wahlB(), g.wahlH());
         } catch (RuntimeException e) {
             HandyErweiterung.LOG.warn("[HandyErweiterung] Anruf-Kamera", e);
             gespraech = null; // nicht bei jedem Bild wieder versuchen
         }
     }
 
-    private static void holen(Gespraech g, TextureTarget quelle, int b, int h) {
+    private static void holen(Gespraech g, RenderTarget quelle, int b, int h) {
         if (klein == null) {
             klein = new TextureTarget("HandyMod Anruf", b, h, false);
         } else if (klein.width != b || klein.height != h) {
             klein.resize(b, h);
         }
-        if (pipeline == null) {
-            vorbereiten();
+        RenderPipeline p0;
+        if (bildschirm) {
+            p0 = schirmPipeline == null ? schirmPipeline = vorbereiten("anrufschirm") : schirmPipeline;
+        } else {
+            p0 = pipeline == null ? pipeline = vorbereiten("anrufbild") : pipeline;
         }
         var geraet = RenderSystem.getDevice();
         try (var pass = geraet.createCommandEncoder().createRenderPass(() -> "HandyMod Anrufbild", klein.getColorTextureView(), OptionalInt.empty())) {
-            pass.setPipeline(pipeline);
+            pass.setPipeline(p0);
             RenderSystem.bindDefaultUniforms(pass);
             pass.bindTexture("InSampler", quelle.getColorTextureView(), RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
             pass.draw(0, 3);

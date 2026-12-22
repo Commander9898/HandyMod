@@ -333,7 +333,8 @@ public final class Zentrale {
                 ? de.ja45.handy.erweiterung.messenger.AnrufSeite.zeit(de.ja45.handy.erweiterung.messenger.AnrufRueckkehr.dauerMs())
                 : de.ja45.handy.erweiterung.messenger.AnrufRueckkehr.klingelt() ? de.ja45.handy.erweiterung.messenger.AnrufRueckkehr.titel() : "…";
         int w = z.font.width(t) + 20;
-        z.rund(z.x + 4, z.y + 2, w, 11, 5.5f, 0xFF30D158);
+        // Rot, solange der eigene Bildschirm geteilt wird
+        z.rund(z.x + 4, z.y + 2, w, 11, 5.5f, de.ja45.handy.erweiterung.messenger.SchirmGross.teilt() ? 0xFFFF3B30 : 0xFF30D158);
         de.ja45.handy.erweiterung.musik.Symbole.telefon(z, z.x + 11, z.y + 7.5f, 7, 0xFFFFFFFF);
         z.text(t, z.x + 18, z.y + 4, 0xFFFFFFFF);
         z.klickbar(z.x + 2, z.y, w + 4, 14, de.ja45.handy.erweiterung.messenger.AnrufRueckkehr::zurueck);
@@ -345,13 +346,22 @@ public final class Zentrale {
         String zeile = de.ja45.handy.erweiterung.messenger.AnrufRueckkehr.zeile();
         int h = 34;
         boolean ueber = z.ueber(x, y, b, h);
-        z.rund(x, y, b, h, 9f, ueber ? 0xF038C060 : 0xE030A050);
+        boolean teilt = de.ja45.handy.erweiterung.messenger.SchirmGross.teilt();
+        z.rund(x, y, b, h, 9f, teilt ? (ueber ? 0xF0E8483C : 0xE0D92D20) : ueber ? 0xF038C060 : 0xE030A050);
         z.kreis(x + 15, y + h / 2f, 9, 0xFFFFFFFF);
-        de.ja45.handy.erweiterung.musik.Symbole.telefon(z, x + 15, y + h / 2f, 9, 0xFF30A050);
-        z.text(z.gekuerzt(mit == null ? "Anruf" : mit, b - 40), x + 30, y + 7, Farben.WEISS);
-        z.text(z.gekuerzt(zeile, b - 40), x + 30, y + 19, 0xE0FFFFFF);
-        z.textRechts("›", x + b - 8, y + 13, Farben.WEISS);
+        de.ja45.handy.erweiterung.musik.Symbole.telefon(z, x + 15, y + h / 2f, 9, teilt ? 0xFFD92D20 : 0xFF30A050);
+        int platz = b - (teilt ? 78 : 40);
+        z.text(z.gekuerzt(mit == null ? "Anruf" : mit, platz), x + 30, y + 7, Farben.WEISS);
+        z.text(z.gekuerzt(teilt ? "Du teilst" : zeile, platz), x + 30, y + 19, 0xE0FFFFFF);
         z.klickbar(x, y, b, h, de.ja45.handy.erweiterung.messenger.AnrufRueckkehr::zurueck);
+        if (teilt) {
+            // Schnell beenden, ohne erst in den Anruf zu gehen
+            z.rund(x + b - 42, y + 9, 36, 16, 8f, Farben.WEISS);
+            z.textMitte("Stopp", x + b - 24, y + 13, 0xFFD92D20);
+            z.klickbar(x + b - 44, y + 5, 40, 24, de.ja45.handy.erweiterung.messenger.SchirmGross::teilenBeenden);
+        } else {
+            z.textRechts("›", x + b - 8, y + 13, Farben.WEISS);
+        }
         return y + h;
     }
 

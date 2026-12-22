@@ -55,7 +55,15 @@ final class SupabaseLager implements PixelgramLager, Sicherung {
         return URLEncoder.encode(wert, StandardCharsets.UTF_8);
     }
 
+    /** Zählt, was zu Supabase hochgeladen wird – auch das sind ausgehende Daten des Servers. */
+    private java.util.function.LongConsumer zaehler = n -> { };
+
+    void zaehler(java.util.function.LongConsumer z) {
+        zaehler = z;
+    }
+
     private HttpResponse<byte[]> schicken(HttpRequest r) throws IOException {
+        zaehler.accept(400 + r.bodyPublisher().map(b -> Math.max(0, b.contentLength())).orElse(0L));
         try {
             return http.send(r, HttpResponse.BodyHandlers.ofByteArray());
         } catch (InterruptedException e) {
@@ -122,10 +130,30 @@ final class SupabaseLager implements PixelgramLager, Sicherung {
     }
 
     private static final String MESSENGER_PFAD = "/storage/v1/object/" + BUCKET + "/messenger/relay.json";
+    private static final String VERBRAUCH_PFAD = "/storage/v1/object/" + BUCKET + "/messenger/verbrauch.json";
 
     @Override
     public String messengerLaden() throws IOException {
-        HttpResponse<byte[]> a = schicken(anfrage(MESSENGER_PFAD).GET().build());
+        return textLaden(MESSENGER_PFAD);
+    }
+
+    @Override
+    public void messengerSpeichern(String json) throws IOException {
+        textSpeichern(MESSENGER_PFAD, json);
+    }
+
+    @Override
+    public String verbrauchLaden() throws IOException {
+        return textLaden(VERBRAUCH_PFAD);
+    }
+
+    @Override
+    public void verbrauchSpeichern(String json) throws IOException {
+        textSpeichern(VERBRAUCH_PFAD, json);
+    }
+
+    private String textLaden(String pfad) throws IOException {
+        HttpResponse<byte[]> a = schicken(anfrage(pfad).GET().build());
         if (a.statusCode() == 200) {
             return new String(a.body(), StandardCharsets.UTF_8);
         }
@@ -135,9 +163,8 @@ final class SupabaseLager implements PixelgramLager, Sicherung {
         throw new IOException("Messenger-Sicherung → " + a.statusCode());
     }
 
-    @Override
-    public void messengerSpeichern(String json) throws IOException {
-        HttpRequest r = anfrage(MESSENGER_PFAD).header("Content-Type", "application/json").header("x-upsert", "true")
+    private void textSpeichern(String pfad, String json) throws IOException {
+        HttpRequest r = anfrage(pfad).header("Content-Type", "application/json").header("x-upsert", "true")
                 .POST(HttpRequest.BodyPublishers.ofString(json)).build();
         HttpResponse<byte[]> a = schicken(r);
         if (a.statusCode() == 400 || a.statusCode() == 404) {

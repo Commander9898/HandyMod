@@ -59,6 +59,7 @@ public final class HandyErweiterung implements ClientModInitializer {
         de.ja45.handy.erweiterung.visuals.VisualsStart.starten(ordner);
         de.ja45.handy.erweiterung.messenger.ton.TonEinstellungen.initialisieren(ordner);
         de.ja45.handy.erweiterung.werkzeuge.fuchs.FuchsZaehler.starten(ordner);
+        de.ja45.handy.erweiterung.messenger.SchirmGross.registrieren(); // unter den Mitteilungen
         de.ja45.handy.erweiterung.mitteilungen.HudPopups.registrieren();
         net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.JOIN.register((h, s, c) ->
                 de.ja45.handy.erweiterung.werkzeuge.serverinfo.ServerInfo.beigetreten());
@@ -88,6 +89,7 @@ public final class HandyErweiterung implements ClientModInitializer {
             de.ja45.handy.erweiterung.messenger.Flammen.tick();
             de.ja45.handy.erweiterung.messenger.GruppenAnruf.tick();
             de.ja45.handy.erweiterung.messenger.AnrufRueckkehr.tick();
+            de.ja45.handy.erweiterung.messenger.SchirmGross.tick();
             de.ja45.handy.erweiterung.messenger.Sprachnachrichten.tick();
             de.ja45.handy.erweiterung.messenger.ton.MikrofonTest.tick();
             de.ja45.handy.erweiterung.werkzeuge.tod.Tode.tick();
