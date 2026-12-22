@@ -35,6 +35,10 @@ public final class Anrufe {
     private static int klingelTakt;
     private static volatile long bytesGesendet;
     private static volatile long bytesEmpfangen;
+    /** Habe ich angerufen (sonst wurde ich angerufen)? */
+    private static boolean ausgehend;
+    /** Mitteilung „… ruft an“ – verschwindet, wenn der Anruf vorbei ist. */
+    private static Mitteilungen.Mitteilung klingelMitteilung;
 
     private Anrufe() {
     }
@@ -160,6 +164,7 @@ public final class Anrufe {
         }
         id = UUID.randomUUID().toString().replace("-", "").substring(0, 20);
         mit = name;
+        ausgehend = true;
         video = mitVideo;
         videoStart();
         zustand = Zustand.WAEHLT;
@@ -189,8 +194,11 @@ public final class Anrufe {
         JsonObject o = Relay.obj(zustand == Zustand.KLINGELT ? "anruf_ablehnen" : "anruf_ende");
         o.addProperty("id", id);
         Relay.senden(o);
+        abgelehnt = zustand == Zustand.KLINGELT;
         beenden(zustand == Zustand.KLINGELT ? "Abgelehnt" : "Aufgelegt");
     }
+
+    private static boolean abgelehnt;
 
     public static void auflegen() {
         ablehnen();
@@ -214,12 +222,13 @@ public final class Anrufe {
                 }
                 id = rid;
                 mit = Relay.str(o, "von");
+                ausgehend = false;
                 video = o.has("video") && o.get("video").getAsBoolean();
                 videoStart();
                 zustand = Zustand.KLINGELT;
                 meldung = "Eingehender Anruf";
                 klingelTakt = 0;
-                Mitteilungen.hinzufuegen("Messenger", "app_messenger", mit + (video ? " – FaceTime-Video" : " ruft an"),
+                klingelMitteilung = Mitteilungen.hinzufuegen("Messenger", "app_messenger", mit + (video ? " – FaceTime-Video" : " ruft an"),
                         "Tippe, um den Anruf anzunehmen.",
                         () -> HandyIntegration.oeffnen(new AnrufSeite()));
                 if (HandyMod.anzeige() != null && HandyMod.anzeige().offen()) {
@@ -322,7 +331,42 @@ public final class Anrufe {
         }
     }
 
+    /** Ein Freund hat angerufen, während ich offline war oder telefoniert habe. */
+    static void verpasst(String von, boolean mitVideo, long zeit) {
+        if (von == null) {
+            return;
+        }
+        Relay.anrufEintragen(von, "verpasst", mitVideo, 0, zeit);
+        verpasstMelden(von, mitVideo);
+    }
+
+    private static void verpasstMelden(String von, boolean mitVideo) {
+        Mitteilungen.hinzufuegen("Messenger", "app_messenger", von, mitVideo ? "Verpasster Videoanruf" : "Verpasster Anruf",
+                () -> HandyIntegration.oeffnen(new AnrufListeSeite()));
+    }
+
+    /** Anruf in Chat und Anrufliste festhalten. */
+    private static void eintragen() {
+        if (klingelMitteilung != null) {
+            Mitteilungen.entfernen(klingelMitteilung);
+            klingelMitteilung = null;
+        }
+        if (zustand == Zustand.KEINER || mit == null) {
+            return;
+        }
+        boolean verbunden = zustand == Zustand.VERBUNDEN;
+        long dauer = dauerMs();
+        boolean verpasst = !ausgehend && !verbunden && !abgelehnt;
+        Relay.anrufEintragen(mit, verpasst ? "verpasst" : ausgehend ? (verbunden ? "aus" : "keine_antwort") : "ein", video, dauer,
+                System.currentTimeMillis() - dauer);
+        if (verpasst) {
+            verpasstMelden(mit, video);
+        }
+        abgelehnt = false;
+    }
+
     private static void beenden(String grund) {
+        eintragen();
         zustand = Zustand.KEINER;
         meldung = grund;
         if (video) {

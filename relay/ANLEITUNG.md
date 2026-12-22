@@ -53,10 +53,16 @@ Neustart leer** – dafür gibt es Supabase (kostenlos):
    - optional `HANDY_ADMINS` = deine Minecraft-Namen, Komma-getrennt – die dürfen jeden Post und Kommentar löschen
 4. Speichern – Render startet den Relay neu. Im Log steht dann `Pixelgram geladen: Supabase (…)`.
 
+**Seit 0.15 sichert der Relay mit denselben zwei Variablen auch die Messenger-Daten** (Freundschaften, Gruppen, noch nicht
+zugestellte Nachrichten, Storys) im privaten Bild-Speicher, Datei `messenger/relay.json`: alle 20 Sekunden, wenn sich
+etwas geändert hat, und beim Herunterfahren. Nach einem Neustart bei Render ist dann alles wieder da. Ohne Supabase
+stellen die Mods Freundschaften und Gruppen wie bisher aus ihrer eigenen Kopie wieder her.
+
 Gemeldete Posts: Melden drei verschiedene Spieler einen Post, wird er für alle außer dem Autor ausgeblendet.
 
 ## Versionen
 
+Reaktionen, Antworten, Löschen, Standorte, Spiele und die sichere Zustellung brauchen den Relay **ab 0.15** (Protokoll 7).
 Pixelgram braucht den Relay **ab 0.14** (Protokoll 6). Gruppenchats, Sprachnachrichten und Anrufe brauchen den Relay **ab 0.6**. Ältere Relays funktionieren weiter für Chat, Snaps
 und Storys; die Mod meldet dann „Server veraltet“. Ein Anruf braucht etwa 8 KB/s pro Richtung.
 

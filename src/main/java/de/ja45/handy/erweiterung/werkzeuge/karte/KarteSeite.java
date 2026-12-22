@@ -154,6 +154,11 @@ public final class KarteSeite implements Seite {
         Bausteine.karte(z, x, y, b, 18, Farben.BLAU);
         z.textMitte("+ Position speichern", x + b / 2, y + 5, Farben.WEISS);
         scroll.klickbar(z, x, y, b, 18, () -> HandyIntegration.oeffnen(new NeuerWegpunktSeite()));
+        y += 22;
+        Bausteine.karte(z, x, y, b, 18);
+        z.text("Pfeil im Spiel", x + 8, y + 5, Farben.TEXT);
+        z.textRechts(ZielAnzeige.NAMEN[Karte.zielAnzeige()], x + b - 8, y + 5, Farben.BLAU);
+        scroll.klickbar(z, x, y, b, 18, Karte::zielAnzeigeWechseln);
         y += 24;
         String dim = Karte.dimension();
         List<Wegpunkt> alle = new ArrayList<>(Karte.wegpunkte());

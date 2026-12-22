@@ -57,6 +57,22 @@ public final class Karte {
         return w;
     }
 
+    /**
+     * Ort aus einem Chat als Wegpunkt merken und als Ziel setzen. Gibt es schon einen mit diesem Namen, wandert er
+     * an die neue Stelle. Die Karte-App wird dafür installiert, falls sie fehlt – sonst sähe man kein Ziel.
+     */
+    public static Wegpunkt zielAusChat(String name, int x, int y, int z, String dimension) {
+        var inst = de.ja45.handy.erweiterung.integration.ErweiterungsApps.installationen();
+        if (inst != null) {
+            inst.sofortInstallieren(APP_ID);
+        }
+        wegpunkte().removeIf(w -> w.name.equalsIgnoreCase(name));
+        Wegpunkt w = new Wegpunkt(name, x, y, z, dimension == null ? Navigation.OBERWELT : dimension, 3, System.currentTimeMillis());
+        wegpunkte().add(w);
+        zielSetzen(w);
+        return w;
+    }
+
     public static void entfernen(Wegpunkt w) {
         wegpunkte().remove(w);
         if (w.name.equals(daten.ziele.get(welt()))) {
@@ -79,6 +95,15 @@ public final class Karte {
         } else {
             daten.ziele.put(welt(), w.name);
         }
+        speichern();
+    }
+
+    public static int zielAnzeige() {
+        return Math.max(0, Math.min(2, daten.zielAnzeige));
+    }
+
+    public static void zielAnzeigeWechseln() {
+        daten.zielAnzeige = (zielAnzeige() + 1) % 3;
         speichern();
     }
 

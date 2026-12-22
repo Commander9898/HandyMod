@@ -89,6 +89,18 @@ public final class FreundeSeite implements Seite {
             hinweis = "Bitte einen gültigen Minecraft-Namen eingeben.";
             return;
         }
+        if (!Relay.angemeldet()) {
+            hinweis = "Gerade keine Verbindung zum Messenger-Server – die Anfrage wurde nicht geschickt.";
+            return;
+        }
+        if (n.equalsIgnoreCase(Relay.ich())) {
+            hinweis = "Das bist du selbst.";
+            return;
+        }
+        if (Relay.freund(n) != null) {
+            hinweis = n + " ist schon dein Freund.";
+            return;
+        }
         Relay.anfrageSenden(n);
         hinweis = "Anfrage an " + n + " geschickt. Sobald " + n + " annimmt, seid ihr Freunde.";
         name.leeren();

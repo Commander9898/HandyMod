@@ -19,7 +19,7 @@ import java.util.LinkedHashSet;
  * {@code pg_meldungen} (siehe {@code supabase-pixelgram.sql}) und Bilder im privaten Bucket {@code pixelgram}.
  * Nur der Relay kennt den Secret-Key – die Mod spricht nie direkt mit Supabase.
  */
-final class SupabaseLager implements PixelgramLager {
+final class SupabaseLager implements PixelgramLager, Sicherung {
     static final String BUCKET = "pixelgram";
     private static final int SEITE = 1000;
 
@@ -118,6 +118,33 @@ final class SupabaseLager implements PixelgramLager {
         String text = new String(n.body(), StandardCharsets.UTF_8);
         if (n.statusCode() / 100 != 2 && !text.toLowerCase().contains("exist")) {
             throw new IOException("Bucket „" + BUCKET + "“ konnte nicht angelegt werden: " + n.statusCode() + " " + text);
+        }
+    }
+
+    private static final String MESSENGER_PFAD = "/storage/v1/object/" + BUCKET + "/messenger/relay.json";
+
+    @Override
+    public String messengerLaden() throws IOException {
+        HttpResponse<byte[]> a = schicken(anfrage(MESSENGER_PFAD).GET().build());
+        if (a.statusCode() == 200) {
+            return new String(a.body(), StandardCharsets.UTF_8);
+        }
+        if (a.statusCode() == 400 || a.statusCode() == 404) {
+            return null; // noch nie gesichert (oder der Bucket fehlt noch)
+        }
+        throw new IOException("Messenger-Sicherung → " + a.statusCode());
+    }
+
+    @Override
+    public void messengerSpeichern(String json) throws IOException {
+        HttpRequest r = anfrage(MESSENGER_PFAD).header("Content-Type", "application/json").header("x-upsert", "true")
+                .POST(HttpRequest.BodyPublishers.ofString(json)).build();
+        HttpResponse<byte[]> a = schicken(r);
+        if (a.statusCode() == 400 || a.statusCode() == 404) {
+            bucketAnlegen();
+            ok(r);
+        } else if (a.statusCode() / 100 != 2) {
+            throw new IOException("Messenger-Sicherung → " + a.statusCode());
         }
     }
 

@@ -24,6 +24,8 @@ public final class GruppenSeite implements Seite {
         this.id = id;
         if (id == null) {
             name.fokus(true);
+        } else if (Relay.gruppe(id) != null) {
+            name.setzen(Relay.gruppe(id).name());
         }
     }
 
@@ -39,6 +41,17 @@ public final class GruppenSeite implements Seite {
             rolle.klickbar(z, x, y, b, 18, () -> name.fokus(true));
             y += 24;
         } else if (g != null) {
+            y = Bausteine.abschnitt(z, "Name", y);
+            boolean anders = !name.text().isBlank() && !name.text().strip().equals(g.name());
+            int nb = anders ? b - 44 : b;
+            name.zeichnen(z, x, y, nb, 18);
+            rolle.klickbar(z, x, y, nb, 18, () -> name.fokus(true));
+            if (anders) {
+                Bausteine.karte(z, x + b - 40, y, 40, 18, MessengerSeite.BLAU);
+                z.textMitte("Ändern", x + b - 20, y + 5, Farben.WEISS);
+                rolle.klickbar(z, x + b - 40, y, 40, 18, this::umbenennen);
+            }
+            y += 24;
             y = Bausteine.abschnitt(z, "Mitglieder (" + g.mitglieder().size() + ")", y);
             for (Freund f : g.mitglieder()) {
                 Bausteine.karte(z, x, y, b, 22);
@@ -91,7 +104,9 @@ public final class GruppenSeite implements Seite {
             Bausteine.karte(z, x, y, b, 18, verlassenFrage ? Farben.ROT : Farben.FLAECHE);
             z.textMitte(verlassenFrage ? "Wirklich verlassen?" : "Gruppe verlassen", x + b / 2, y + 5, verlassenFrage ? Farben.WEISS : Farben.ROT);
             rolle.klickbar(z, x, y, b, 18, () -> {
-                if (verlassenFrage) {
+                if (verlassenFrage && !Relay.angemeldet()) {
+                    hinweis = "Gerade keine Verbindung zum Messenger-Server.";
+                } else if (verlassenFrage) {
                     Relay.gruppeVerlassen(id);
                     HandyIntegration.zurueck();
                     HandyIntegration.zurueck();
@@ -104,7 +119,21 @@ public final class GruppenSeite implements Seite {
         rolle.beenden(z, y);
     }
 
+    private void umbenennen() {
+        if (!Relay.angemeldet()) {
+            hinweis = "Gerade keine Verbindung zum Messenger-Server.";
+            return;
+        }
+        Relay.gruppeUmbenennen(id, name.text());
+        name.fokus(false);
+        hinweis = "Name geändert.";
+    }
+
     private void fertig() {
+        if (!Relay.angemeldet()) {
+            hinweis = "Gerade keine Verbindung zum Messenger-Server.";
+            return;
+        }
         if (id == null) {
             if (!Relay.serverAktuell()) {
                 hinweis = "Der Messenger-Server ist zu alt für Gruppen – bitte aktualisieren.";
@@ -136,6 +165,10 @@ public final class GruppenSeite implements Seite {
 
     @Override
     public boolean taste(int taste, int mods, HandyAnzeige anzeige) {
+        if (id != null && name.fokus() && (taste == org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER || taste == org.lwjgl.glfw.GLFW.GLFW_KEY_KP_ENTER)) {
+            umbenennen();
+            return true;
+        }
         return name.fokus() && name.taste(taste, mods);
     }
 

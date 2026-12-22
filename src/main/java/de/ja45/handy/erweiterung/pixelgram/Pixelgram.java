@@ -47,7 +47,8 @@ public final class Pixelgram {
     private static final Map<String, List<Kommentar>> KOMMENTARE = new HashMap<>();
     private static final Map<String, Profil> PROFILE = new HashMap<>();
     private static final Set<String> GEMELDET = ConcurrentHashMap.newKeySet();
-    private static final Set<String> ANGEFORDERT = ConcurrentHashMap.newKeySet();
+    /** Angefragte Bilder → wann. Kommt nichts an, wird nach 10 Sekunden nochmal gefragt. */
+    private static final Map<String, Long> ANGEFORDERT = new ConcurrentHashMap<>();
     private static boolean feedGeladen;
     private static boolean feedLaedt;
     private static boolean feedMehr;
@@ -142,7 +143,9 @@ public final class Pixelgram {
         if (Files.exists(p)) {
             return p;
         }
-        if (ANGEFORDERT.add(id)) {
+        long jetzt = System.currentTimeMillis();
+        if (jetzt - ANGEFORDERT.getOrDefault(id, 0L) > 10_000) {
+            ANGEFORDERT.put(id, jetzt);
             JsonObject o = obj("pg_bild");
             o.addProperty("id", id);
             senden(o);
@@ -293,14 +296,18 @@ public final class Pixelgram {
 
     // ------------------------------------------------------------------ Eingang (Spiel-Thread)
 
+    private static final Set<String> KOMMENTAR_NEU = ConcurrentHashMap.newKeySet();
+
+    /** Von der Einzelansicht: gibt es neue Kommentare, die noch nicht geladen sind? (setzt die Merkung zurück) */
+    static boolean kommentareVeraltet(String id) {
+        return KOMMENTAR_NEU.remove(id);
+    }
+
     /** Neu angemeldet (auch nach einem Verbindungsabbruch): Feed beim nächsten Öffnen frisch holen. */
     public static synchronized void verbunden() {
         feedGeladen = false;
         feedLaedt = false;
-        ANGEFORDERT.removeIf(id -> {
-            Path p = bildPfad(id);
-            return p == null || !Files.exists(p);
-        });
+        ANGEFORDERT.clear();
     }
 
     public static void verarbeiten(String t, JsonObject o) {
@@ -311,6 +318,10 @@ public final class Pixelgram {
                 synchronized (Pixelgram.class) {
                     boolean neu = !POSTS.containsKey(p.id());
                     POSTS.put(p.id(), p);
+                    List<Kommentar> da = KOMMENTARE.get(p.id());
+                    if (da != null && da.size() != p.kommentare()) {
+                        KOMMENTAR_NEU.add(p.id()); // jemand anderes hat kommentiert: offene Ansicht nachladen
+                    }
                     if (neu && feedGeladen && !FEED.contains(p.id())) {
                         FEED.add(0, p.id());
                     }

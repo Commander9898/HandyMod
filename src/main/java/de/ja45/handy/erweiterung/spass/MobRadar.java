@@ -49,6 +49,11 @@ public final class MobRadar implements Seite {
         return l;
     }
 
+    /** {rechts, vorne} aus Sicht des Spielers für einen Versatz in der Welt; {@code yaw} im Bogenmaß (0 = Süden). */
+    static double[] lage(double dx, double dz, double yaw) {
+        return new double[] {-dx * Math.cos(yaw) - dz * Math.sin(yaw), -dx * Math.sin(yaw) + dz * Math.cos(yaw)};
+    }
+
     @Override
     public void zeichnen(Zeichner z, HandyAnzeige anzeige) {
         int y = Bausteine.seite(z, "Mob-Radar");
@@ -75,11 +80,9 @@ public final class MobRadar implements Seite {
         double yaw = p == null ? 0 : Math.toRadians(p.getYRot());
         int feinde = 0;
         for (Treffer t : treffer) {
-            // in Blickrichtung drehen: vorne = oben
-            double vor = -t.dx() * Math.sin(yaw) + t.dz() * Math.cos(yaw);
-            double rechts = -t.dx() * Math.cos(yaw) - t.dz() * Math.sin(yaw);
-            float px = cx + (float) (-rechts / radius * r);
-            float py = cy - (float) (vor / radius * r);
+            double[] lage = lage(t.dx(), t.dz(), yaw);
+            float px = cx + (float) (lage[0] / radius * r);
+            float py = cy - (float) (lage[1] / radius * r);
             z.kreis(px, py, 3.2f, t.farbe());
             if (t.farbe() == 0xFFFF453A) {
                 feinde++;
@@ -91,7 +94,7 @@ public final class MobRadar implements Seite {
         int px = x;
         for (int i = 0; i < REICHWEITEN.length; i++) {
             final int idx = i;
-            px += Bausteine.pille(z, px, y, REICHWEITEN[i] + " Blöcke", i == reichweite ? 0xFF30D158 : Farben.FLAECHE,
+            px += Bausteine.pille(z, px, y, REICHWEITEN[i] + " m", i == reichweite ? 0xFF30D158 : Farben.FLAECHE,
                     i == reichweite ? Farben.WEISS : Farben.TEXT, () -> reichweite = idx) + 4;
         }
         y += 20;

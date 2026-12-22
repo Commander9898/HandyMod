@@ -122,6 +122,9 @@ public final class SnapVersand {
     }
 
     private static boolean alleBestaetigt() {
+        if (story && Relay.storyOffen()) {
+            return false; // offline gepostet: geht erst beim nächsten Verbinden raus
+        }
         for (String id : ids) {
             for (MessengerDaten.Chat c : Relay.daten().chats.values()) {
                 for (MessengerDaten.Nachricht n : c.nachrichten) {

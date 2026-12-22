@@ -1,0 +1,91 @@
+package de.ja45.handy.erweiterung.update;
+
+import de.ja45.handy.erweiterung.integration.HandyIntegration;
+import de.ja45.handy.erweiterung.mitteilungen.Mitteilungen;
+import java.util.List;
+import net.minecraft.client.Minecraft;
+
+/** „Was ist neu“: Liste der letzten Versionen und eine Mitteilung beim ersten Start nach einem Update. */
+public final class Neuigkeiten {
+    /** {@code symbol}: App-Icon neben dem Punkt. */
+    public record Punkt(String symbol, String titel, String text) {
+    }
+
+    public record Ausgabe(String version, String titel, List<Punkt> punkte) {
+    }
+
+    /** Neueste zuerst. */
+    public static final List<Ausgabe> ALLE = List.of(
+            new Ausgabe("0.15.0", "Messenger, Suche und neue Spiele", List.of(
+                    new Punkt("app_messenger", "Antworten, reagieren, löschen", "Tippe im Chat auf eine Nachricht."),
+                    new Punkt("app_messenger", "Anrufliste", "Verpasste Anrufe siehst du im Chat und über das Hörer-Symbol."),
+                    new Punkt("app_messenger", "Spielt zusammen", "Über das + im Chat: 4 gewinnt und Tic-Tac-Toe gegen Freunde."),
+                    new Punkt("app_messenger", "Standort senden", "Auch über das +. Wer ihn antippt, hat ihn als Ziel."),
+                    new Punkt("app_karte", "Pfeil zum Ziel", "Zeigt dir im Spiel den Weg, auch wenn das Handy zu ist."),
+                    new Punkt("app_appstore", "Suche", "Lupe unten auf dem Startbildschirm: Apps, Freunde, Notizen, Rezepte – sogar Rechnungen."),
+                    new Punkt("app_snake", "Snake", "Äpfel fressen und nicht gegen die Wand."),
+                    new Punkt("app_2048", "2048", "Gleiche Zahlen zusammenschieben."),
+                    new Punkt("app_einstellungen", "Apps stumm schalten", "In den Einstellungen unter Mitteilungen."),
+                    new Punkt("app_einstellungen", "Viele Fehler behoben", "Nachrichten gehen nicht mehr verloren, das Mob-Radar zeigt richtig herum und mehr."))),
+            new Ausgabe("0.14.0", "Pixelgram", List.of(
+                    new Punkt("app_pixelgram", "Pixelgram", "Fotos posten, liken und kommentieren."))));
+
+    private static boolean offen;
+    private static long seit;
+
+    private Neuigkeiten() {
+    }
+
+    /** @param schonBenutzt gab es die Mod vor diesem Start schon (sonst ist für den Spieler ja alles neu)? */
+    public static void initialisieren(boolean schonBenutzt) {
+        String version = AutoUpdate.version();
+        offen = zeigen(AutoUpdate.neuigkeitenGesehen(), schonBenutzt, version) && ausgabe(version) != null;
+        if (!offen && !version.equals(AutoUpdate.neuigkeitenGesehen())) {
+            AutoUpdate.neuigkeitenGesehen(version);
+        }
+    }
+
+    static boolean zeigen(String gesehen, boolean schonBenutzt, String version) {
+        return gesehen == null ? schonBenutzt : Version.neuer(version, gesehen);
+    }
+
+    /** Neuigkeiten zu dieser Version; bei einer kleinen Fehlerbehebung (0.15.1) die der großen (0.15.0). */
+    public static Ausgabe ausgabe(String version) {
+        int[] v = Version.teile(version);
+        for (Ausgabe a : ALLE) {
+            int[] w = Version.teile(a.version());
+            if (v.length >= 2 && v[0] == w[0] && v[1] == w[1]) {
+                return a;
+            }
+        }
+        return null;
+    }
+
+    /** Jeden Client-Tick: kurz nach dem Betreten einer Welt einmal Bescheid sagen. */
+    public static void tick() {
+        if (!offen) {
+            return;
+        }
+        long jetzt = System.currentTimeMillis();
+        if (Minecraft.getInstance().player == null) {
+            seit = jetzt;
+            return;
+        }
+        if (seit == 0) {
+            seit = jetzt;
+        }
+        if (jetzt - seit > 6000) {
+            offen = false;
+            String v = AutoUpdate.version();
+            AutoUpdate.neuigkeitenGesehen(v);
+            Mitteilungen.hinzufuegen("Update", "app_appstore", "HandyMod " + v + " ist da", "Antippen: Was ist neu?",
+                    () -> HandyIntegration.oeffnen(new NeuigkeitenSeite()));
+        }
+    }
+
+    /** Für Tests. */
+    public static void testOffen() {
+        offen = true;
+        seit = 0;
+    }
+}

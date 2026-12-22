@@ -48,6 +48,9 @@ public final class PostSeite implements Seite {
             geoeffnet = System.currentTimeMillis();
             Pixelgram.kommentareLaden(id); // schickt auch den Beitrag selbst mit
         }
+        if (geoeffnet != 0 && Pixelgram.kommentareVeraltet(id)) {
+            Pixelgram.kommentareLaden(id);
+        }
         Pixelgram.Post p = Pixelgram.post(id);
         String hinweis = PixelgramSeite.hinweis();
         if (p == null || Pixelgram.gemeldet(id)) {

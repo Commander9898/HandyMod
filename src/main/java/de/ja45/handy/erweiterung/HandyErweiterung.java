@@ -35,6 +35,7 @@ public final class HandyErweiterung implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         Path ordner = FabricLoader.getInstance().getConfigDir().resolve("handymod-erweiterung");
+        boolean schonBenutzt = Files.exists(ordner.resolve("apps.json"));
         try {
             Files.createDirectories(ordner);
         } catch (IOException e) {
@@ -46,6 +47,7 @@ public final class HandyErweiterung implements ClientModInitializer {
         Bestwerte.initialisieren(ordner);
         de.ja45.handy.erweiterung.hand.HandHalter.initialisieren(ordner);
         de.ja45.handy.erweiterung.werkzeuge.uhr.Uhr.initialisieren(ordner);
+        de.ja45.handy.erweiterung.mitteilungen.Mitteilungen.initialisieren(ordner);
         de.ja45.handy.erweiterung.messenger.Relay.initialisieren(ordner);
         de.ja45.handy.erweiterung.werkzeuge.bauliste.Bauliste.initialisieren(ordner);
         de.ja45.handy.erweiterung.werkzeuge.tod.Tode.initialisieren(ordner);
@@ -64,14 +66,18 @@ public final class HandyErweiterung implements ClientModInitializer {
         de.ja45.handy.erweiterung.spotify.Spotify.starten();
         de.ja45.handy.erweiterung.ui.NeueStartSeite.initialisieren(ordner);
         de.ja45.handy.erweiterung.werkzeuge.karte.Karte.initialisieren(ordner);
+        de.ja45.handy.erweiterung.werkzeuge.karte.ZielAnzeige.registrieren();
+        de.ja45.handy.erweiterung.spiele.zwei048.Seite2048.initialisieren(ordner);
         HandyIntegration.startbildschirmVerbinden();
         ErweiterungsApps.initialisieren(ordner);
         ChatEmpfang.registrieren();
         FamBefehl.registrieren();
         de.ja45.handy.erweiterung.commands.HandBefehl.registrieren();
         de.ja45.handy.erweiterung.hand.InventarHandy.registrieren();
+        de.ja45.handy.erweiterung.ui.TastenSpiel.registrieren();
         de.ja45.handy.erweiterung.commands.UpdateBefehl.registrieren();
         de.ja45.handy.erweiterung.update.AutoUpdate.initialisieren(ordner);
+        de.ja45.handy.erweiterung.update.Neuigkeiten.initialisieren(schonBenutzt);
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(mc -> {
             de.ja45.handy.erweiterung.musik.Musik.tick();
             de.ja45.handy.erweiterung.taschenlampe.Taschenlampe.tick();
@@ -81,6 +87,7 @@ public final class HandyErweiterung implements ClientModInitializer {
             de.ja45.handy.erweiterung.messenger.Flammen.tick();
             de.ja45.handy.erweiterung.messenger.GruppenAnruf.tick();
             de.ja45.handy.erweiterung.messenger.AnrufRueckkehr.tick();
+            de.ja45.handy.erweiterung.messenger.Sprachnachrichten.tick();
             de.ja45.handy.erweiterung.messenger.ton.MikrofonTest.tick();
             de.ja45.handy.erweiterung.werkzeuge.tod.Tode.tick();
             de.ja45.handy.erweiterung.werkzeuge.serverinfo.ServerInfo.tick();
@@ -88,6 +95,9 @@ public final class HandyErweiterung implements ClientModInitializer {
             de.ja45.handy.erweiterung.visuals.VisualsStart.tick();
             de.ja45.handy.erweiterung.werkzeuge.fuchs.FuchsZaehler.tick();
             de.ja45.handy.erweiterung.browser.Browser.tick();
+            de.ja45.handy.erweiterung.update.AutoUpdate.tick();
+            de.ja45.handy.erweiterung.update.Neuigkeiten.tick();
+            de.ja45.handy.erweiterung.werkzeuge.karte.ZielAnzeige.tick();
             nachrichtenVerbinden();
         });
         StatusAnzeige.registrieren();

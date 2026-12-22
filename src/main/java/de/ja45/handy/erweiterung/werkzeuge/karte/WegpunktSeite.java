@@ -77,6 +77,10 @@ public final class WegpunktSeite implements Seite {
             kopiertBis = System.currentTimeMillis() + 1500;
         });
         y += 22;
+        Bausteine.karte(z, x, y, b, 18);
+        z.textMitte("An Freund senden", x + b / 2, y + 5, Farben.BLAU);
+        z.klickbar(x, y, b, 18, () -> HandyIntegration.oeffnen(new de.ja45.handy.erweiterung.messenger.OrtSendenSeite(w)));
+        y += 22;
         boolean best = System.currentTimeMillis() < loeschenBis;
         Bausteine.karte(z, x, y, b, 18);
         z.textMitte(best ? "Nochmal tippen" : "Löschen", x + b / 2, y + 5, Farben.ROT);

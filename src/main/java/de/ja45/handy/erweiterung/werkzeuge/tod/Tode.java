@@ -135,12 +135,16 @@ public final class Tode {
 
     /** Als Wegpunkt auf der Karte anlegen und als Ziel setzen (Navigation im Widget/Karte). */
     public static void alsZiel(Tod t) {
-        String name = "Tod " + new java.text.SimpleDateFormat("HH:mm").format(new java.util.Date(t.zeit));
+        // Mit Datum: Zwei Tode um 14:30 an verschiedenen Tagen sind nicht derselbe Ort
+        String name = "Tod " + new java.text.SimpleDateFormat("dd.MM. HH:mm").format(new java.util.Date(t.zeit));
         Wegpunkt vorhanden = null;
         for (Wegpunkt w : Karte.wegpunkte()) {
-            if (w.name.equals(name)) {
+            if (w.name.startsWith("Tod ") && w.x == t.x && w.y == t.y && w.z == t.z && w.dimension.equals(t.dimension)) {
                 vorhanden = w;
             }
+        }
+        for (int i = 2; vorhanden == null && !Karte.nameFrei(name); i++) {
+            name = name.replaceAll(" \\(\\d+\\)$", "") + " (" + i + ")"; // zweimal in derselben Minute gestorben
         }
         if (vorhanden == null) {
             vorhanden = new Wegpunkt(name, t.x, t.y, t.z, t.dimension, 0, System.currentTimeMillis());

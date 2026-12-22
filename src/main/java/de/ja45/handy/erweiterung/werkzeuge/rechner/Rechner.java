@@ -31,7 +31,13 @@ public final class Rechner {
 
     /** Ergebnis ohne Tausenderpunkte, damit man damit weiterrechnen kann. */
     private static String roh(String formatiert) {
-        return formatiert.replace(".", "");
+        String s = formatiert.replace(".", "");
+        int e = s.indexOf('e');
+        if (e < 0) {
+            return s;
+        }
+        // „1,5e18“ versteht der Rechner nicht als Eingabe – ausschreiben
+        return new BigDecimal(s.replace(',', '.').replace('−', '-')).toPlainString().replace('.', ',').replace('-', '−');
     }
 
     /** true direkt nach "=". */

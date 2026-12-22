@@ -7,6 +7,11 @@ import de.ja45.handy.erweiterung.integration.ErweiterungsApps;
 import de.ja45.handy.erweiterung.integration.HandyIntegration;
 import de.ja45.handy.erweiterung.ui.Bausteine;
 import de.ja45.handy.erweiterung.ui.Rollbereich;
+import de.ja45.handy.erweiterung.ui.SuchLogik;
+import de.ja45.handy.erweiterung.update.AutoUpdate;
+import de.ja45.handy.erweiterung.update.Neuigkeiten;
+import de.ja45.handy.erweiterung.update.NeuigkeitenSeite;
+import de.ja45.handy.mod.ui.Eingabe;
 import de.ja45.handy.mod.ui.Farben;
 import de.ja45.handy.mod.ui.HandyAnzeige;
 import de.ja45.handy.mod.ui.Seite;
@@ -16,9 +21,15 @@ import java.util.List;
 
 /** Der AppStore: Übersicht, Herunterladen, Öffnen und Entfernen von Apps. */
 public final class AppStoreSeite implements Seite {
+    /** Reihenfolge der Abschnitte. Jede App muss in einer davon sein. */
+    public static final List<String> KATEGORIEN = List.of("Freunde", "Spiele", "Werkzeuge", "Unterhaltung", "Spaß", "System");
     private final Rollbereich rolle = new Rollbereich();
     private final long geoeffnet = System.currentTimeMillis();
     private boolean nurInstalliert;
+    private final Eingabe suche = new Eingabe(32, "Apps suchen");
+    private String letzteSuche = "";
+    /** Gewählte Kategorie (null = alle). */
+    private String kategorie;
 
     @Override
     public void zeichnen(Zeichner z, HandyAnzeige anzeige) {
@@ -48,8 +59,25 @@ public final class AppStoreSeite implements Seite {
             rolle.nachOben();
         });
 
+        int suchY = segY + 20;
+        suche.zeichnen(z, x, suchY, b, 16);
+        z.klickbar(x, suchY, b, 16, () -> suche.fokus(true));
+        if (!suche.text().isEmpty()) {
+            z.kreis(x + b - 9, suchY + 8, 5f, Farben.FLAECHE_HELL);
+            z.textMitte("×", x + b - 9, suchY + 4, Farben.TEXT);
+            z.klickbar(x + b - 17, suchY, 17, 16, () -> {
+                suche.leeren();
+                suche.fokus(true);
+            });
+        }
+        String gesucht = suche.text().strip();
+        if (!gesucht.equals(letzteSuche)) {
+            letzteSuche = gesucht;
+            rolle.nachOben();
+        }
+
         float ein = Bausteine.einblenden(geoeffnet, 250);
-        int y = rolle.beginnen(z, segY + 20) + Math.round((1f - ein) * 10);
+        int y = rolle.beginnen(z, suchY + 19) + Math.round((1f - ein) * 10);
 
         List<HandyApp> apps = new ArrayList<>();
         for (HandyApp a : ErweiterungsApps.registry().alle()) {
@@ -58,29 +86,32 @@ public final class AppStoreSeite implements Seite {
             }
         }
 
-        if (!nurInstalliert) {
-            y = hervorgehoben(z, x, y, b, inst);
-            y = Bausteine.abschnitt(z, "Alle Apps", y + 4);
-        }
-
-        if (apps.isEmpty()) {
-            z.textMitte("Keine Apps installiert", z.x + z.b / 2, y + 10, Farben.TEXT_GRAU);
-            y += 30;
-        } else {
-            int h = 34;
-            Bausteine.karte(z, x, y, b, h * apps.size());
-            for (int i = 0; i < apps.size(); i++) {
-                HandyApp app = apps.get(i);
-                int zy = y + i * h;
-                if (i > 0) {
-                    Bausteine.linie(z, x + 34, zy, b - 34);
-                }
-                zeile(z, app, inst, x, zy, b, h);
+        if (!gesucht.isEmpty()) {
+            List<HandyApp> treffer = SuchLogik.finden(gesucht, apps, HandyApp::name, a -> a.kurzbeschreibung() + " " + a.kategorie(), 99);
+            if (treffer.isEmpty()) {
+                y = Bausteine.absatz(z, nurInstalliert ? "Keine installierte App heißt so." : "Keine App gefunden.", x + 4, y + 6, b - 8,
+                        Farben.TEXT_GRAU);
+            } else {
+                y = liste(z, treffer, inst, x, y, b);
             }
-            y += h * apps.size();
+            rolle.beenden(z, y + 6);
+            return;
         }
 
-        y += 8;
+        if (!nurInstalliert) {
+            y = neuigkeiten(z, x, y, b);
+            y = kategorien(z, x, y, b) + 2;
+        }
+        List<String> arten = nurInstalliert || kategorie == null ? KATEGORIEN : List.of(kategorie);
+        for (String k : arten) {
+            List<HandyApp> l = apps.stream().filter(a -> k.equals(a.kategorie())).toList();
+            if (!l.isEmpty()) {
+                y = Bausteine.abschnitt(z, k, y + 2);
+                y = liste(z, l, inst, x, y, b) + 4;
+            }
+        }
+
+        y += 4;
         y = Bausteine.abschnitt(z, "Updates", y);
         Bausteine.karte(z, x, y, b, 24);
         z.text("Automatisch aktualisieren", x + 8, y + 8, Farben.TEXT);
@@ -93,34 +124,78 @@ public final class AppStoreSeite implements Seite {
             rolle.klickbar(z, x + 4, y, pb, 14, () -> de.ja45.handy.erweiterung.update.AutoUpdate.pruefen(true));
             y += 20;
         }
-        y += 4;
+        Bausteine.karte(z, x, y, b, 20);
+        z.text("Was ist neu", x + 8, y + 6, Farben.TEXT);
+        Bausteine.pfeil(z, x + b - 8, y + 6);
+        rolle.klickbar(z, x, y, b, 20, () -> HandyIntegration.oeffnen(new NeuigkeitenSeite()));
+        y += 26;
         y = Bausteine.absatz(z, ErweiterungsApps.registry().anzahl() + " Apps · alle Apps sind in der Mod enthalten",
                 x + 4, y, b - 8, Farben.mitAlpha(Farben.TEXT_GRAU, 0xB0)) + 6;
         rolle.beenden(z, y);
     }
 
-    /** Große Karte für Family Link oben im Store. */
-    private int hervorgehoben(Zeichner z, int x, int y, int b, AppInstallationen inst) {
-        HandyApp app = ErweiterungsApps.registry().app("familylink").orElse(null);
-        if (app == null) {
-            return y;
+    /** Große Karte oben im Store: was die aktuelle Version gebracht hat. */
+    private int neuigkeiten(Zeichner z, int x, int y, int b) {
+        Neuigkeiten.Ausgabe a = Neuigkeiten.ausgabe(AutoUpdate.version());
+        if (a == null) {
+            a = Neuigkeiten.ALLE.get(0);
         }
-        int h = 62;
+        int h = 56;
         boolean ueber = rolle.ueber(z, x, y, b, h);
-        int oben = ueber ? 0xFF1F6F5C : 0xFF1A5E4E;
-        z.rund(x, y, b, h, 9f, oben);
-        z.rund(x, y + h / 2, b, h / 2, 9f, 0xFF134338);
-        int iconGr = b >= 120 ? 30 : 0;
-        if (iconGr > 0) {
-            Bausteine.icon(z, app.symbol(), x + b - iconGr - 8, y + 8, iconGr);
+        z.rund(x, y, b, h, 9f, ueber ? 0xFF2C5BD8 : 0xFF2450C4);
+        z.rund(x, y + h / 2, b, h / 2, 9f, ueber ? 0xFF4A35B8 : 0xFF3F2BA6);
+        z.text("NEU IN " + a.version(), x + 8, y + 6, 0xFFBFD2FF);
+        Bausteine.textPassend(z, a.titel(), x + 8, y + 17, b - 16, 1.25f, 0.7f, Farben.WEISS);
+        // Icons der Apps, um die es geht
+        int ix = x + 8;
+        List<String> schon = new ArrayList<>();
+        for (Neuigkeiten.Punkt p : a.punkte()) {
+            if (!schon.contains(p.symbol()) && ix + 16 <= x + b - 20) {
+                schon.add(p.symbol());
+                Bausteine.icon(z, p.symbol(), ix, y + 33, 16);
+                ix += 19;
+            }
         }
-        int textB = b - 16 - (iconGr > 0 ? iconGr + 6 : 0);
-        z.text("NEU", x + 8, y + 6, 0xFF8EF0C8);
-        Bausteine.textPassend(z, app.name(), x + 8, y + 17, textB, 1.25f, 0.75f, Farben.WEISS);
-        z.text(z.gekuerzt(app.kurzbeschreibung(), textB), x + 8, y + 30, 0xFFCDEFE4);
-        knopf(z, app, inst, x + 8, y + h - 18, Math.min(b - 16, 70));
-        rolle.klickbar(z, x, y, b, h - 20, () -> HandyIntegration.oeffnen(new AppDetailSeite(app.id())));
-        return y + h + 4;
+        z.textRechts("›", x + b - 8, y + 37, Farben.WEISS);
+        rolle.klickbar(z, x, y, b, h, () -> HandyIntegration.oeffnen(new NeuigkeitenSeite()));
+        return y + h + 6;
+    }
+
+    /** Knöpfe zum Filtern, umbrechend. */
+    private int kategorien(Zeichner z, int x, int y, int b) {
+        List<String> alle = new ArrayList<>();
+        alle.add(null);
+        alle.addAll(KATEGORIEN.subList(0, KATEGORIEN.size() - 1)); // „System“ (nur der AppStore selbst) braucht keinen Knopf
+        int kx = x;
+        for (String k : alle) {
+            String t = k == null ? "Alle" : k;
+            int kb = Bausteine.pillenBreite(z, t);
+            if (kx > x && kx + kb > x + b) {
+                kx = x;
+                y += 17;
+            }
+            boolean an = java.util.Objects.equals(k, kategorie);
+            Bausteine.pille(z, kx, y, t, an ? Farben.BLAU : Farben.FLAECHE, an ? Farben.WEISS : Farben.TEXT_GRAU, null);
+            rolle.klickbar(z, kx, y, kb, 14, () -> kategorie = k);
+            kx += kb + 4;
+        }
+        return y + 18;
+    }
+
+    private int liste(Zeichner z, List<HandyApp> apps, AppInstallationen inst, int x, int y, int b) {
+        int h = 34;
+        Bausteine.karte(z, x, y, b, h * apps.size());
+        for (int i = 0; i < apps.size(); i++) {
+            int zy = y + i * h;
+            if (!rolle.sichtbar(zy, h)) {
+                continue;
+            }
+            if (i > 0) {
+                Bausteine.linie(z, x + 34, zy, b - 34);
+            }
+            zeile(z, apps.get(i), inst, x, zy, b, h);
+        }
+        return y + h * apps.size();
     }
 
     private void zeile(Zeichner z, HandyApp app, AppInstallationen inst, int x, int y, int b, int h) {
@@ -202,5 +277,35 @@ public final class AppStoreSeite implements Seite {
     @Override
     public boolean rad(double delta, HandyAnzeige anzeige) {
         return rolle.rad(delta);
+    }
+
+    @Override
+    public boolean taste(int taste, int mods, HandyAnzeige anzeige) {
+        return suche.fokus() && suche.taste(taste, mods);
+    }
+
+    @Override
+    public boolean zeichen(String zeichen, HandyAnzeige anzeige) {
+        return suche.fokus() && suche.zeichen(zeichen);
+    }
+
+    @Override
+    public boolean textAktiv() {
+        return suche.fokus();
+    }
+
+    @Override
+    public void fokusLoesen() {
+        suche.fokus(false);
+    }
+
+    /** Für Tests. */
+    public void testSuchen(String t) {
+        suche.setzen(t);
+    }
+
+    /** Für Tests. */
+    public void testKategorie(String k) {
+        kategorie = k;
     }
 }

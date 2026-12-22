@@ -85,6 +85,38 @@ Pushes ohne neue Version werden nur gebaut und getestet; die JAR liegt dann als 
 
 - Bei vielen Apps lässt sich der Startbildschirm mit dem Mausrad scrollen (auch im Inventar). Rechts zeigt ein Balken die Position, unten/oben blättert ein kleiner Pfeil eine Seite weiter.
 
+## Messenger, Suche und neue Spiele (0.15.0)
+**Messenger**
+- **Nachricht antippen** öffnet ein Menü: sechs Reaktionen, Antworten (mit Zitat), Kopieren, Löschen. Eigene Nachrichten
+  verschwinden bei allen, fremde nur bei dir. Fotos, Standorte und Spiele haben dafür ein „⋯“.
+- **„+“ neben dem Textfeld:** Standort senden, **4 gewinnt** und **Tic-Tac-Toe** gegen Freunde. Man muss nicht gleichzeitig
+  online sein – wer dran ist, bekommt eine Mitteilung.
+- **Anrufliste** (Hörer in der Chatliste) mit verpassten Anrufen; Anrufe stehen auch im Chat, mit Dauer.
+- Uhrzeit und Datum im Chat, Gruppen umbenennen, rollbare Empfängerliste.
+- **Sichere Zustellung:** „Zugestellt“ steht erst da, wenn das andere Handy die Nachricht wirklich hat. Bricht die
+  Verbindung vorher ab, kommt sie beim nächsten Verbinden. Klappt es gar nicht, steht „Nicht gesendet“ mit Grund dabei.
+
+**Handy**
+- **Suche:** Lupe unten auf dem Startbildschirm. Findet Apps (auch im AppStore), Freunde, Gruppen, Notizen, Wegpunkte und
+  Rezepte, und rechnet (`3*64+5`). Enter öffnet den ersten Treffer.
+- **AppStore** mit Suchfeld und Kategorien, dazu „Was ist neu“ nach jedem Update.
+- **Pfeil zum Ziel:** Ist auf der Karte ein Ziel gesetzt, zeigt ein kleiner Pfeil im Spiel Richtung und Entfernung, auch wenn
+  das Handy zu ist (Karte → Wegpunkte → „Pfeil im Spiel“: Oben, Über der Hotbar, Aus). Wer ankommt, bekommt eine Mitteilung.
+- **Wegpunkte an Freunde senden.** Antippen im Chat setzt sie als Ziel.
+- **Snake** und **2048**, nach dem Update einmal von selbst installiert.
+- **Mitteilungen pro App stumm schalten:** Einstellungen → Mitteilungen.
+
+**Behobene Fehler (Auswahl)**
+- Spiele im Handy bekamen keine Tasten (Leertaste bei Flatterhuhn, Pfeile bei Block Blast, F bei Minesweeper).
+- Mob-Radar zeigte links und rechts vertauscht.
+- Nachrichten konnten bei einem Verbindungsabbruch verloren gehen und standen trotzdem auf „Zugestellt“.
+- „Nicht stören“ hielt die Pop-ups oben rechts nicht zurück; die Mitteilungsliste ließ sich nicht rollen.
+- Das Mikrofon einer Sprachnachricht lief weiter, wenn man den Chat verließ.
+- Auto-Update sucht jetzt auch während des Spielens und beachtet „aus“, wenn schon ein Update bereitliegt.
+- Todes-App setzte bei mehreren Toden das falsche Ziel; Fuchs-Anzeige blieb nach dem Entfernen der App stehen.
+
+Braucht den Relay **ab 0.15** (Protokoll 7). Mit einem älteren Relay läuft der Messenger wie bisher.
+
 ## Zoom und getrennte Kameras (0.14.2)
 - **Zoom** in der Messenger-, der Pixelgram- und der Kamera-App: 1×, 2×, 4×, 8× antippen oder stufenlos mit dem **Mausrad**
   (Selfie bis 3×). Das Bild wird wirklich näher gerendert und bleibt scharf; der normale Bildschirm zoomt nicht mit.
@@ -95,7 +127,7 @@ Nach dem Update ist Pixelgram einmal automatisch installiert und liegt auf dem S
 im AppStore suchen. Wer es entfernt, bekommt es nicht wieder.
 
 ## Pixelgram – Instagram im Handy (0.14.0)
-Neue App im AppStore (Kategorie „Soziale Netzwerke“). Beiträge sieht **jeder**, der mit demselben HandyMod-Server
+Neue App im AppStore (Kategorie „Freunde“). Beiträge sieht **jeder**, der mit demselben HandyMod-Server
 verbunden ist – nicht nur Freunde.
 - **Posten:** oben rechts oder unten auf **+** → Snap-Kamera (mit Filtern, Stickern, Text) → **Weiter ➤** →
   Bildunterschrift → **Teilen**. Aus der Galerie oder einem fertigen Snap geht es über „Senden an …“ → **Als Pixelgram-Post**.

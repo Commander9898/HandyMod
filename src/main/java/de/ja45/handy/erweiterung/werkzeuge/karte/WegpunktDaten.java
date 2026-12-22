@@ -11,6 +11,8 @@ public final class WegpunktDaten {
     public Map<String, List<Wegpunkt>> welten = new LinkedHashMap<>();
     /** Pro Welt der Name des Ziel-Wegpunkts (oder fehlt). */
     public Map<String, String> ziele = new LinkedHashMap<>();
+    /** Ziel im Spiel anzeigen: 0 = aus, 1 = oben, 2 = über der Hotbar. */
+    public int zielAnzeige = 1;
 
     public WegpunktDaten pruefen() {
         if (welten == null) {

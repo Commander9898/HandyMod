@@ -53,8 +53,12 @@ public final class AutoUpdate {
     private static volatile Stand stand = Stand.AKTUELL;
     private static volatile String neueVersion;
     private static volatile String fehler;
-    private static Path bereit;
+    private static volatile Path bereit;
     private static boolean hakenGesetzt;
+    private static long letztePruefung;
+    /** Auch während des Spielens nachsehen – wer den ganzen Tag spielt, bekäme das Update sonst erst Tage später. */
+    private static final long PRUEFEN_ALLE_MS = 60 * 60_000L;
+    private static final long NACH_FEHLER_MS = 10 * 60_000L;
     /** Für Tests umstellbar. */
     static String api = "https://api.github.com";
     static String erlaubt = "https://github.com/";
@@ -76,14 +80,33 @@ public final class AutoUpdate {
         repo = p.getProperty("repo", "").trim();
         version = p.getProperty("version", HandyErweiterung.version()).trim();
         aufraeumen();
-        if (wartendesUpdate()) {
-            return;
-        }
+        wartendesUpdate();
         if (!daten.an) {
             stand = Stand.AUS;
             return;
         }
-        pruefen(false);
+        pruefen(false); // auch wenn schon eins bereitliegt: vielleicht gibt es inzwischen ein noch neueres
+    }
+
+    /** Jeden Client-Tick: ab und zu nach Updates sehen. */
+    public static void tick() {
+        if (!daten.an || stand == Stand.ENTWICKLUNG || stand == Stand.PRUEFT || stand == Stand.LAEDT) {
+            return;
+        }
+        long jetzt = System.currentTimeMillis();
+        if (jetzt - letztePruefung > (stand == Stand.FEHLER ? NACH_FEHLER_MS : PRUEFEN_ALLE_MS)) {
+            pruefen(false);
+        }
+    }
+
+    /** Zuletzt gezeigte „Was ist neu“-Version. */
+    public static String neuigkeitenGesehen() {
+        return daten.gesehen;
+    }
+
+    public static void neuigkeitenGesehen(String v) {
+        daten.gesehen = v;
+        datei.speichern(daten);
     }
 
     public static boolean an() {
@@ -93,7 +116,7 @@ public final class AutoUpdate {
     public static void setzen(boolean an) {
         daten.an = an;
         datei.speichern(daten);
-        stand = an ? Stand.AKTUELL : Stand.AUS;
+        stand = !an ? Stand.AUS : bereit != null ? Stand.BEREIT : Stand.AKTUELL;
         if (an) {
             pruefen(true);
         }
@@ -134,9 +157,10 @@ public final class AutoUpdate {
 
     /** Neuestes Release abfragen und ggf. herunterladen (im Hintergrund). */
     public static void pruefen(boolean manuell) {
-        if (repo.isEmpty() || stand == Stand.PRUEFT || stand == Stand.LAEDT || stand == Stand.BEREIT) {
+        if (repo.isEmpty() || stand == Stand.PRUEFT || stand == Stand.LAEDT) {
             return;
         }
+        letztePruefung = System.currentTimeMillis();
         Optional<Path> eigene = eigeneJar();
         if (eigene.isEmpty()) {
             stand = Stand.ENTWICKLUNG;
@@ -151,7 +175,7 @@ public final class AutoUpdate {
                 }
             } catch (Exception e) {
                 fehler = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
-                stand = Stand.FEHLER;
+                stand = bereit != null ? Stand.BEREIT : Stand.FEHLER;
                 HandyErweiterung.LOG.warn("[HandyMod-Update] {}", fehler);
             }
         });
@@ -164,8 +188,10 @@ public final class AutoUpdate {
     static Path herunterladen(Path ordner) throws Exception {
         JsonObject rel = JsonParser.parseString(holenText(api + "/repos/" + repo + "/releases/latest")).getAsJsonObject();
         String tag = rel.get("tag_name").getAsString();
-        if (!Version.neuer(tag, version)) {
-            stand = Stand.AKTUELL;
+        Path alt = bereit;
+        String basis = alt != null && neueVersion != null ? neueVersion : version;
+        if (!Version.neuer(tag, basis)) {
+            stand = alt != null ? Stand.BEREIT : Stand.AKTUELL;
             HandyErweiterung.LOG.info("[HandyMod-Update] aktuell ({}; neuestes Release {})", version, tag);
             return null;
         }
@@ -189,8 +215,18 @@ public final class AutoUpdate {
         if (!jarUrl.startsWith(erlaubt) || !shaUrl.startsWith(erlaubt)) {
             throw new IOException("Unerwartete Download-Adresse");
         }
+        String vorher = neueVersion;
         neueVersion = v;
         stand = Stand.LAEDT;
+        try {
+            return laden(ordner, jarName, jarUrl, shaUrl, alt);
+        } catch (Exception e) {
+            neueVersion = alt != null ? vorher : v; // das schon geladene Update bleibt gültig
+            throw e;
+        }
+    }
+
+    private static Path laden(Path ordner, String jarName, String jarUrl, String shaUrl, Path alt) throws Exception {
         String erwartet = holenText(shaUrl).trim().split("\\s+")[0].toLowerCase(Locale.ROOT);
         Files.createDirectories(ordner);
         Path teil = ordner.resolve(jarName + ".part");
@@ -208,6 +244,9 @@ public final class AutoUpdate {
         Files.move(teil, fertig, StandardCopyOption.REPLACE_EXISTING);
         bereit = fertig;
         stand = Stand.BEREIT;
+        if (alt != null && !alt.equals(fertig)) {
+            Files.deleteIfExists(alt);
+        }
         return fertig;
     }
 
@@ -221,7 +260,7 @@ public final class AutoUpdate {
                     "Wird beim Beenden von Minecraft installiert.", () -> de.ja45.handy.erweiterung.integration.HandyIntegration
                             .oeffnen(new de.ja45.handy.erweiterung.appstore.ui.AppStoreSeite())));
         }
-        installierenBeimBeenden(eigene, fertig, eigene.getParent().resolve(jarName));
+        installierenBeimBeenden(eigene);
     }
 
     /** Für Tests. */
@@ -231,16 +270,24 @@ public final class AutoUpdate {
         repo = repoName;
         version = aktuelleVersion;
         stand = Stand.AKTUELL;
+        bereit = null;
+        neueVersion = null;
     }
 
     // ------------------------------------------------------------------ Austausch beim Beenden
 
-    private static synchronized void installierenBeimBeenden(Path alt, Path neu, Path ziel) {
+    private static synchronized void installierenBeimBeenden(Path alt) {
         if (hakenGesetzt) {
             return;
         }
         hakenGesetzt = true;
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+            // Erst jetzt nachsehen, was bereitliegt: vielleicht kam inzwischen ein neueres dazu oder Updates wurden ausgeschaltet
+            Path neu = bereit;
+            if (neu == null || !daten.an) {
+                return;
+            }
+            Path ziel = alt.resolveSibling(neu.getFileName().toString().replaceAll("\\.neu$", ""));
             try {
                 if (System.getProperty("os.name", "").toLowerCase(Locale.ROOT).contains("win")) {
                     if (!helferStarten(alt, neu, ziel)) {
@@ -351,7 +398,7 @@ public final class AutoUpdate {
                     neueVersion = v;
                     bereit = p;
                     stand = Stand.BEREIT;
-                    installierenBeimBeenden(eigene.get(), p, eigene.get().getParent().resolve("handymod-" + v + ".jar"));
+                    installierenBeimBeenden(eigene.get());
                     return true;
                 }
                 Files.deleteIfExists(p);

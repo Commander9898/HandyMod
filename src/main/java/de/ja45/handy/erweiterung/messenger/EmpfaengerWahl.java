@@ -13,6 +13,11 @@ final class EmpfaengerWahl {
 
     final Set<String> empfaenger = new LinkedHashSet<>();
     boolean story;
+    private final de.ja45.handy.erweiterung.ui.Rollbereich rolle = new de.ja45.handy.erweiterung.ui.Rollbereich();
+
+    boolean rad(double delta) {
+        return rolle.rad(delta);
+    }
 
     EmpfaengerWahl(String vorausgewaehlt) {
         if (vorausgewaehlt != null) {
@@ -31,7 +36,9 @@ final class EmpfaengerWahl {
         z.klickbar(x, y, b, h, () -> {
         });
         z.text("Senden an …", x + 10, y + 8, 0xFF16191C);
-        int ry = y + 22;
+        // Rollbar (Mausrad): bei vielen Freunden sind sonst die unteren nicht erreichbar
+        int oben = y + 20;
+        int ry = rolle.beginnen(z, oben, y + h - 28) - 2;
         zeile(z, x, ry, b, "Meine Story", story, null, null, () -> story = !story);
         ry += 20;
         // Pixelgram: eigener Weg mit Bildtext, deshalb kein Haken, sondern direkt weiter
@@ -39,31 +46,29 @@ final class EmpfaengerWahl {
         z.textMitte("▣", x + 19, ry + 5, Farben.WEISS);
         z.text("Als Pixelgram-Post", x + 32, ry + 5, 0xFF16191C);
         z.textRechts("›", x + b - 10, ry + 5, 0xFF8E8E93);
-        z.klickbar(x, ry, b, 20, alsPost);
+        rolle.klickbar(z, x, ry, b, 20, alsPost);
         ry += 20;
         for (Relay.Gruppe g : Relay.gruppen()) {
-            if (ry + 20 > y + h - 28) {
-                break;
-            }
             String k = "#" + g.id();
-            boolean an = empfaenger.contains(k);
-            ChatSeite.gruppenBild(z, g, x + 12, ry + 2, 14);
-            z.text(z.gekuerzt(g.name(), b - 70), x + 32, ry + 5, 0xFF16191C);
-            haken(z, x + b - 16, ry + 9, an);
-            z.klickbar(x, ry, b, 20, () -> umschalten(k));
+            if (rolle.sichtbar(ry, 20)) {
+                ChatSeite.gruppenBild(z, g, x + 12, ry + 2, 14);
+                z.text(z.gekuerzt(g.name(), b - 70), x + 32, ry + 5, 0xFF16191C);
+                haken(z, x + b - 16, ry + 9, empfaenger.contains(k));
+                rolle.klickbar(z, x, ry, b, 20, () -> umschalten(k));
+            }
             ry += 20;
         }
         for (Freund f : Relay.freunde()) {
-            if (ry + 20 > y + h - 28) {
-                break;
+            if (rolle.sichtbar(ry, 20)) {
+                zeile(z, x, ry, b, f.name(), empfaenger.contains(f.name()), f, f.skin(), () -> umschalten(f.name()));
             }
-            boolean an = empfaenger.contains(f.name());
-            zeile(z, x, ry, b, f.name(), an, f, f.skin(), () -> umschalten(f.name()));
             ry += 20;
         }
         if (Relay.freunde().isEmpty()) {
             z.text(Relay.angemeldet() ? "Noch keine Freunde." : "Nicht verbunden.", x + 12, ry + 4, 0xFF8E8E93);
+            ry += 16;
         }
+        rolle.beenden(z, ry);
         boolean bereit = story || !empfaenger.isEmpty();
         int by = y + h - 26;
         z.rund(x + 8, by, 50, 20, 10f, 0xFFE5E5EA);
@@ -91,7 +96,7 @@ final class EmpfaengerWahl {
         }
     }
 
-    private static void zeile(Zeichner z, int x, int y, int b, String name, boolean an, Freund f, String skin, Runnable aktion) {
+    private void zeile(Zeichner z, int x, int y, int b, String name, boolean an, Freund f, String skin, Runnable aktion) {
         if (f != null) {
             Bitmoji.kopf(z, f.uuid(), skin, x + 12, y + 2, 14, 0);
         } else {
@@ -104,6 +109,6 @@ final class EmpfaengerWahl {
             Flammen.anzeigen(z, f.name(), x + 32 + z.font.width(angezeigt) + 4, y + 5, 0xFF16191C);
         }
         haken(z, x + b - 16, y + 9, an);
-        z.klickbar(x, y, b, 20, aktion);
+        rolle.klickbar(z, x, y, b, 20, aktion);
     }
 }

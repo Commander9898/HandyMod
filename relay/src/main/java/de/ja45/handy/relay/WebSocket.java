@@ -194,6 +194,20 @@ final class WebSocket implements AutoCloseable {
         aus.flush();
     }
 
+    /** Sauber beenden: Schließen-Rahmen schicken, dann zumachen – so kommt die letzte Nachricht noch an. */
+    void verabschieden() {
+        try {
+            rahmen(0x8, new byte[] {0x03, (byte) 0xE8}); // 1000 = normal beendet
+            socket.shutdownOutput();
+            Thread.sleep(300);
+        } catch (IOException ignored) {
+            // schon weg
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+        close();
+    }
+
     @Override
     public void close() {
         try {

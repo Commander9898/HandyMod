@@ -16,6 +16,7 @@ public final class StorySeite implements Seite {
     private int index;
     private long start;
     private boolean loeschenFrage;
+    private long wartetSeit;
 
     public StorySeite(String person) {
         this.person = person;
@@ -60,7 +61,14 @@ public final class StorySeite implements Seite {
                 Bilder.zeichnen(z, t, z.x, z.y, z.b, z.h, false);
             }
         } else {
-            z.textMitte("Lädt …", z.x + z.b / 2, z.y + z.h / 2, Farben.TEXT_GRAU);
+            if (wartetSeit == 0) {
+                wartetSeit = System.currentTimeMillis();
+            }
+            boolean lange = System.currentTimeMillis() - wartetSeit > 12_000;
+            z.textMitte(lange ? "Story kann nicht geladen werden" : "Lädt …", z.x + z.b / 2, z.y + z.h / 2, Farben.TEXT_GRAU);
+            if (lange && !eigene && System.currentTimeMillis() - wartetSeit > 15_000) {
+                weiter();
+            }
         }
         // Fortschritt oben
         float anteil = start == 0 ? 0 : Math.min(1f, (System.currentTimeMillis() - start) / (float) DAUER);
@@ -110,6 +118,7 @@ public final class StorySeite implements Seite {
     private void weiter() {
         index++;
         start = 0;
+        wartetSeit = 0;
         loeschenFrage = false;
     }
 }

@@ -50,6 +50,35 @@ public final class MessengerDaten {
     /** true, sobald die Flammen einmal aus dem alten Verlauf aufgebaut wurden. */
     public boolean flammenAufgebaut;
 
+    /** Gelesen, während keine Verbindung bestand: Name → Nachrichten-Ids, die noch als „geöffnet“ gemeldet werden müssen. */
+    public Map<String, List<String>> gelesenOffen = new HashMap<>();
+    /** Storys, die der Server noch nicht bestätigt hat (z. B. offline gepostet). */
+    public List<OffeneStory> offeneStorys = new ArrayList<>();
+    /** Brettspiele mit Freunden (Vier gewinnt, Tic-Tac-Toe) nach Spiel-Id. */
+    public Map<String, Partie> spiele = new HashMap<>();
+
+    public static final class OffeneStory {
+        public String id;
+        /** Dateiname in messenger/stories */
+        public String datei;
+        public String text;
+        public long zeit;
+    }
+
+    /** Ein Spiel mit einem Freund: Art, Gegner und alle Züge – daraus ergibt sich das Brett. */
+    public static final class Partie {
+        public String sid;
+        /** „vier“ oder „ttt“ */
+        public String art;
+        public String mit;
+        /** 1 = ich habe eingeladen und fange an, 2 = der andere */
+        public int ichBin = 1;
+        public List<Integer> zuege = new ArrayList<>();
+        /** null oder „ich“/„er“: wer aufgegeben hat */
+        public String aufgegeben;
+        public long zeit;
+    }
+
     /** Chats nach Freundesname (klein) */
     public Map<String, Chat> chats = new HashMap<>();
 
@@ -74,9 +103,49 @@ public final class MessengerDaten {
         /** Absender in Gruppenchats */
         public String von;
         public long zeit;
-        /** wartet, gesendet, zugestellt, geoeffnet (nur bei eigenen Nachrichten) */
+        /** wartet, gesendet, zugestellt, geoeffnet oder fehler (nur bei eigenen Nachrichten) */
         public String status = "wartet";
         public boolean gesehen;
+        /** Warum sie nicht rausging (bei status = fehler). */
+        public String grund;
+        /** Antwort auf eine andere Nachricht, sonst null. */
+        public Antwort antwort;
+        /** Spielername → Reaktion (z. B. „herz“), null = keine. */
+        public Map<String, String> reaktionen;
+        /** Für alle gelöscht: Inhalt ist weg, es bleibt „Nachricht gelöscht“. */
+        public boolean geloescht;
+        /** Geteilter Standort, sonst null. */
+        public Ort ort;
+        /** Spiel-Einladung, sonst null. */
+        public Einladung spiel;
+        /** Eintrag über einen Anruf: „ein“, „aus“, „verpasst“ oder „keine_antwort“, sonst null. */
+        public String anruf;
+        public boolean video;
+
+        /** Etwas, worauf man antworten oder reagieren kann (kein Anruf-Eintrag, nicht gelöscht)? */
+        public boolean normal() {
+            return anruf == null && !geloescht;
+        }
+    }
+
+    public static final class Antwort {
+        public String id;
+        public String von;
+        public String text;
+    }
+
+    public static final class Ort {
+        public int x;
+        public int y;
+        public int z;
+        public String dim;
+        public String welt;
+        public String name;
+    }
+
+    public static final class Einladung {
+        public String sid;
+        public String art;
     }
 
     public MessengerDaten pruefen() {
@@ -102,6 +171,18 @@ public final class MessengerDaten {
             }
         }
         chats.values().removeIf(c -> c == null || c.name == null);
+        if (gelesenOffen == null) {
+            gelesenOffen = new HashMap<>();
+        }
+        gelesenOffen.values().removeIf(l -> l == null);
+        if (offeneStorys == null) {
+            offeneStorys = new ArrayList<>();
+        }
+        offeneStorys.removeIf(s -> s == null || s.id == null || s.datei == null);
+        if (spiele == null) {
+            spiele = new HashMap<>();
+        }
+        spiele.values().removeIf(p -> p == null || p.sid == null || p.art == null || p.mit == null || p.zuege == null);
         if (instanz == null) {
             instanz = "";
         }
@@ -125,6 +206,15 @@ public final class MessengerDaten {
         for (Chat c : chats.values()) {
             if (c.nachrichten == null) {
                 c.nachrichten = new ArrayList<>();
+            }
+            c.nachrichten.removeIf(n -> n == null);
+            for (Nachricht n : c.nachrichten) {
+                if (n.status == null) {
+                    n.status = "wartet";
+                }
+                if (n.id == null) {
+                    n.id = "alt" + n.zeit;
+                }
             }
         }
         return this;

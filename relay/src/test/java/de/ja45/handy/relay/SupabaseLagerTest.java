@@ -73,8 +73,12 @@ class SupabaseLagerTest {
             String name = pfad.substring("/storage/v1/object/pixelgram/".length());
             switch (x.getRequestMethod()) {
                 case "POST" -> {
-                    assertEquals("image/png", x.getRequestHeaders().getFirst("Content-Type"));
-                    dateien.put(name, rein);
+                    assertEquals(name.endsWith(".json") ? "application/json" : "image/png", x.getRequestHeaders().getFirst("Content-Type"));
+                    if (bucket) {
+                        dateien.put(name, rein);
+                    } else {
+                        code = 404;
+                    }
                 }
                 case "GET" -> {
                     raus = dateien.get(name);
@@ -232,5 +236,17 @@ class SupabaseLagerTest {
         assertDoesNotThrow(() -> l.kommentar(k));
         IOException e = assertThrows(IOException.class, () -> l.kommentar(k)); // gleiche Id → 409
         assertTrue(e.getMessage().contains("409"));
+    }
+
+    @Test
+    void messengerSicherungOhneNeueTabelle() throws Exception {
+        SupabaseLager l = new SupabaseLager(url(), "sb_secret_x");
+        assertNull(l.messengerLaden(), "noch nie gesichert");
+        l.messengerSpeichern("{\"a\":1}"); // legt den Bucket selbst an
+        assertEquals("{\"a\":1}", l.messengerLaden());
+        l.messengerSpeichern("{\"a\":2}");
+        assertEquals("{\"a\":2}", l.messengerLaden());
+        server.stop(0);
+        assertThrows(IOException.class, l::messengerLaden, "nicht erreichbar ist etwas anderes als „gibt es nicht“");
     }
 }

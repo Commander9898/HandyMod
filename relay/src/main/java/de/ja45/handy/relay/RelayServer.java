@@ -30,8 +30,11 @@ import java.util.regex.Pattern;
  * Start: {@code java -jar handymod-relay.jar [--port 25580] [--daten ./relay-daten] [--offline]}
  */
 public final class RelayServer {
-    /** 3: Videoanrufe (FaceTime) mit Video-Bildern. 4: Wiederherstellung. 5: Gruppenanrufe. 6: Pixelgram. */
-    static final int PROTOKOLL = 6;
+    /**
+     * 3: Videoanrufe (FaceTime) mit Video-Bildern. 4: Wiederherstellung. 5: Gruppenanrufe. 6: Pixelgram.
+     * 7: bestätigte Zustellung, Antworten, Reaktionen, Löschen, Standort, Spiele, verpasste Anrufe.
+     */
+    static final int PROTOKOLL = 7;
     /** Höchstens so viele Leute gleichzeitig in einem Gruppenanruf. */
     static final int MAX_GRUPPENANRUF = 8;
     static final int MAX_VIDEO_BILD = 200_000; // Base64-Zeichen eines JPEG-Bildes
@@ -57,12 +60,26 @@ public final class RelayServer {
     });
     private volatile boolean aenderung;
     private ServerSocket server;
+    /** Zweite Kopie außerhalb der Festplatte (Supabase) oder null. */
+    private final Sicherung sicherung;
+    /** Erst sichern, wenn der alte Stand gelesen wurde – sonst überschreibt ein leerer Server die gute Sicherung. */
+    private volatile boolean sicherungErlaubt;
+    private volatile boolean sicherungOffen;
+    private volatile long letzteSicherung;
+    private final java.util.concurrent.atomic.AtomicBoolean sichertGerade = new java.util.concurrent.atomic.AtomicBoolean();
+    static final long SICHERN_ALLE_MS = 20_000;
+    private static final int MAX_SICHERUNG = 20_000_000;
 
     public RelayServer(int port, Path daten, boolean offline) throws IOException {
+        this(port, daten, offline, pixelgramLager(daten));
+    }
+
+    RelayServer(int port, Path daten, boolean offline, PixelgramLager lager) throws IOException {
         this.port = port;
         this.offline = offline;
         this.speicher = new Speicher(daten);
-        this.pixelgram = new Pixelgram(pixelgramLager(daten), new Pixelgram.Ausgang() {
+        this.sicherung = lager instanceof Sicherung si ? si : null;
+        this.pixelgram = new Pixelgram(lager, new Pixelgram.Ausgang() {
             @Override
             public void an(String uuid, JsonObject o) {
                 senden(uuid, o);
@@ -155,7 +172,61 @@ public final class RelayServer {
         return server == null ? port : server.getLocalPort();
     }
 
+    /** Nach einem Neustart ohne Festplatte: letzten Stand aus der Sicherung holen, bevor sich jemand anmeldet. */
+    private void sicherungLaden() {
+        if (sicherung == null) {
+            return;
+        }
+        if (speicher.geladenVonPlatte) {
+            sicherungErlaubt = true;
+            return;
+        }
+        for (int versuch = 1; versuch <= 2; versuch++) {
+            try {
+                String json = sicherung.messengerLaden();
+                boolean da = json != null && speicher.uebernehmen(json);
+                sicherungErlaubt = true;
+                System.out.println("[Relay] Messenger-Sicherung: " + (da ? "geladen" : "noch keine vorhanden"));
+                return;
+            } catch (IOException e) {
+                System.err.println("[Relay] Messenger-Sicherung nicht erreichbar (Versuch " + versuch + "): " + e.getMessage());
+            }
+        }
+    }
+
+    /** Daten auf die Festplatte (und später in die Sicherung). Der Text entsteht unter der Sperre, geschrieben wird danach. */
+    private void speichern() {
+        String json;
+        synchronized (this) {
+            aenderung = false;
+            json = speicher.alsJson();
+        }
+        speicher.schreiben(json);
+        sicherungOffen = true;
+    }
+
+    private void sichern() {
+        if (sicherung == null || !sicherungErlaubt || !sicherungOffen || !sichertGerade.compareAndSet(false, true)) {
+            return;
+        }
+        try {
+            sicherungOffen = false;
+            letzteSicherung = System.currentTimeMillis();
+            String json;
+            synchronized (this) {
+                json = speicher.alsJsonHoechstens(MAX_SICHERUNG);
+            }
+            sicherung.messengerSpeichern(json);
+        } catch (IOException | RuntimeException e) {
+            sicherungOffen = true; // beim nächsten Mal wieder
+            System.err.println("[Relay] Messenger-Sicherung fehlgeschlagen: " + e.getMessage());
+        } finally {
+            sichertGerade.set(false);
+        }
+    }
+
     public void starten() throws IOException {
+        sicherungLaden();
         server = new ServerSocket();
         server.setReuseAddress(true);
         server.bind(new InetSocketAddress(port));
@@ -174,9 +245,13 @@ public final class RelayServer {
         } catch (IOException ignored) {
             // schon zu
         }
-        online.values().forEach(s -> s.ws.close());
-        speicher.speichern();
+        for (Sitzung s : new ArrayList<>(online.values())) {
+            s.ws.close();
+            unbestaetigtesRetten(s);
+        }
         takt.shutdownNow();
+        speichern();
+        sichern();
     }
 
     private void annehmen() {
@@ -199,10 +274,12 @@ public final class RelayServer {
                 weg = speicher.aufraeumen(System.currentTimeMillis());
             }
             if (weg || aenderung) {
-                aenderung = false;
-                speicher.speichern();
+                speichern();
             }
             long jetzt = System.currentTimeMillis();
+            if (sicherungOffen && jetzt - letzteSicherung > SICHERN_ALLE_MS) {
+                Thread.ofVirtual().start(this::sichern);
+            }
             for (Anruf a : new ArrayList<>(anrufe.values())) {
                 if (!a.aktiv && jetzt - a.start > KLINGELN_MS) {
                     anrufEnde(a.id, "keine_antwort");
@@ -226,6 +303,58 @@ public final class RelayServer {
         private final LinkedBlockingQueue<String> ausgang = new LinkedBlockingQueue<>(2000);
         private long fensterStart;
         private int fensterAnzahl;
+        /** Protokoll, das die Mod dieser Sitzung beherrscht (alte Mods: 1). */
+        volatile int kann = 1;
+        /** Verschickte, aber noch nicht bestätigte Ereignisse (Nummer → Ereignis), nur bei Mods ab Protokoll 7. */
+        private final Map<String, JsonObject> offen = new java.util.LinkedHashMap<>();
+        private long nummer;
+        private boolean zu;
+
+        /**
+         * Wichtiges Ereignis schicken und merken, bis die Mod es bestätigt. Liefert false, wenn die Sitzung schon
+         * zu ist (dann gehört es in die Warteschlange).
+         */
+        boolean zuverlaessig(JsonObject o) {
+            JsonObject k;
+            synchronized (offen) {
+                if (zu) {
+                    return false;
+                }
+                if (kann < 7) {
+                    senden(o);
+                    return true;
+                }
+                k = o.deepCopy();
+                String q = Long.toString(++nummer);
+                k.addProperty("q", q);
+                offen.put(q, o);
+                senden(k);
+            }
+            return true;
+        }
+
+        /** Bestätigtes Ereignis (oder null, wenn die Nummer unbekannt ist). */
+        JsonObject bestaetigt(String q) {
+            synchronized (offen) {
+                return offen.remove(q);
+            }
+        }
+
+        /** Sitzung ist vorbei: alles, was nie bestätigt wurde. */
+        List<JsonObject> rest() {
+            synchronized (offen) {
+                zu = true;
+                List<JsonObject> l = new ArrayList<>(offen.values());
+                offen.clear();
+                return l;
+            }
+        }
+
+        /** Letzte Nachricht noch rausschicken und erst dann schließen (sonst kommt sie nie an). */
+        void abschied(String text) {
+            fehler(this, text);
+            ende();
+        }
 
         Sitzung(WebSocket ws) {
             this.ws = ws;
@@ -235,6 +364,7 @@ public final class RelayServer {
                     while (true) {
                         String t = ausgang.take();
                         if (t.isEmpty()) {
+                            ws.verabschieden();
                             return;
                         }
                         ws.senden(t);
@@ -372,10 +502,89 @@ public final class RelayServer {
         }
     }
 
+    /** Was die Mod nie bestätigt hat, kommt zurück in die Warteschlange – bzw. gleich zur neuen Verbindung desselben Spielers. */
+    private void unbestaetigtesRetten(Sitzung s) {
+        List<JsonObject> rest = s.rest();
+        if (rest.isEmpty()) {
+            return;
+        }
+        Sitzung neu = online.get(s.uuid);
+        if (neu != null && neu != s) {
+            for (JsonObject o : rest) {
+                zustellen(s.uuid, o);
+            }
+            return;
+        }
+        synchronized (this) {
+            speicher.zurueckreihen(s.uuid, rest);
+            aenderung = true;
+        }
+    }
+
+    /**
+     * Wichtiges Ereignis an einen Spieler: online sofort (mit Bestätigung), sonst wartet es, bis er wieder da ist.
+     * Liefert false, wenn seine Warteschlange voll ist.
+     */
+    private boolean zustellen(String uuid, JsonObject o) {
+        Sitzung zs = online.get(uuid);
+        if (zs != null && zs.zuverlaessig(o)) {
+            if (zs.kann < 7) {
+                zugestellt(o); // alte Mods bestätigen nichts
+            }
+            return true;
+        }
+        synchronized (this) {
+            aenderung = true;
+            return speicher.einreihen(uuid, o);
+        }
+    }
+
+    /** Mod bestätigt angekommene Ereignisse. */
+    private void angekommen(Sitzung s, JsonObject o) {
+        if (!o.has("q") || !o.get("q").isJsonArray()) {
+            return;
+        }
+        for (JsonElement e : o.getAsJsonArray("q")) {
+            JsonObject da = s.bestaetigt(e.getAsString());
+            if (da != null) {
+                zugestellt(da);
+            }
+        }
+    }
+
+    /** „Zugestellt“/„Geöffnet“ an den Absender – ist er offline, erfährt er es beim nächsten Anmelden. */
+    private void quittung(String absender, String id, String art, String von) {
+        Sitzung s = online.get(absender);
+        if (s == null) {
+            synchronized (this) {
+                speicher.quittungMerken(absender, id, art);
+                aenderung = true;
+            }
+            return;
+        }
+        s.senden(quittungBauen(id, art, von));
+    }
+
+    private static JsonObject quittungBauen(String id, String art, String von) {
+        JsonObject z = obj(art);
+        if ("geoeffnet".equals(art)) {
+            JsonArray ids = new JsonArray();
+            ids.add(id);
+            z.add("ids", ids);
+            if (von != null) {
+                z.addProperty("von", von);
+            }
+        } else {
+            z.addProperty("id", id);
+        }
+        return z;
+    }
+
     private void abmelden(Sitzung s) {
         if (s.uuid == null) {
             return;
         }
+        unbestaetigtesRetten(s);
         if (s.anruf != null) {
             if (gruppenAnrufe.containsKey(s.anruf)) {
                 gruppenAnrufVerlassen(s, s.anruf);
@@ -417,6 +626,10 @@ public final class RelayServer {
         }
         switch (t) {
             case "ping" -> s.senden(obj("pong"));
+            case "angekommen" -> angekommen(s, o);
+            case "reaktion" -> reaktion(s, o);
+            case "loeschen" -> loeschen(s, o);
+            case "spiel" -> spiel(s, o);
             case "freunde" -> freundesliste(s);
             case "wiederherstellen" -> wiederherstellen(s, o);
             case "anfrage" -> anfrage(s, str(o, "an"));
@@ -446,7 +659,12 @@ public final class RelayServer {
             case "gruppe_umbenennen" -> gruppeUmbenennen(s, str(o, "id"), str(o, "name"));
             case "anruf" -> anruf(s, str(o, "an"), str(o, "id"), o.has("video") && o.get("video").getAsBoolean());
             case "anruf_annehmen" -> anrufAnnehmen(s, str(o, "id"));
-            case "anruf_ablehnen", "anruf_ende" -> anrufEnde(str(o, "id"), t.equals("anruf_ablehnen") ? "abgelehnt" : "aufgelegt");
+            case "anruf_ablehnen", "anruf_ende" -> {
+                Anruf a = str(o, "id") == null ? null : anrufe.get(str(o, "id"));
+                if (a != null && a.anderer(s) != null) { // nur wer selbst dabei ist, darf ihn beenden
+                    anrufEnde(a.id, t.equals("anruf_ablehnen") ? "abgelehnt" : "aufgelegt");
+                }
+            }
             case "audio" -> {
                 if (!gruppenAudio(s, o)) {
                     audio(s, o);
@@ -481,8 +699,7 @@ public final class RelayServer {
     private void login(Sitzung s, JsonObject o) {
         String name = str(o, "name");
         if (name == null || !NAME.matcher(name).matches()) {
-            fehler(s, "Ungültiger Name.");
-            s.ws.close();
+            s.abschied("Ungültiger Name.");
             return;
         }
         if (o.has("protokoll") && o.get("protokoll").getAsInt() > PROTOKOLL) {
@@ -494,22 +711,24 @@ public final class RelayServer {
         } else {
             p = Mojang.hasJoined(name, s.serverId);
             if (p == null) {
-                fehler(s, "Anmeldung bei Mojang fehlgeschlagen. Ist dein Minecraft-Konto angemeldet?");
-                s.ws.close();
+                s.abschied("Anmeldung bei Mojang fehlgeschlagen. Ist dein Minecraft-Konto angemeldet?");
                 return;
             }
         }
         s.uuid = p.uuid();
         s.name = p.name();
+        s.kann = o.has("kann") ? Math.max(1, Math.min(PROTOKOLL, o.get("kann").getAsInt())) : 1;
         Sitzung alt = online.put(s.uuid, s);
         if (alt != null && alt != s) {
-            fehler(alt, "Du hast dich woanders angemeldet.");
-            alt.ws.close();
+            alt.senden(obj("ersetzt"));
+            alt.abschied("Du hast dich woanders angemeldet.");
         }
         List<JsonObject> warten;
+        Map<String, String> quittungen;
         synchronized (this) {
             speicher.anmelden(p.uuid(), p.name(), p.skin());
             warten = speicher.abholen(p.uuid());
+            quittungen = speicher.quittungenAbholen(p.uuid());
             aenderung = true;
         }
         JsonObject w = obj("willkommen");
@@ -525,11 +744,9 @@ public final class RelayServer {
         s.senden(w);
         freundesliste(s);
         gruppenSchicken(s.uuid);
+        quittungen.forEach((id, art) -> s.senden(quittungBauen(id, art, null)));
         for (JsonObject n : warten) {
-            s.senden(n);
-            if (!n.has("gruppe")) {
-                zugestellt(n);
-            }
+            zustellen(s.uuid, n);
         }
         storysSchicken(s);
         Thread.ofVirtual().start(() -> pixelgram.anmelden(p.uuid(), p.name(), p.skin()));
@@ -546,7 +763,7 @@ public final class RelayServer {
         Speicher.Benutzer b = speicher.benutzer(uuid);
         JsonObject e = new JsonObject();
         e.addProperty("uuid", uuid);
-        e.addProperty("name", b == null ? "?" : b.name);
+        e.addProperty("name", b == null || b.name == null ? "?" : b.name);
         if (b != null && b.skin != null) {
             e.addProperty("skin", b.skin);
         }
@@ -743,11 +960,11 @@ public final class RelayServer {
             return;
         }
         if (text != null && text.length() > MAX_TEXT) {
-            fehler(s, "Nachricht zu lang.");
+            nichtGesendet(s, id, "Nachricht zu lang.", true);
             return;
         }
         if ((bild != null && bild.length() > MAX_BILD) || (audio != null && audio.length() > MAX_AUDIO)) {
-            fehler(s, bild != null ? "Bild zu groß." : "Sprachnachricht zu lang.");
+            nichtGesendet(s, id, bild != null ? "Bild zu groß." : "Sprachnachricht zu lang.", true);
             return;
         }
         List<String> empfaenger = new ArrayList<>();
@@ -756,7 +973,7 @@ public final class RelayServer {
             if (gruppeId != null) {
                 Speicher.Gruppe g = speicher.gruppe(gruppeId);
                 if (g == null || !g.mitglieder.contains(s.uuid)) {
-                    fehler(s, "Du bist nicht in dieser Gruppe.");
+                    nichtGesendet(s, id, "Du bist nicht in dieser Gruppe.", true);
                     return;
                 }
                 for (String m : g.mitglieder) {
@@ -768,7 +985,9 @@ public final class RelayServer {
             } else {
                 Speicher.Benutzer ziel = speicher.perName(an);
                 if (ziel == null || !speicher.befreundet(s.uuid, ziel.uuid)) {
-                    fehler(s, "Nur an Freunde.");
+                    // Nach einem Server-Neustart: Freundschaft kommt zurück, sobald der andere online war – Nachricht wartet solange
+                    boolean kommtZurueck = !speicher.wartend(s.uuid).isEmpty() && (ziel == null || speicher.wartend(s.uuid).contains(ziel.uuid));
+                    nichtGesendet(s, id, kommtZurueck ? "Wartet, bis " + an + " wieder online ist." : "Ihr seid keine Freunde.", !kommtZurueck);
                     return;
                 }
                 empfaenger.add(ziel.uuid);
@@ -794,43 +1013,177 @@ public final class RelayServer {
                 n.addProperty("dauer", Math.max(0, Math.min(600_000, o.get("dauer").getAsLong())));
             }
         }
+        zusatzUebernehmen(o, n);
         JsonObject ok = obj("gesendet");
         ok.addProperty("id", id);
         ok.addProperty("an", antwortAn);
         s.senden(ok);
         for (String u : empfaenger) {
-            Sitzung zs = online.get(u);
-            if (zs != null) {
-                zs.senden(n);
-                if (gruppeId == null) {
-                    zugestellt(n);
-                }
-            } else {
-                boolean drin;
-                synchronized (this) {
-                    drin = speicher.einreihen(u, n);
-                    aenderung = true;
-                }
-                if (!drin && gruppeId == null) {
-                    fehler(s, antwortAn + " hat zu viele ungelesene Nachrichten.");
-                }
+            if (!zustellen(u, n) && gruppeId == null) {
+                nichtGesendet(s, id, antwortAn + " hat zu viele ungelesene Nachrichten.", true);
             }
         }
     }
 
-    /** Sagt dem Absender, dass die Nachricht beim Empfänger angekommen ist. */
+    /** Sagt dem Absender, dass genau diese Nachricht nicht rausging (alte Mods bekommen den Text als Fehler). */
+    private static void nichtGesendet(Sitzung s, String id, String grund, boolean endgueltig) {
+        if (s.kann < 7) {
+            fehler(s, grund);
+            return;
+        }
+        JsonObject f = obj("nicht_gesendet");
+        f.addProperty("id", id);
+        f.addProperty("grund", grund);
+        f.addProperty("endgueltig", endgueltig);
+        s.senden(f);
+    }
+
+    private static String kurz(String t, int max) {
+        return t == null ? null : t.length() > max ? t.substring(0, max) : t;
+    }
+
+    /** Antwort-Bezug, Standort und Spiel-Einladung einer Nachricht geprüft übernehmen. */
+    private static void zusatzUebernehmen(JsonObject o, JsonObject n) {
+        if (o.has("antwort") && o.get("antwort").isJsonObject()) {
+            JsonObject a = o.getAsJsonObject("antwort");
+            String aid = str(a, "id");
+            String von = str(a, "von");
+            if (aid != null && aid.length() <= 64 && von != null && NAME.matcher(von).matches()) {
+                JsonObject k = new JsonObject();
+                k.addProperty("id", aid);
+                k.addProperty("von", von);
+                k.addProperty("text", kurz(str(a, "text") == null ? "" : str(a, "text"), 120));
+                n.add("antwort", k);
+            }
+        }
+        if (o.has("ort") && o.get("ort").isJsonObject()) {
+            JsonObject a = o.getAsJsonObject("ort");
+            JsonObject k = new JsonObject();
+            k.addProperty("x", a.get("x").getAsInt());
+            k.addProperty("y", a.get("y").getAsInt());
+            k.addProperty("z", a.get("z").getAsInt());
+            k.addProperty("dim", kurz(str(a, "dim") == null ? "minecraft:overworld" : str(a, "dim"), 64));
+            k.addProperty("welt", kurz(str(a, "welt") == null ? "" : str(a, "welt"), 128));
+            k.addProperty("name", kurz(str(a, "name") == null ? "" : str(a, "name"), 40));
+            n.add("ort", k);
+        }
+        if (o.has("spiel") && o.get("spiel").isJsonObject()) {
+            JsonObject a = o.getAsJsonObject("spiel");
+            if (spielOk(str(a, "sid"), str(a, "art"))) {
+                JsonObject k = new JsonObject();
+                k.addProperty("sid", str(a, "sid"));
+                k.addProperty("art", str(a, "art"));
+                n.add("spiel", k);
+            }
+        }
+    }
+
+    private static boolean spielOk(String sid, String art) {
+        return sid != null && sid.matches("[A-Za-z0-9_-]{4,40}") && art != null && art.matches("[a-z0-9]{1,16}");
+    }
+
+    /** Empfänger eines Ereignisses: der Freund ({@code an}) oder alle anderen Mitglieder ({@code gruppe}); leer = nicht erlaubt. */
+    private List<String> empfaenger(Sitzung s, JsonObject o) {
+        List<String> l = new ArrayList<>();
+        String gruppeId = str(o, "gruppe");
+        synchronized (this) {
+            if (gruppeId != null) {
+                Speicher.Gruppe g = speicher.gruppe(gruppeId);
+                if (g != null && g.mitglieder.contains(s.uuid)) {
+                    l.addAll(g.mitglieder);
+                    l.remove(s.uuid);
+                }
+            } else {
+                Speicher.Benutzer ziel = speicher.perName(str(o, "an"));
+                if (ziel != null && speicher.befreundet(s.uuid, ziel.uuid)) {
+                    l.add(ziel.uuid);
+                }
+            }
+        }
+        return l;
+    }
+
+    /** Ereignis zu einer Nachricht (Reaktion, Löschen) mit Absender und – bei Gruppen – der Gruppe. */
+    private static JsonObject zuNachricht(String typ, Sitzung s, JsonObject o) {
+        JsonObject e = obj(typ);
+        e.addProperty("von", s.name);
+        e.addProperty("id", str(o, "id"));
+        if (str(o, "gruppe") != null) {
+            e.addProperty("gruppe", str(o, "gruppe"));
+        }
+        return e;
+    }
+
+    /** Reaktion auf eine Nachricht; leer = Reaktion zurücknehmen. */
+    private void reaktion(Sitzung s, JsonObject o) {
+        String id = str(o, "id");
+        String r = str(o, "r") == null ? "" : str(o, "r");
+        if (id == null || id.length() > 64 || !r.matches("[a-z]{0,12}")) {
+            return;
+        }
+        JsonObject e = zuNachricht("reaktion", s, o);
+        e.addProperty("r", r);
+        for (String u : empfaenger(s, o)) {
+            zustellen(u, e);
+        }
+    }
+
+    /** Eigene Nachricht für alle löschen. Ob sie wirklich vom Absender ist, prüft die Mod des Empfängers. */
+    private void loeschen(Sitzung s, JsonObject o) {
+        String id = str(o, "id");
+        if (id == null || id.length() > 64) {
+            return;
+        }
+        JsonObject e = zuNachricht("geloescht", s, o);
+        for (String u : empfaenger(s, o)) {
+            boolean wartete;
+            synchronized (this) {
+                wartete = speicher.ausWarteschlange(u, s.name, id);
+                aenderung |= wartete;
+            }
+            if (!wartete) {
+                zustellen(u, e);
+            }
+        }
+    }
+
+    /** Spielstand (ganzer Zugverlauf) an den Mitspieler weiterreichen. Regeln prüfen die Mods. */
+    private void spiel(Sitzung s, JsonObject o) {
+        String sid = str(o, "sid");
+        String art = str(o, "art");
+        if (!spielOk(sid, art) || o.has("gruppe") || !o.has("zuege") || !o.get("zuege").isJsonArray()
+                || o.getAsJsonArray("zuege").size() > 100) {
+            return;
+        }
+        JsonArray zuege = new JsonArray();
+        for (JsonElement z : o.getAsJsonArray("zuege")) {
+            zuege.add(z.getAsInt());
+        }
+        JsonObject e = obj("spiel");
+        e.addProperty("von", s.name);
+        e.addProperty("sid", sid);
+        e.addProperty("art", art);
+        e.add("zuege", zuege);
+        if (o.has("ende") && !o.get("ende").isJsonNull()) {
+            e.addProperty("ende", kurz(str(o, "ende"), 12));
+        }
+        for (String u : empfaenger(s, o)) {
+            zustellen(u, e);
+        }
+    }
+
+    /** Sagt dem Absender, dass die Nachricht beim Empfänger angekommen ist (nicht bei Gruppen und anderen Ereignissen). */
     private void zugestellt(JsonObject n) {
+        if (!"nachricht".equals(str(n, "t")) || n.has("gruppe")) {
+            return;
+        }
         Speicher.Benutzer von;
         synchronized (this) {
             von = speicher.perName(str(n, "von"));
         }
-        if (von == null) {
-            return;
+        if (von != null) {
+            quittung(von.uuid, str(n, "id"), "zugestellt", null);
         }
-        // Empfänger ist der, an den gerade gesendet wurde – steht nicht in der Nachricht, also über Sitzungen suchen
-        JsonObject z = obj("zugestellt");
-        z.addProperty("id", str(n, "id"));
-        senden(von.uuid, z);
     }
 
     private void gelesen(Sitzung s, JsonObject o) {
@@ -841,12 +1194,23 @@ public final class RelayServer {
                 return;
             }
         }
-        JsonObject g = obj("geoeffnet");
-        g.addProperty("von", s.name);
-        if (o.has("ids")) {
-            g.add("ids", o.getAsJsonArray("ids"));
+        if (!o.has("ids") || !o.get("ids").isJsonArray()) {
+            return;
         }
-        senden(von.uuid, g);
+        JsonArray ids = o.getAsJsonArray("ids");
+        if (online.containsKey(von.uuid)) {
+            JsonObject g = obj("geoeffnet");
+            g.addProperty("von", s.name);
+            g.add("ids", ids);
+            senden(von.uuid, g);
+            return;
+        }
+        int n = 0;
+        for (JsonElement e : ids) {
+            if (n++ < Speicher.MAX_QUITTUNGEN && e.isJsonPrimitive() && e.getAsString().length() <= 64) {
+                quittung(von.uuid, e.getAsString(), "geoeffnet", s.name);
+            }
+        }
     }
 
     private void tippt(Sitzung s, String an) {
@@ -911,6 +1275,7 @@ public final class RelayServer {
         String id = str(o, "id");
         if (bild == null || id == null || !id.matches("[A-Za-z0-9_-]{4,64}") || bild.length() > MAX_BILD) {
             fehler(s, "Story ungültig.");
+            storyAbgelehnt(s, id);
             return;
         }
         String text = str(o, "text");
@@ -919,12 +1284,17 @@ public final class RelayServer {
         }
         Speicher.Story st;
         synchronized (this) {
-            if (speicher.story(id) != null) {
+            Speicher.Story schon = speicher.story(id);
+            if (schon != null) {
+                if (schon.von.equals(s.uuid)) {
+                    s.senden(storyInfo(schon)); // nochmal geschickt, weil die Bestätigung verloren ging
+                }
                 return;
             }
             long eigene = speicher.stories().stream().filter(x -> x.von.equals(s.uuid)).count();
             if (eigene >= 20) {
                 fehler(s, "Höchstens 20 Storys gleichzeitig.");
+                storyAbgelehnt(s, id);
                 return;
             }
             st = speicher.storyNeu(s.uuid, id, text, bild);
@@ -935,7 +1305,15 @@ public final class RelayServer {
         anFreunde(s.uuid, n);
     }
 
-    private JsonObject storyInfo(Speicher.Story st) {
+    private static void storyAbgelehnt(Sitzung s, String id) {
+        if (id != null) {
+            JsonObject o = obj("story_abgelehnt");
+            o.addProperty("id", id);
+            s.senden(o);
+        }
+    }
+
+    private synchronized JsonObject storyInfo(Speicher.Story st) {
         JsonObject n = obj("story");
         Speicher.Benutzer b = speicher.benutzer(st.von);
         n.addProperty("von", b == null ? "?" : b.name);
@@ -1153,6 +1531,8 @@ public final class RelayServer {
 
     private void gruppeHinzufuegen(Sitzung s, String id, String name) {
         Speicher.Gruppe g;
+        String neu;
+        List<String> mitglieder;
         synchronized (this) {
             g = speicher.gruppe(id);
             Speicher.Benutzer b = speicher.perName(name);
@@ -1161,11 +1541,19 @@ public final class RelayServer {
                 fehler(s, "Kann nicht hinzugefügt werden.");
                 return;
             }
-            g.mitglieder.add(b.uuid);
+            neu = g.mitglieder.add(b.uuid) ? b.uuid : null;
+            mitglieder = new ArrayList<>(g.mitglieder);
             aenderung = true;
         }
-        for (String u : g.mitglieder) {
+        for (String u : mitglieder) {
             gruppenSchicken(u);
+        }
+        if (neu != null) {
+            JsonObject e = obj("gruppe_neu");
+            e.addProperty("id", g.id);
+            e.addProperty("name", g.name);
+            e.addProperty("von", s.name);
+            senden(neu, e);
         }
     }
 
@@ -1182,8 +1570,12 @@ public final class RelayServer {
             }
             aenderung = true;
         }
+        GruppenAnruf laeuft = laufenderInGruppe(id);
+        if (laeuft != null) {
+            gruppenAnrufVerlassen(s, laeuft.id); // wer die Gruppe verlässt, ist auch nicht mehr in ihrem Anruf
+        }
         gruppenSchicken(s.uuid);
-        for (String u : g.mitglieder) {
+        for (String u : List.copyOf(g.mitglieder)) {
             gruppenSchicken(u);
         }
     }
@@ -1246,6 +1638,9 @@ public final class RelayServer {
             e.addProperty("id", id);
             e.addProperty("grund", grund);
             s.senden(e);
+            if (s.anruf == null) {
+                verpasst(s, ziel.uuid, video);
+            }
             return;
         }
         Anruf a = new Anruf(id, s, zs, video);
@@ -1263,6 +1658,27 @@ public final class RelayServer {
         kl.addProperty("id", id);
         kl.addProperty("an", zs.name);
         s.senden(kl);
+    }
+
+    /** Angerufener war offline oder telefonierte gerade: Er sieht später „Verpasster Anruf“. */
+    private void verpasst(Sitzung s, String an, boolean video) {
+        long jetzt = System.currentTimeMillis();
+        Sitzung zs = online.get(an);
+        if (zs != null && zs.kann < 7) {
+            return; // alte Mods kennen das nicht
+        }
+        JsonObject v = obj("verpasst");
+        v.addProperty("von", s.name);
+        v.addProperty("zeit", jetzt);
+        if (video) {
+            v.addProperty("video", true);
+        }
+        synchronized (this) {
+            if (speicher.geradeVerpasst(an, s.name, jetzt - 60_000)) {
+                return;
+            }
+        }
+        zustellen(an, v);
     }
 
     private void anrufAnnehmen(Sitzung s, String id) {

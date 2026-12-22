@@ -175,6 +175,11 @@ public final class ErweiterungClientTest implements FabricClientGameTest {
                 bericht();
                 return;
             }
+            if (System.getenv("HANDY_NUR_NEU15") != null) {
+                neu15Test(ctx, welt);
+                bericht();
+                return;
+            }
             if (System.getenv("HANDY_NUR_PIXELGRAM") != null) {
                 pixelgramTest(ctx);
                 kameraZielUndZoomTest(ctx, welt);
@@ -941,6 +946,9 @@ public final class ErweiterungClientTest implements FabricClientGameTest {
             // 5p) Spaß-Apps
             spassTest(ctx, welt);
 
+            // 5p2) Alles Neue aus 0.15.0
+            neu15Test(ctx, welt);
+
             // 5q) Browser
             browserTest(ctx);
 
@@ -1131,7 +1139,13 @@ public final class ErweiterungClientTest implements FabricClientGameTest {
             });
             ctx.waitTicks(10);
             pruefen("Nach Pause: Bauen klappt (" + bauen2 + ")", bauen2 != InteractionResult.FAIL);
-            pruefen("Nach Pause: Block steht", ctx.computeOnClient(mc -> mc.level.getBlockState(ziel.above()).is(Blocks.DIRT)));
+            String serverStand = welt.getServer().computeOnServer(srv -> {
+                var sp = srv.getPlayerList().getPlayers().get(0);
+                return sp.position() + ", " + sp.gameMode() + ", Hand " + sp.getMainHandItem() + ", Feld " + sp.level().getBlockState(ziel.above())
+                        + ", Boden " + sp.level().getBlockState(ziel) + ", Wesen " + sp.level().getEntities(sp, new net.minecraft.world.phys.AABB(ziel.above()));
+            });
+            pruefen("Nach Pause: Block steht (" + ziel + "; Server: " + serverStand + ")",
+                    ctx.computeOnClient(mc -> mc.level.getBlockState(ziel.above()).is(Blocks.DIRT)));
             ctx.runOnClient(mc -> FamilyLink.dienst().pausieren("Mama_Bauer", false));
 
             // 13) Chatfilter: Family-Link-Nachrichten verschwinden, normale bleiben
@@ -1265,6 +1279,394 @@ public final class ErweiterungClientTest implements FabricClientGameTest {
     }
 
     /** Pixelgram: Posts von anderen sehen, liken, kommentieren, selbst posten, Profile. */
+    // ------------------------------------------------------------------ Neu in 0.15.0
+
+    private void neu15Test(ClientGameTestContext ctx, TestSingleplayerContext welt) {
+        String altBed = ctx.computeOnClient(mc -> HandyMod.einstellungen().bedienen);
+        try {
+            neu15Handy(ctx, welt);
+            relayStarten(ctx);
+            if (relayProzess == null) {
+                pruefen("0.15 Messenger: Relay (HANDY_RELAY_JAR fehlt)", false);
+            } else {
+                neu15Messenger(ctx);
+            }
+        } catch (Exception e) {
+            java.io.StringWriter w = new java.io.StringWriter();
+            e.printStackTrace(new java.io.PrintWriter(w));
+            pruefen("0.15-Test ohne Ausnahme (" + w.toString().lines().limit(4).toList() + ")", false);
+        } finally {
+            ctx.runOnClient(mc -> {
+                mc.setScreen(null);
+                HandyMod.einstellungen().bedienen = altBed;
+                if (!HandyMod.anzeige().offen()) {
+                    HandyMod.anzeige().umschalten();
+                }
+                HandyMod.anzeige().home();
+            });
+            ctx.waitTicks(5);
+        }
+    }
+
+    private void neu15Handy(ClientGameTestContext ctx, TestSingleplayerContext welt) throws Exception {
+        var inst = ErweiterungsApps.installationen();
+        pruefen("Snake und 2048 sind nach dem Update von selbst da", ctx.computeOnClient(mc -> inst.installiert("snake") && inst.installiert("2048")));
+        pruefen("AppStore: jede App ist in einem Abschnitt", ErweiterungsApps.registry().alle().stream().allMatch(a ->
+                de.ja45.handy.erweiterung.appstore.ui.AppStoreSeite.KATEGORIEN.contains(a.kategorie())));
+        ctx.runOnClient(mc -> {
+            for (String id : List.of("karte", "notizen", "rezepte", "rechner")) {
+                inst.sofortInstallieren(id);
+            }
+            HandyMod.einstellungen().bedienen = "umschalten";
+            de.ja45.handy.erweiterung.mitteilungen.Zentrale.schliessen();
+            de.ja45.handy.erweiterung.mitteilungen.Mitteilungen.bannerWeg();
+            if (!HandyMod.anzeige().offen()) {
+                HandyMod.anzeige().umschalten();
+            }
+            HandyMod.anzeige().home();
+            de.ja45.handy.erweiterung.ui.NeueStartSeite.nachOben();
+            mc.setScreen(new de.ja45.handy.mod.ui.BedienScreen(HandyMod.anzeige()));
+        });
+        ctx.waitTicks(20);
+        ctx.takeScreenshot("neu15_01_start_mit_lupe");
+        // Lupe mit der Maus: unterste kleine Fläche in Punkte-Höhe ganz links
+        float[] schirm = ctx.computeOnClient(mc -> {
+            var b = HandyMod.anzeige().bildschirm();
+            var zg = (de.ja45.handy.erweiterung.mixin.HandyAnzeigeZugriff) (Object) HandyMod.anzeige();
+            return new float[] {b.x(), b.y(), b.b(), b.h(), zg.handyErweiterung$faktor()};
+        });
+        float[] lupe = flaechen(ctx).stream().filter(f -> f[1] > schirm[1] + schirm[3] - 34 * schirm[4] && f[1] < schirm[1] + schirm[3] - 14 * schirm[4]
+                && f[3] > 12 * schirm[4] && f[3] < 16 * schirm[4]).min(java.util.Comparator.comparingDouble((float[] f) -> f[0])).orElse(null);
+        pruefen("Startbildschirm: Lupe gefunden", lupe != null);
+        if (lupe != null) {
+            mausKlick(ctx, lupe);
+        }
+        pruefen("Startbildschirm: Lupe öffnet die Suche", ctx.computeOnClient(mc -> HandyMod.anzeige().aktuelle() instanceof de.ja45.handy.erweiterung.ui.SuchSeite));
+        ctx.waitTicks(5);
+        ctx.takeScreenshot("neu15_02_suche_leer");
+        ctx.runOnClient(mc -> {
+            de.ja45.handy.erweiterung.werkzeuge.notizen.Notizen.neu("Kartoffelfarm", "Kisten bei -200 / 340 aufstellen");
+            int x = mc.player.getBlockX();
+            int z = mc.player.getBlockZ();
+            de.ja45.handy.erweiterung.werkzeuge.karte.Karte.hinzufuegen("Kartenraum", x + 80, mc.player.getBlockY(), z + 60, 2);
+        });
+        ctx.getInput().typeChars("kart");
+        ctx.waitTicks(8);
+        ctx.takeScreenshot("neu15_03_suche_kart");
+        List<String> tr = ctx.computeOnClient(mc -> ((de.ja45.handy.erweiterung.ui.SuchSeite) HandyMod.anzeige().aktuelle()).testTreffer());
+        pruefen("Suche: App, Notiz und Wegpunkt per Tastatur gefunden " + tr, tr.contains("Apps: Karte") && tr.contains("Notizen: Kartoffelfarm")
+                && tr.contains("Wegpunkte: Kartenraum"));
+        ctx.runOnClient(mc -> ((de.ja45.handy.erweiterung.ui.SuchSeite) HandyMod.anzeige().aktuelle()).testSuchen("3*64+5"));
+        ctx.waitTicks(5);
+        ctx.takeScreenshot("neu15_04_suche_rechnen");
+        List<String> re = ctx.computeOnClient(mc -> ((de.ja45.handy.erweiterung.ui.SuchSeite) HandyMod.anzeige().aktuelle()).testTreffer());
+        pruefen("Suche rechnet " + re, re.contains("Rechnen: = 197"));
+        ctx.runOnClient(mc -> ((de.ja45.handy.erweiterung.ui.SuchSeite) HandyMod.anzeige().aktuelle()).testSuchen("karte"));
+        ctx.getInput().pressKey(org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER);
+        ctx.waitTicks(5);
+        pruefen("Suche: Enter öffnet den ersten Treffer", ctx.computeOnClient(mc -> HandyMod.anzeige().aktuelle() instanceof de.ja45.handy.erweiterung.werkzeuge.karte.KarteSeite));
+
+        // AppStore
+        AppStoreSeite store = new AppStoreSeite();
+        ctx.runOnClient(mc -> {
+            HandyMod.anzeige().home();
+            HandyIntegration.oeffnen(store);
+        });
+        ctx.waitTicks(15);
+        ctx.takeScreenshot("neu15_05_appstore");
+        ctx.runOnClient(mc -> store.testKategorie("Spiele"));
+        ctx.waitTicks(5);
+        ctx.takeScreenshot("neu15_06_appstore_spiele");
+        ctx.runOnClient(mc -> store.testSuchen("schlange"));
+        ctx.waitTicks(5);
+        ctx.runOnClient(mc -> store.testSuchen("snap"));
+        ctx.waitTicks(5);
+        ctx.runOnClient(mc -> store.testSuchen("wuerf"));
+        ctx.waitTicks(5);
+        ctx.takeScreenshot("neu15_07_appstore_suche");
+        ctx.runOnClient(mc -> HandyIntegration.oeffnen(new de.ja45.handy.erweiterung.update.NeuigkeitenSeite()));
+        ctx.waitTicks(8);
+        ctx.takeScreenshot("neu15_08_was_ist_neu");
+
+        // Snake mit echter Tastatur
+        ctx.runOnClient(mc -> {
+            HandyMod.anzeige().home();
+            HandyIntegration.oeffnen(new de.ja45.handy.erweiterung.spiele.snake.SnakeSeite());
+        });
+        ctx.waitTicks(8);
+        ctx.takeScreenshot("neu15_09_snake_start");
+        var snake = de.ja45.handy.erweiterung.spiele.snake.SnakeSeite.spiel();
+        ctx.getInput().pressKey(org.lwjgl.glfw.GLFW.GLFW_KEY_UP);
+        ctx.waitTicks(12);
+        pruefen("Snake: Pfeiltaste startet und lenkt", snake.richtung() == de.ja45.handy.erweiterung.spiele.snake.SnakeSpiel.Richtung.HOCH
+                && snake.zustand() == de.ja45.handy.erweiterung.spiele.snake.SnakeSpiel.Zustand.LAEUFT);
+        ctx.takeScreenshot("neu15_10_snake_laeuft");
+        for (int i = 0; i < 200 && !snake.vorbei(); i++) {
+            ctx.waitTick();
+        }
+        ctx.waitTicks(3);
+        pruefen("Snake: gegen die Wand ist vorbei", snake.vorbei());
+        ctx.takeScreenshot("neu15_11_snake_vorbei");
+
+        // Flatterhuhn: die Leertaste kam vorher nie an
+        var huhn = new FlatterhuhnSeite();
+        ctx.runOnClient(mc -> {
+            HandyMod.anzeige().home();
+            HandyIntegration.oeffnen(huhn);
+        });
+        ctx.waitTicks(4);
+        ctx.getInput().pressKey(org.lwjgl.glfw.GLFW.GLFW_KEY_SPACE);
+        ctx.waitTicks(2);
+        pruefen("Flatterhuhn: Leertaste fliegt los, Spieler springt nicht", huhn.spiel().zustand() != FlatterhuhnSpiel.Zustand.BEREIT
+                && ctx.computeOnClient(mc -> mc.player.onGround()));
+
+        // 2048
+        ctx.runOnClient(mc -> {
+            HandyMod.anzeige().home();
+            HandyIntegration.oeffnen(new de.ja45.handy.erweiterung.spiele.zwei048.Seite2048());
+        });
+        ctx.waitTicks(6);
+        int[] tasten = {org.lwjgl.glfw.GLFW.GLFW_KEY_LEFT, org.lwjgl.glfw.GLFW.GLFW_KEY_DOWN, org.lwjgl.glfw.GLFW.GLFW_KEY_RIGHT, org.lwjgl.glfw.GLFW.GLFW_KEY_DOWN};
+        for (int i = 0; i < 48; i++) {
+            ctx.getInput().pressKey(tasten[i % 4]);
+            ctx.waitTicks(1);
+        }
+        ctx.waitTicks(6);
+        ctx.takeScreenshot("neu15_12_2048");
+        pruefen("2048: Tasten schieben (" + de.ja45.handy.erweiterung.spiele.zwei048.Seite2048.spiel().punkte() + " Punkte) und Stand gespeichert",
+                de.ja45.handy.erweiterung.spiele.zwei048.Seite2048.spiel().punkte() > 0
+                        && lesen(net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir().resolve("handymod-erweiterung/zweitausend.json")).contains("felder"));
+
+        // Ziel-Pfeil im Spiel, Handy zu
+        ctx.runOnClient(mc -> {
+            mc.setScreen(null);
+            de.ja45.handy.erweiterung.werkzeuge.karte.Karte.wegpunkte().stream().filter(w -> w.name.equals("Kartenraum")).findFirst()
+                    .ifPresent(de.ja45.handy.erweiterung.werkzeuge.karte.Karte::zielSetzen);
+            HandyMod.anzeige().umschalten();
+        });
+        ctx.waitTicks(15);
+        ctx.takeScreenshot("neu15_13_ziel_oben");
+        ctx.runOnClient(mc -> de.ja45.handy.erweiterung.werkzeuge.karte.Karte.zielAnzeigeWechseln());
+        ctx.waitTicks(3);
+        ctx.takeScreenshot("neu15_14_ziel_hotbar");
+        int mitVorher = ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.mitteilungen.Mitteilungen.alle().size());
+        int[] zielPos = ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.werkzeuge.karte.Karte.ziel().map(w -> new int[] {w.x, w.y, w.z}).orElse(null));
+        double[] start = ctx.computeOnClient(mc -> new double[] {mc.player.getX(), mc.player.getY(), mc.player.getZ()});
+        pruefen("Ziel: gesetzt", zielPos != null);
+        welt.getServer().runCommand("tp @a " + zielPos[0] + " " + zielPos[1] + " " + zielPos[2]);
+        ctx.waitTicks(10);
+        pruefen("Ziel: angekommen → Mitteilung, Ziel erledigt", ctx.computeOnClient(mc ->
+                de.ja45.handy.erweiterung.werkzeuge.karte.Karte.ziel().isEmpty()
+                        && de.ja45.handy.erweiterung.mitteilungen.Mitteilungen.alle().stream().anyMatch(m -> m.titel().equals("Ziel erreicht"))));
+        ctx.takeScreenshot("neu15_15_ziel_erreicht");
+        welt.getServer().runCommand(String.format(java.util.Locale.ROOT, "tp @a %.3f %.3f %.3f", start[0], start[1], start[2]));
+        ctx.runOnClient(mc -> {
+            while (de.ja45.handy.erweiterung.werkzeuge.karte.Karte.zielAnzeige() != 1) {
+                de.ja45.handy.erweiterung.werkzeuge.karte.Karte.zielAnzeigeWechseln();
+            }
+            HandyMod.anzeige().umschalten();
+            HandyIntegration.oeffnen(new de.ja45.handy.erweiterung.werkzeuge.karte.KarteSeite());
+        });
+        ctx.waitTicks(15);
+        ctx.takeScreenshot("neu15_16_karte_einstellung");
+        ctx.runOnClient(mc -> ((de.ja45.handy.erweiterung.werkzeuge.karte.KarteSeite) HandyMod.anzeige().aktuelle()).listeZeigen(true));
+        ctx.waitTicks(100);
+        ctx.takeScreenshot("neu15_16b_karte_liste");
+
+        // „Was ist neu“-Mitteilung nach einem Update
+        ctx.runOnClient(mc -> {
+            de.ja45.handy.erweiterung.mitteilungen.Mitteilungen.alleLoeschen();
+            de.ja45.handy.erweiterung.update.Neuigkeiten.testOffen();
+        });
+        ctx.waitTicks(140);
+        pruefen("Was ist neu: Mitteilung nach dem Update", ctx.computeOnClient(mc ->
+                de.ja45.handy.erweiterung.mitteilungen.Mitteilungen.alle().stream().anyMatch(m -> m.titel().endsWith("ist da"))));
+
+        // Stumm schalten
+        ctx.runOnClient(mc -> {
+            de.ja45.handy.erweiterung.mitteilungen.Mitteilungen.bannerWeg();
+            de.ja45.handy.erweiterung.mitteilungen.Mitteilungen.stummUmschalten("Karte");
+            de.ja45.handy.erweiterung.mitteilungen.Mitteilungen.hinzufuegen("Karte", "app_karte", "Test", "stumm", null);
+        });
+        pruefen("Stumm: kein Banner, steht aber in der Liste", ctx.computeOnClient(mc ->
+                de.ja45.handy.erweiterung.mitteilungen.Mitteilungen.banner() == null
+                        && de.ja45.handy.erweiterung.mitteilungen.Mitteilungen.alle().stream().anyMatch(m -> m.text().equals("stumm"))));
+        ctx.runOnClient(mc -> HandyIntegration.oeffnen(new de.ja45.handy.erweiterung.mitteilungen.MitteilungenSeite()));
+        ctx.waitTicks(8);
+        ctx.takeScreenshot("neu15_17_mitteilungen");
+        ctx.runOnClient(mc -> {
+            de.ja45.handy.erweiterung.mitteilungen.Mitteilungen.stummUmschalten("Karte");
+            HandyMod.anzeige().home();
+            HandyIntegration.oeffnen(new de.ja45.handy.mod.ui.seiten.EinstellungenSeite());
+        });
+        ctx.waitTicks(8);
+        ctx.takeScreenshot("neu15_18_einstellungen");
+    }
+
+    private void neu15Messenger(ClientGameTestContext ctx) throws Exception {
+        String adresse = "ws://127.0.0.1:" + relayPort;
+        String ich = ctx.computeOnClient(mc -> mc.getUser().getName());
+        TestFreund nele = new TestFreund(adresse, "Nele", true);
+        nele.senden("{\"t\":\"anfrage\",\"an\":\"" + ich + "\"}");
+        ctx.waitTicks(20);
+        ctx.runOnClient(mc -> de.ja45.handy.erweiterung.messenger.Relay.annehmen("Nele"));
+        nele.warte("neuer_freund");
+        ctx.waitTicks(10);
+        pruefen("0.15 Messenger: Server kann alles Neue", ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.messenger.Relay.serverNeu()));
+        nele.senden("{\"t\":\"nachricht\",\"an\":\"" + ich + "\",\"id\":\"n1\",\"text\":\"Hast du noch Eisen?\"}");
+        nele.senden("{\"t\":\"nachricht\",\"an\":\"" + ich + "\",\"id\":\"n2\",\"text\":\"Ich brauch einen Trichter\"}");
+        ctx.waitTicks(15);
+        ctx.runOnClient(mc -> {
+            HandyMod.anzeige().home();
+            HandyIntegration.oeffnen(new de.ja45.handy.erweiterung.messenger.ChatSeite("Nele"));
+        });
+        ctx.waitTicks(10);
+        ctx.runOnClient(mc -> chatNele().testMenue(1));
+        ctx.waitTicks(5);
+        ctx.takeScreenshot("neu15_20_menue");
+        // Antworten
+        ctx.runOnClient(mc -> chatNele().testMenueAktion("Antworten"));
+        ctx.waitTicks(4);
+        ctx.takeScreenshot("neu15_21_antwort_vorschau");
+        ctx.runOnClient(mc -> chatNele().testSenden("Ja, eine ganze Kiste"));
+        var ant = nele.warte("nachricht");
+        pruefen("Antwort: kommt mit Zitat an", ant != null && ant.has("antwort") && ant.getAsJsonObject("antwort").get("id").getAsString().equals("n1")
+                && ant.getAsJsonObject("antwort").get("text").getAsString().equals("Hast du noch Eisen?"));
+        // Reaktionen in beide Richtungen
+        ctx.runOnClient(mc -> de.ja45.handy.erweiterung.messenger.Relay.reagieren("Nele",
+                de.ja45.handy.erweiterung.messenger.Relay.chat("Nele").nachrichten.stream().filter(n -> "n2".equals(n.id)).findFirst().orElseThrow(), "daumen"));
+        var rk = nele.warte("reaktion");
+        pruefen("Reaktion: kommt beim Freund an", rk != null && rk.get("id").getAsString().equals("n2") && rk.get("r").getAsString().equals("daumen"));
+        String antId = ant == null ? "" : ant.get("id").getAsString();
+        nele.senden("{\"t\":\"reaktion\",\"an\":\"" + ich + "\",\"id\":\"" + antId + "\",\"r\":\"herz\"}");
+        ctx.waitTicks(10);
+        pruefen("Reaktion: vom Freund sichtbar", ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.messenger.Relay.chat("Nele").nachrichten.stream()
+                .anyMatch(n -> antId.equals(n.id) && n.reaktionen != null && "herz".equals(n.reaktionen.get("Nele")))));
+        pruefen("Zugestellt erst nach Bestätigung", ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.messenger.Relay.chat("Nele").nachrichten.stream()
+                .anyMatch(n -> antId.equals(n.id) && ("zugestellt".equals(n.status) || "geoeffnet".equals(n.status)))));
+        // Standort
+        ctx.runOnClient(mc -> chatNele().testPlus(-1));
+        ctx.waitTicks(4);
+        ctx.takeScreenshot("neu15_22_plus");
+        ctx.runOnClient(mc -> chatNele().testPlus(0));
+        var ort = nele.warte("nachricht");
+        pruefen("Standort: kommt mit Koordinaten und lesbarem Text an", ort != null && ort.has("ort") && ort.has("text"));
+        nele.senden("{\"t\":\"nachricht\",\"an\":\"" + ich + "\",\"id\":\"n3\",\"text\":\"Neles Basis: 640 / 70 / -320\",\"ort\":{\"x\":640,\"y\":70,\"z\":-320,"
+                + "\"dim\":\"minecraft:overworld\",\"welt\":\"x\",\"name\":\"Neles Basis\"}}");
+        // löschen durch den Absender
+        nele.senden("{\"t\":\"nachricht\",\"an\":\"" + ich + "\",\"id\":\"n4\",\"text\":\"ups, falscher Chat\"}");
+        ctx.waitTicks(15);
+        nele.senden("{\"t\":\"loeschen\",\"an\":\"" + ich + "\",\"id\":\"n4\"}");
+        ctx.waitTicks(10);
+        pruefen("Löschen: Freund löscht seine Nachricht", ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.messenger.Relay.chat("Nele").nachrichten.stream()
+                .anyMatch(n -> "n4".equals(n.id) && n.geloescht && n.text == null)));
+        ctx.takeScreenshot("neu15_23_chat");
+        ctx.runOnClient(mc -> de.ja45.handy.erweiterung.messenger.Relay.loeschen("Nele", de.ja45.handy.erweiterung.messenger.Relay.chat("Nele").nachrichten.stream()
+                .filter(n -> antId.equals(n.id)).findFirst().orElseThrow()));
+        var weg = nele.warte("geloescht");
+        pruefen("Löschen: eigene Nachricht verschwindet beim Freund", weg != null && weg.get("id").getAsString().equals(antId));
+
+        // Vier gewinnt
+        ctx.runOnClient(mc -> chatNele().testPlus(1));
+        ctx.waitTicks(10);
+        var ein = nele.warte("nachricht", o -> o.has("spiel"));
+        pruefen("Vier gewinnt: Einladung kommt an", ein != null && ein.getAsJsonObject("spiel").get("art").getAsString().equals("vier"));
+        String sid = ein == null ? "" : ein.getAsJsonObject("spiel").get("sid").getAsString();
+        ctx.runOnClient(mc -> HandyIntegration.oeffnen(new de.ja45.handy.erweiterung.messenger.SpielSeite(sid)));
+        ctx.waitTicks(5);
+        String zuege = "";
+        int[] meine = {3, 4, 5};
+        int[] ihre = {3, 4, 0};
+        for (int i = 0; i < 3; i++) {
+            int zug = meine[i];
+            boolean ok = ctx.computeOnClient(mc -> ((de.ja45.handy.erweiterung.messenger.SpielSeite) HandyMod.anzeige().aktuelle()).testZug(zug));
+            var sp = nele.warte("spiel");
+            zuege += (zuege.isEmpty() ? "" : ",") + zug;
+            pruefen("Vier gewinnt: mein Zug " + (i + 1) + " kommt an", ok && sp != null && sp.getAsJsonArray("zuege").toString().equals("[" + zuege + "]"));
+            zuege += "," + ihre[i];
+            nele.senden("{\"t\":\"spiel\",\"an\":\"" + ich + "\",\"sid\":\"" + sid + "\",\"art\":\"vier\",\"zuege\":[" + zuege + "]}");
+            ctx.waitTicks(12);
+        }
+        ctx.takeScreenshot("neu15_24_vier_gewinnt");
+        pruefen("Vier gewinnt: nicht zweimal hintereinander ziehen", ctx.computeOnClient(mc -> {
+            var sp = (de.ja45.handy.erweiterung.messenger.SpielSeite) HandyMod.anzeige().aktuelle();
+            return sp.testZug(6) && !sp.testZug(6);
+        }));
+        ctx.waitTicks(12);
+        pruefen("Vier gewinnt: vier in einer Reihe gewinnt", ctx.computeOnClient(mc -> {
+            var pa = de.ja45.handy.erweiterung.messenger.Spiele.partie(sid);
+            return pa != null && de.ja45.handy.erweiterung.messenger.Spiele.brett(pa).sieger() == 1;
+        }));
+        ctx.takeScreenshot("neu15_25_vier_gewonnen");
+        // Nele lädt zu Tic-Tac-Toe ein und zieht, während das Spiel zu ist
+        nele.senden("{\"t\":\"nachricht\",\"an\":\"" + ich + "\",\"id\":\"n5\",\"text\":\"Tic-Tac-Toe – spiel mit!\",\"spiel\":{\"sid\":\"tttnele00001\",\"art\":\"ttt\"}}");
+        ctx.waitTicks(10);
+        nele.senden("{\"t\":\"spiel\",\"an\":\"" + ich + "\",\"sid\":\"tttnele00001\",\"art\":\"ttt\",\"zuege\":[4]}");
+        ctx.waitTicks(10);
+        pruefen("Tic-Tac-Toe: Mitteilung „du bist dran“", ctx.computeOnClient(mc ->
+                de.ja45.handy.erweiterung.mitteilungen.Mitteilungen.alle().stream().anyMatch(m -> m.text() != null && m.text().contains("du bist dran"))));
+        ctx.runOnClient(mc -> {
+            de.ja45.handy.erweiterung.mitteilungen.Mitteilungen.bannerWeg();
+            HandyMod.anzeige().home();
+            HandyIntegration.oeffnen(new de.ja45.handy.erweiterung.messenger.SpielSeite("tttnele00001"));
+        });
+        ctx.waitTicks(5);
+        ctx.runOnClient(mc -> ((de.ja45.handy.erweiterung.messenger.SpielSeite) HandyMod.anzeige().aktuelle()).testZug(0));
+        ctx.waitTicks(12);
+        ctx.takeScreenshot("neu15_26_tictactoe");
+
+        // Verpasster Anruf: Nele ruft an und legt auf
+        ctx.runOnClient(mc -> HandyMod.anzeige().home());
+        nele.senden("{\"t\":\"anruf\",\"an\":\"" + ich + "\",\"id\":\"rufnele1\"}");
+        ctx.waitTicks(25);
+        pruefen("Anruf klingelt", ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.messenger.Anrufe.zustand()
+                != de.ja45.handy.erweiterung.messenger.Anrufe.Zustand.values()[0]));
+        nele.senden("{\"t\":\"anruf_ende\",\"id\":\"rufnele1\"}");
+        ctx.waitTicks(20);
+        pruefen("Verpasster Anruf steht im Chat und zählt als ungelesen", ctx.computeOnClient(mc -> {
+            var c = de.ja45.handy.erweiterung.messenger.Relay.chat("Nele");
+            return c.ungelesen > 0 && c.nachrichten.stream().anyMatch(n -> "verpasst".equals(n.anruf));
+        }));
+        ctx.runOnClient(mc -> {
+            de.ja45.handy.erweiterung.mitteilungen.Mitteilungen.bannerWeg();
+            HandyIntegration.oeffnen(new de.ja45.handy.erweiterung.messenger.MessengerSeite(0));
+        });
+        ctx.waitTicks(10);
+        ctx.takeScreenshot("neu15_27_chatliste");
+        ctx.runOnClient(mc -> HandyIntegration.oeffnen(new de.ja45.handy.erweiterung.messenger.AnrufListeSeite()));
+        ctx.waitTicks(8);
+        ctx.takeScreenshot("neu15_28_anrufliste");
+        ctx.runOnClient(mc -> HandyIntegration.oeffnen(new de.ja45.handy.erweiterung.messenger.ChatSeite("Nele")));
+        ctx.waitTicks(10);
+        ctx.takeScreenshot("neu15_29_chat_ende");
+        // Wegpunkt an Freund senden
+        ctx.runOnClient(mc -> {
+            de.ja45.handy.erweiterung.werkzeuge.karte.Karte.hinzufuegen("Dorf Nord", 100, 70, -900, 4);
+            var w = de.ja45.handy.erweiterung.werkzeuge.karte.Karte.wegpunkte().stream().filter(p -> p.name.equals("Dorf Nord")).findFirst().orElseThrow();
+            HandyMod.anzeige().home();
+            HandyIntegration.oeffnen(new de.ja45.handy.erweiterung.werkzeuge.karte.WegpunktSeite(w));
+        });
+        ctx.waitTicks(8);
+        ctx.takeScreenshot("neu15_30_wegpunkt");
+        ctx.runOnClient(mc -> HandyIntegration.oeffnen(new de.ja45.handy.erweiterung.messenger.OrtSendenSeite(
+                de.ja45.handy.erweiterung.werkzeuge.karte.Karte.wegpunkte().stream().filter(p -> p.name.equals("Dorf Nord")).findFirst().orElseThrow())));
+        ctx.waitTicks(8);
+        ctx.takeScreenshot("neu15_31_senden_an");
+        // Verbindungsabbruch ohne Abschied: Nachricht darf nicht verloren gehen
+        nele.ws.abort();
+        ctx.waitTicks(5);
+        ctx.runOnClient(mc -> de.ja45.handy.erweiterung.messenger.Relay.schreiben("Nele", "Kommt das an?", null));
+        ctx.waitTicks(20);
+        TestFreund nele2 = new TestFreund(adresse, "Nele", true);
+        var nach = nele2.warte("nachricht", o -> o.has("text") && "Kommt das an?".equals(o.get("text").getAsString()));
+        pruefen("Nachricht nach Verbindungsabbruch kommt trotzdem an", nach != null);
+        nele2.ws.abort();
+    }
+
+    private static de.ja45.handy.erweiterung.messenger.ChatSeite chatNele() {
+        return (de.ja45.handy.erweiterung.messenger.ChatSeite) HandyMod.anzeige().aktuelle();
+    }
+
     private void pixelgramTest(ClientGameTestContext ctx) {
         relayStarten(ctx);
         if (relayProzess == null) {
@@ -1485,12 +1887,19 @@ public final class ErweiterungClientTest implements FabricClientGameTest {
         final java.util.concurrent.LinkedBlockingQueue<com.google.gson.JsonObject> ein = new java.util.concurrent.LinkedBlockingQueue<>();
         private final StringBuilder teil = new StringBuilder();
         java.net.http.WebSocket ws;
+        /** Bestätigt Ereignisse wie eine Mod ab 0.15.0. */
+        private final boolean neu;
 
         TestFreund(String adresse, String name) throws Exception {
+            this(adresse, name, false);
+        }
+
+        TestFreund(String adresse, String name, boolean neu) throws Exception {
+            this.neu = neu;
             ws = java.net.http.HttpClient.newHttpClient().newWebSocketBuilder().buildAsync(java.net.URI.create(adresse), this)
                     .get(10, java.util.concurrent.TimeUnit.SECONDS);
             warte("hallo");
-            senden("{\"t\":\"login\",\"name\":\"" + name + "\",\"protokoll\":1}");
+            senden("{\"t\":\"login\",\"name\":\"" + name + "\",\"protokoll\":" + (neu ? "2,\"kann\":7" : "1") + "}");
             warte("willkommen");
         }
 
@@ -1498,14 +1907,18 @@ public final class ErweiterungClientTest implements FabricClientGameTest {
         public java.util.concurrent.CompletionStage<?> onText(java.net.http.WebSocket w, CharSequence data, boolean last) {
             teil.append(data);
             if (last) {
-                ein.add(com.google.gson.JsonParser.parseString(teil.toString()).getAsJsonObject());
+                com.google.gson.JsonObject o = com.google.gson.JsonParser.parseString(teil.toString()).getAsJsonObject();
                 teil.setLength(0);
+                if (neu && o.has("q")) {
+                    java.util.concurrent.CompletableFuture.runAsync(() -> senden("{\"t\":\"angekommen\",\"q\":[" + o.get("q").getAsLong() + "]}"));
+                }
+                ein.add(o);
             }
             w.request(1);
             return null;
         }
 
-        void senden(String json) {
+        synchronized void senden(String json) {
             ws.sendText(json, true).join();
         }
 

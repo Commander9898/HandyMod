@@ -13,6 +13,11 @@ public final class UhrDaten {
             wecker = new ArrayList<>();
         }
         wecker.removeIf(w -> w == null || w.stunde < 0 || w.stunde > 23 || w.minute < 0 || w.minute > 59);
+        for (Wecker w : wecker) {
+            if (w.name == null) {
+                w.name = "";
+            }
+        }
         return this;
     }
 }

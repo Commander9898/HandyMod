@@ -5,6 +5,27 @@ Zwei Testebenen, beide grün:
 - **73 JUnit-Tests** (`./gradlew test`) für die gesamte Logik, darunter eine Simulation eines Servers mit mehreren Clients. Hier läuft echter Nachrichtenaustausch zwischen zwei bis drei Spielern.
 - **149 Prüfungen im In-Game-Test** (`./gradlew runClientGameTest`): echter Minecraft-1.21.11-Client mit HandyMod 0.3.0 und dieser Erweiterung, Testwelt, Screenshots in `screenshots/`.
 
+## Messenger, Suche und neue Spiele (0.15.0)
+
+| Prüfung | Wo | Ergebnis |
+|---|---|---|
+| Protokoll 7: sichere Zustellung, Quittungen für Offline-Absender, Reaktion, Löschen, Spiel, verpasster Anruf, „ersetzt“, alte Mods weiter bedient | Relay-Test `RelayProtokoll7Test` | ✅ |
+| Messenger-Daten in Supabase sichern und laden; bei Ladefehler nichts überschreiben | Relay-Test `SupabaseLagerTest` | ✅ |
+| Antwort mit Zitat, Reaktionen in beide Richtungen, Löschen in beide Richtungen, Standort – mit zweitem Handy am echten Relay | In-Game `neu15_20`–`23` | ✅ |
+| 4 gewinnt bis zum Sieg, kein doppelter Zug; Tic-Tac-Toe mit Mitteilung „du bist dran“ | In-Game `neu15_24`–`26`, JUnit `BrettSpielTest` | ✅ |
+| Verpasster Anruf im Chat, in der Anrufliste und als ungelesen | In-Game `neu15_27`–`29` | ✅ |
+| Verbindung des Freundes hart gekappt: Nachricht kommt beim nächsten Verbinden an | In-Game | ✅ |
+| Lupe mit der Maus, Suche mit der Tastatur (App, Notiz, Wegpunkt, Rechnung), Enter | In-Game `neu15_01`–`04`, JUnit `SuchLogikTest` | ✅ |
+| AppStore mit Kategorien und Suchfeld, „Was ist neu“ nur nach einem Update | In-Game `neu15_05`–`08`, JUnit `NeuigkeitenTest` | ✅ |
+| Snake und 2048 mit echten Tasten; Leertaste bei Flatterhuhn | In-Game `neu15_09`–`12`, JUnit `SnakeSpielTest`, `Spiel2048Test` | ✅ |
+| Ziel-Pfeil oben und über der Hotbar, Ankunft beendet das Ziel | In-Game `neu15_13`–`16` | ✅ |
+| Radar zeigt in dieselbe Richtung wie der Kompass (12 Blickrichtungen) | JUnit `MobRadarTest` | ✅ |
+| Auto-Update: noch neueres ersetzt das wartende, kaputter Download schadet nicht | JUnit `AutoUpdateTest` | ✅ |
+
+Nicht getestet: zwei echte Minecraft-Konten gleichzeitig und die Sicherung im echten Supabase-Projekt (nur mit nachgebautem Server).
+
+Gesamt: **319 von 319** Prüfungen im Spieltest (mit geladenem MCEF), **166 JUnit-Tests** + 47 Relay-Tests grün.
+
 ## Abdeckung deiner Testliste
 
 | Gefordert | Wo getestet | Ergebnis |

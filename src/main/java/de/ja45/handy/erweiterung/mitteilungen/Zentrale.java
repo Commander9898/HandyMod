@@ -41,6 +41,7 @@ public final class Zentrale {
     public static void oeffnen(Ebene e) {
         ebene = e;
         if (e == Ebene.MITTEILUNGEN) {
+            ROLLE.nachOben();
             Mitteilungen.gelesen();
         }
     }
@@ -121,32 +122,53 @@ public final class Zentrale {
             z.text("Mitteilungen", x + 2, y, Farben.WEISS);
             z.textRechts("Alle löschen", x + b - 2, y, 0xC0FFFFFF);
             z.klickbar(x + b - 60, y - 3, 60, 13, Mitteilungen::alleLoeschen);
-            y += 13;
-            int unten = z.y + z.h - 14;
+            y += 11;
+            // Liste rollt mit dem Mausrad – auch die älteren sind erreichbar
+            int kh = 34;
+            int ry = ROLLE.beginnen(z, y, y0 + z.h - 18) - 2;
             for (Mitteilungen.Mitteilung m : alle) {
-                int kh = 34;
-                if (y + kh > unten) {
-                    int rest = alle.size() - alle.indexOf(m);
-                    z.textMitte("+ " + rest + " weitere", z.x + z.b / 2, y + 2, 0x90FFFFFF);
-                    break;
+                if (ROLLE.sichtbar(ry, kh)) {
+                    karte(z, m, x, ry, b, kh, ROLLE);
                 }
-                karte(z, m, x, y, b, kh);
-                y += kh + 4;
+                ry += kh + 4;
             }
+            ROLLE.beenden(z, ry);
+            Mitteilungen.gelesen(); // was hier zu sehen ist, gilt als gelesen – auch wenn es gerade erst kommt
         }
         // Griff unten zum Schließen
         z.rund(z.x + z.b / 2f - 18, y0 + z.h - 9, 36, 3, 1.5f, 0x90FFFFFF);
         z.klickbar(z.x, y0 + z.h - 16, z.b, 16, Zentrale::schliessen);
     }
 
-    private static void karte(Zeichner z, Mitteilungen.Mitteilung m, int x, int y, int b, int h) {
+    private static final de.ja45.handy.erweiterung.ui.Rollbereich ROLLE = new de.ja45.handy.erweiterung.ui.Rollbereich();
+
+    /** Mausrad: Ist die Mitteilungszentrale offen, rollt sie – nicht die App darunter. */
+    public static boolean rad(double delta) {
+        if (ebene == Ebene.KEINE) {
+            return false;
+        }
+        if (ebene == Ebene.MITTEILUNGEN) {
+            ROLLE.rad(delta);
+        }
+        return true;
+    }
+
+    private static void klick(Zeichner z, de.ja45.handy.erweiterung.ui.Rollbereich r, int x, int y, int b, int h, Runnable a) {
+        if (r == null) {
+            z.klickbar(x, y, b, h, a);
+        } else {
+            r.klickbar(z, x, y, b, h, a);
+        }
+    }
+
+    private static void karte(Zeichner z, Mitteilungen.Mitteilung m, int x, int y, int b, int h, de.ja45.handy.erweiterung.ui.Rollbereich r) {
         z.rund(x, y, b, h, 9f, 0xC03A3A44);
         Bausteine.icon(z, m.symbol(), x + 6, y + 6, 14);
         z.text(z.gekuerzt(m.app().toUpperCase(Locale.GERMAN), b - 60), x + 24, y + 5, 0xB0FFFFFF);
         z.textRechts(Mitteilungen.vor(m.zeit()), x + b - 14, y + 5, 0x90FFFFFF);
         z.text(z.gekuerzt(m.titel(), b - 30), x + 24, y + 15, Farben.WEISS);
         z.text(z.gekuerzt(m.text(), b - 30), x + 24, y + 24, 0xD0FFFFFF);
-        z.klickbar(x, y, b - 14, h, () -> {
+        klick(z, r, x, y, b - 14, h, () -> {
             schliessen();
             Mitteilungen.entfernen(m);
             if (m.aktion() != null) {
@@ -157,7 +179,7 @@ public final class Zentrale {
             }
         });
         z.text("×", x + b - 9, y + 4, 0x90FFFFFF);
-        z.klickbar(x + b - 14, y, 14, 14, () -> Mitteilungen.entfernen(m));
+        klick(z, r, x + b - 14, y, 14, 14, () -> Mitteilungen.entfernen(m));
     }
 
     private static int musikKarte(Zeichner z, int x, int y, int b) {
@@ -397,7 +419,7 @@ public final class Zentrale {
                 z.rund(x + 10, y + kh + 3, b - 20, 5, 4f, 0x803A3A44);
                 z.rund(x + 5, y + kh, b - 10, 5, 4f, 0xA03A3A44);
             }
-            karte(z, m, x, y, b, kh);
+            karte(z, m, x, y, b, kh, null);
             gezeigt++;
             y += kh + 4;
             if (letzte) {

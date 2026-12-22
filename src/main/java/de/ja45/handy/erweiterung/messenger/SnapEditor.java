@@ -489,6 +489,9 @@ public final class SnapEditor implements Seite {
 
     @Override
     public boolean rad(double delta, HandyAnzeige anzeige) {
+        if (wahl != null) {
+            return wahl.rad(delta);
+        }
         if (auswahl != null && elemente.contains(auswahl) && wahl == null) {
             auswahl.groesse = klemmen((float) (auswahl.groesse * Math.pow(1.12, delta)), SnapKamera.MIN_GROESSE, SnapKamera.MAX_GROESSE);
             return true;

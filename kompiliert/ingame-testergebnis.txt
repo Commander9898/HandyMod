@@ -47,11 +47,244 @@ OK      Kamera: Selfie zeigt den Spieler (nicht die leere Wiese)
 OK      Musik: Schallplatten-Lieder gefunden (21)
 OK      Musik: spielt
 OK      Musik: Pause
+INFO    Musik: Tonkanal vorhanden: true
+OK      Musik: bleibt nach Spielpause pausiert
+OK      Musik: läuft nach erneutem Antippen weiter
 OK      Musik: keine Hintergrundmusik dazwischen
 OK      Mitteilungen: gespeichert
 OK      Taschenlampe: Blocklicht 0 → 12
 OK      Taschenlampe: wieder aus
-OK      Startbildschirm: 26 Apps, scrollt nach unten
+OK      Startbildschirm: 29 Apps auf 2 Seiten, Mausrad blättert
+OK      Bearbeiten: Kamera (Systemapp) lässt sich nicht entfernen
+OK      Bearbeiten: Rechner entfernt
+OK      Bearbeiten: Rechner wieder installierbar
+OK      Uhr: App auf dem Startbildschirm
+OK      Uhr: Timer abgelaufen → Mitteilung
+OK      Uhr: Wecker angelegt
+OK      Uhr: Spielzeit-Wecker klingelt bei 18:00
+OK      Umsortieren: Uhr steht vorne
+OK      Widgets: ausblendbar
+OK      Banner: erscheint bei neuer Mitteilung
+OK      Banner: verschwindet nach ein paar Sekunden
+OK      Sperrbildschirm: zeigt Mitteilungen
+INFO    Spotify-Quelle: Teststand
+OK      Spotify: zeigt aktuelles Lied
+OK      Relay verbunden (für Family Link)
+OK      Messenger: mit Relay verbunden
+OK      Messenger: Freundschaftsanfrage kommt an
+OK      Messenger: Freundschaft beim Test-Freund bestätigt
+OK      Messenger: Nachricht und Snap empfangen
+OK      Messenger: Story von Max sichtbar
+OK      Messenger: „Geöffnet“ geht an den Absender
+OK      Messenger: eigene Nachricht kommt beim Freund an
+OK      Messenger: „tippt …“ und „Geöffnet“
+OK      Snap-Kamera: vor dem Foto keine Sticker-, Text- oder Info-Knöpfe (1 Knopf rechts)
+OK      Snap: nach dem Foto öffnet sich „Bearbeiten“
+OK      Snap: noch nicht fertig – nichts in der Galerie
+INFO    Bearbeiten: 3 Werkzeug-Knöpfe
+OK      Bearbeiten: Werkzeuge T, Sticker, Infos da
+OK      Bearbeiten: Sticker per Maus eingefügt
+OK      Bearbeiten: Sticker mit der Maus verschoben (0.50,0.45 → 0.26,0.54)
+OK      Bearbeiten: Sticker am Griff vergrößert (1.00 → 1.93)
+OK      Bearbeiten: Mausrad macht kleiner
+OK      Bearbeiten: auf den Mülleimer ziehen löscht
+OK      Bearbeiten: × am Element löscht
+OK      Bearbeiten: Sticker und Text bleiben
+OK      Snap gesendet: Bearbeiten/Kamera zu, zurück in der Chatliste
+OK      Snap gesendet: Kreisel „wird gesendet …“ dreht sich
+OK      Messenger: Snap kommt beim Freund an
+OK      Messenger: eigene Story gepostet
+OK      Snap gesendet: danach „Gesendet ✓“
+OK      Messenger: fertiger Snap in der Galerie gespeichert
+OK      Flammen: Snap hin und zurück zählt heute als Tag (1)
+OK      Flammen: 12 Tage am Stück
+OK      Flammen: um 22:30 ohne Snaps von heute läuft sie ab (Sanduhr)
+OK      Flammen: Mitteilung „Flamme erlischt bald“
+INFO    Snap 325×662, Pixel rot 255 blau 116
+OK      Messenger: Nether-Filter steckt im gespeicherten Foto (rot > blau)
+INFO    Snap Textbalken-Pixel Helligkeit 765
+OK      Messenger: Max auf der Karte
+OK      Messenger: eigener Standort nach Freigabe beim Freund
+OK      Messenger: Geistmodus versteckt den Standort
+OK      Messenger: Story-Zuschauer gemeldet
+OK      Messenger: ersetzt die Nachrichten-App
+OK      Gruppe: angelegt und beim Freund angekommen
+OK      Gruppe: Nachrichten von beiden Freunden
+OK      Gruppe: eigene Nachricht kommt bei allen an
+OK      Sprachnachricht: empfangen und abgespielt (33 Blöcke, Pegel 0.80)
+OK      Sprachnachricht: eigene kommt beim Freund an
+OK      Anruf: klingelt
+OK      Anruf: verbunden
+OK      Anruf: Stimme vom Freund kommt an (17 Blöcke)
+OK      Anruf: eigenes Mikrofon geht zum Freund
+OK      Anruf: grüne Pille führt zurück in die Anruf-Ansicht
+OK      Anruf: Ansicht wie vorher (Messenger darunter, Zurück funktioniert)
+OK      Anruf: Sperrbildschirm zeigt den Anruf, Antippen führt zurück
+OK      Anruf: Mitteilungszentrale zeigt den Anruf, Antippen führt zurück
+OK      Anruf: aufgelegt
+OK      FaceTime: Videoanruf klingelt
+OK      FaceTime: Bild vom Freund kommt an (10)
+OK      FaceTime: eigenes Kamerabild geht als JPEG zum Freund (Mitte #ff824935)
+OK      FaceTime: Bildgröße „Normal“ 270×480 (270×480)
+INFO    FaceTime: gesendet 20 Bilder/s (Software-Grafik im Test), verworfen 0
+OK      FaceTime: eigenes Bild ist Selfie-Kamera
+OK      FaceTime: kleines Bild antippen macht dich groß
+OK      FaceTime: nochmal antippen tauscht zurück
+OK      FaceTime: Kamera aus wird dem Freund gemeldet
+OK      FaceTime: Kamera des Freundes aus wird angezeigt
+OK      FaceTime: Auflegen
+OK      FaceTime: danach wieder normale Kamera (keine Selfie-Reste)
+OK      Gruppenanruf: klingelt bei dir (Bauteam, von Max)
+OK      Gruppenanruf: per Maus angenommen
+OK      Gruppenanruf: Server meldet 2 Teilnehmer
+INFO    Gruppenanruf: 25 gemischte Blöcke abgespielt, Spitzenpegel 1.00
+OK      Gruppenanruf: Stimmen von Max und Lena werden gemischt abgespielt
+OK      Gruppenanruf: 2 andere Teilnehmer
+OK      Gruppenanruf: Videobilder von Max und Lena kommen an
+OK      Gruppenanruf: dein Mikrofon geht an die anderen
+OK      Gruppenanruf: dein Kamerabild geht an die anderen
+OK      Gruppenanruf: Lena ist stumm (wird angezeigt)
+OK      Gruppenanruf: Kachel antippen holt sie groß (Max, 3 Kacheln)
+OK      Gruppenanruf: Max auf 0 % ist bei dir stumm (Pegel 0.000)
+OK      Gruppenanruf: deine Kamera aus wird allen gemeldet
+OK      Gruppenanruf: nach dem Verlassen läuft er für die anderen weiter (Beitreten im Chat)
+OK      Gruppenanruf: „Beitreten“ im Gruppenchat per Maus
+OK      Gruppenanruf: wieder 3 Teilnehmer
+OK      Gruppenanruf: vorbei, wenn alle weg sind
+OK      Family Link: eigener Name kommt vom Messenger-Server
+OK      Family Link: Protokollzeile kommt über den Relay an
+OK      Messenger: Kamera drehen per Mausklick
+OK      Messenger: Kamera zurückdrehen per Mausklick
+OK      Messenger: Kamera drehen trifft auch, solange das Handy noch schräg liegt (schräg 0.33)
+INFO    Knöpfe kamera: 19 Flächen, ohne Wirkung: #1(161,204 11x11) #6(134,183 15x9) #13(147,249 38x19)
+INFO    Knöpfe chats: 16 Flächen, ohne Wirkung: #9(109,249 38x19)
+INFO    Knöpfe karte: 11 Flächen, ohne Wirkung: #0(201,27 10x9) #1(211,27 10x9) #6(186,249 38x19)
+INFO    Knöpfe chat_max: 25 Flächen, ohne Wirkung: #10(119,172 86x12) #12(119,198 86x12)
+INFO    Knöpfe freunde: 11 Flächen, ohne Wirkung: #1(113,62 77x12) #2(113,62 77x12)
+INFO    Knöpfe einstellungen: 14 Flächen, ohne Wirkung: #1(113,62 107x12) #2(113,62 107x12) #3(113,77 107x12) #6(116,262 33x8)
+INFO    Knöpfe galerie: 6 Flächen, ohne Wirkung: keine
+OK      Server-Neustart ohne Daten: Kontakt Max bleibt (wartet auf Max)
+OK      Server-Neustart ohne Daten: Nachrichten bleiben (9)
+OK      Server-Neustart ohne Daten: 1 Gruppe(n) bleiben mit derselben Id
+OK      Server-Neustart ohne Daten: Freundschaft mit Max ist wiederhergestellt
+OK      Server-Neustart ohne Daten: Max ist wieder in der Gruppe
+OK      Server-Neustart ohne Daten: neue Nachricht kommt an, alte sind noch da
+OK      Bauliste: Glas im Inventar wird automatisch abgehakt
+OK      Farm-Rechner: Messung (5 in 1 Min ≈ 300/h, gemessen 294)
+OK      Todes-App: Tod gespeichert, Timer läuft (Bereich geladen)
+OK      Todes-App: als Ziel auf der Karte
+OK      Notizen: Text aus dem Buch in der Hand
+OK      Notizen: gespeichert
+OK      Server-Info: TPS bekannt
+OK      Server-Info: TPS-Schätzung aus Zeitpaketen (20 Ticks/s)
+OK      Pop-up: bei geschlossenem Handy oben rechts sichtbar (2)
+OK      Pop-up: verschwindet, wenn das Handy offen ist
+OK      Pop-up: nicht bei „Nicht stören“
+OK      Startseiten: „+ Seite“ legt eine neue Seite an (2 → 3)
+OK      Startseiten: es wird zur neuen Seite gewechselt
+OK      Startseiten: App im Bearbeiten-Modus antippen wählt sie aus (app_uhr)
+OK      Startseiten: App auf die neue Seite verschoben
+OK      Startseiten: Seite mit App bleibt nach „Fertig“
+OK      Startseiten: leere Seite verschwindet wieder
+OK      App-Übersicht: Knopf neben dem Home-Balken
+OK      App-Übersicht: öffnet sich und zeigt beide Apps (2)
+OK      App-Übersicht: Karte antippen öffnet genau dieselbe Zähler-Seite wieder
+OK      App-Übersicht: Wechsel zum Rechner
+OK      App-Übersicht: ✕ schließt eine App (2 → 1)
+OK      Zähler: + mit der Maus zählt hoch (3 Klicks → 3)
+OK      Zähler: Umbenennen
+OK      Zähler: drei Zellen, neue starten bei 0
+OK      Visuals: App registriert
+OK      Visuals: Schalter mit der Maus schaltet Jump Circles (true → false)
+INFO    Visuals: Stil 0 → 3
+OK      Visuals: Auswahl mit der Maus ändert den Stil
+OK      Visuals: Trainings-Dummy erscheint (nur im Client)
+OK      Visuals: Server kennt den Dummy nicht
+INFO    Visuals: Dummy 20.0 → 7.4406404 HP, Combo 2, Schadenszahlen 1
+OK      Visuals: Treffer auf Dummy machen Schaden
+OK      Visuals: Combo-Zähler zählt
+OK      Visuals: Schadenszahlen erscheinen
+OK      Visuals: Statistik zählt Treffer
+OK      Visuals: Ziel erkannt (Target HUD/Render)
+OK      Visuals: Kill wird erkannt und gezählt
+OK      Visuals: Sprung erzeugt Jump Circle
+OK      Visuals: Trail zeichnet Punkte auf
+INFO    Visuals: Watermark x 0.005 → 0.317
+OK      Visuals: HUD-Element mit der Maus verschoben
+OK      Visuals: Mausrad vergrößert HUD-Element
+INFO    Visuals: Client-Zeit 13000, Regen 1.0, Server regnet: false
+OK      Visuals: Eigene Zeit (19 Uhr = 13000)
+OK      Visuals: Eigenes Wetter nur im Client
+OK      Visuals: Dummy wieder weg
+OK      Fuchs-Zähler: App registriert
+INFO    Fuchs-Zähler: ganze Höhe 3 (rot 2, Schnee 1)
+OK      Fuchs-Zähler: zählt 3 Füchse im Chunk, nicht den im Nachbar-Chunk
+OK      Fuchs-Zähler: rot und Schnee getrennt
+INFO    Fuchs-Zähler: Y -62–-55: 2, Y -50–-40: 1
+OK      Fuchs-Zähler: Höhenbereich unten (vertauschte Grenzen) zählt 2
+OK      Fuchs-Zähler: Höhenbereich oben zählt nur den Schneefuchs
+OK      Fuchs-Zähler: Hotbar-Anzeige per Maus ausgeschaltet
+OK      Fuchs-Zähler: „+“ erhöht „Von Y“ (-50 → -49)
+OK      Server-Info: Spielerliste klappt per Maus auf
+INFO    Server-Info: Spieler [Tester (du)]
+OK      Server-Info: Liste enthält dich
+OK      Server-Info: Spielerliste klappt wieder zu
+OK      Audio: Zeile „Audio & Mikrofon“ in den Handy-Einstellungen öffnet die Seite
+INFO    Audio: Mikrofon-Pegel 100 % = 0.35, 200 % = 0.71
+OK      Audio: „Mikrofon testen“ per Maus zeigt Pegel
+OK      Audio: Mikrofon-Lautstärke 200 % macht lauter
+INFO    Audio: 0 Audiogeräte im Test-System gefunden (ohne Soundkarte meist 0)
+OK      Audio: Mikrofontest stoppt, wenn die Seite zu ist
+OK      Würfel: Werte 1 bis 6
+OK      Orakel: antwortet
+OK      Haustier: Füttern macht satt
+OK      Keks-Klicker: Oma gekauft, backt
+OK      Mob-Radar: Zombie und Schwein gefunden
+OK      Schrittzähler: zählt gelaufene Blöcke (+5.6)
+OK      Snake und 2048 sind nach dem Update von selbst da
+OK      AppStore: jede App ist in einem Abschnitt
+OK      Startbildschirm: Lupe gefunden
+OK      Startbildschirm: Lupe öffnet die Suche
+OK      Suche: App, Notiz und Wegpunkt per Tastatur gefunden [Apps: Karte, Notizen: Kartoffelfarm, Wegpunkte: Kartenraum]
+OK      Suche rechnet [Rechnen: = 197]
+OK      Suche: Enter öffnet den ersten Treffer
+OK      Snake: Pfeiltaste startet und lenkt
+OK      Snake: gegen die Wand ist vorbei
+OK      Flatterhuhn: Leertaste fliegt los, Spieler springt nicht
+OK      2048: Tasten schieben (384 Punkte) und Stand gespeichert
+OK      Ziel: gesetzt
+OK      Ziel: angekommen → Mitteilung, Ziel erledigt
+OK      Was ist neu: Mitteilung nach dem Update
+OK      Stumm: kein Banner, steht aber in der Liste
+OK      0.15 Messenger: Server kann alles Neue
+OK      Antwort: kommt mit Zitat an
+OK      Reaktion: kommt beim Freund an
+OK      Reaktion: vom Freund sichtbar
+OK      Zugestellt erst nach Bestätigung
+OK      Standort: kommt mit Koordinaten und lesbarem Text an
+OK      Löschen: Freund löscht seine Nachricht
+OK      Löschen: eigene Nachricht verschwindet beim Freund
+OK      Vier gewinnt: Einladung kommt an
+OK      Vier gewinnt: mein Zug 1 kommt an
+OK      Vier gewinnt: mein Zug 2 kommt an
+OK      Vier gewinnt: mein Zug 3 kommt an
+OK      Vier gewinnt: nicht zweimal hintereinander ziehen
+OK      Vier gewinnt: vier in einer Reihe gewinnt
+OK      Tic-Tac-Toe: Mitteilung „du bist dran“
+OK      Anruf klingelt
+OK      Verpasster Anruf steht im Chat und zählt als ungelesen
+OK      Nachricht nach Verbindungsabbruch kommt trotzdem an
+OK      Browser: App registriert und installiert
+INFO    Browser: Chromium-Stand: null
+OK      Browser: Chromium startet
+OK      Browser: lokale Seite geladen
+OK      Browser: Tippen auf einen Link öffnet ihn (http://127.0.0.1:46691/geklickt)
+OK      Browser: Tastatur schreibt in die Webseite (http://127.0.0.1:46691/gesucht?q=hallo)
+INFO    Browser-Codecs: http://127.0.0.1:46691/ergebnis?h264=nein/-&aac=nein/-&hevc=nein/-&vp9=probably/mse&av1=probably/mse&opus=probably/mse
+OK      Browser: H.264-Video spielt nach Umwandlung (http://127.0.0.1:46691/ergebnis?spielt=1.6&b=360&cpt=probably)
+OK      Browser: Seite glaubt, MP4/H.264 geht (http://127.0.0.1:46691/ergebnis?spielt=1.6&b=360&cpt=probably)
+OK      Browser: Same-Origin-Schutz aktiv (http://127.0.0.1:46691/ergebnis?blockiert)
+OK      Browser: Adressleiste öffnet eingetippte Adresse (http://127.0.0.1:46691/geklickt)
 OK      Inventar: Handy neben dem Inventar
 OK      Inventar: Maus bedient das Handy (RechnerSeite → StartSeite)
 OK      Inventar bleibt offen
@@ -76,7 +309,7 @@ OK      Block wurde nicht gesetzt
 OK      Nach Pause: Abbauen erlaubt
 OK      Nach Pause: Bauen erlaubt
 OK      Nach Pause: Bauen klappt (Success[swingSource=CLIENT, itemContext=ItemContext[wasItemInteraction=true, heldItemTransformedTo=null]])
-OK      Nach Pause: Block steht
+OK      Nach Pause: Block steht (BlockPos{x=9, y=-61, z=5}; Server: (7.6, -60.0, 5.5), SURVIVAL, Hand 3 minecraft:dirt, Feld Block{minecraft:dirt}, Boden Block{minecraft:grass_block}[snowy=false], Wesen [])
 OK      Family-Link-Nachricht im Chat versteckt
 OK      Normale Nachricht sichtbar
 OK      Gefälschte Nachricht hat nichts verändert
@@ -87,4 +320,4 @@ OK      Nach Deinstallation nichts gesperrt
 OK      Neu installiert: Daten noch da
 OK      Neu installiert: Sperren wieder aktiv
 
-86 von 86 bestanden
+319 von 319 bestanden

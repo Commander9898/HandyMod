@@ -3,9 +3,9 @@ package de.ja45.handy.erweiterung.spiele.flatterhuhn;
 import de.ja45.handy.erweiterung.integration.HandyIntegration;
 import de.ja45.handy.erweiterung.spiele.Bestwerte;
 import de.ja45.handy.erweiterung.ui.Bausteine;
+import de.ja45.handy.erweiterung.ui.TastenSpiel;
 import de.ja45.handy.mod.ui.Farben;
 import de.ja45.handy.mod.ui.HandyAnzeige;
-import de.ja45.handy.mod.ui.Seite;
 import de.ja45.handy.mod.ui.Zeichner;
 import java.util.Random;
 import org.lwjgl.glfw.GLFW;
@@ -14,7 +14,7 @@ import org.lwjgl.glfw.GLFW;
  * Flatterhuhn: tippen, damit das Huhn flattert, und durch die Lücken zwischen den Säulen fliegen.
  * Tastatur: Leertaste oder Pfeil hoch.
  */
-public final class FlatterhuhnSeite implements Seite {
+public final class FlatterhuhnSeite implements TastenSpiel {
     public static final String REKORD = "flatterhuhn";
 
     private static final int HIMMEL_OBEN = 0xFF5FB4F0;

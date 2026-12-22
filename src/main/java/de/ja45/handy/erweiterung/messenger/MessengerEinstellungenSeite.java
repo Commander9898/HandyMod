@@ -32,6 +32,15 @@ public final class MessengerEinstellungenSeite implements Seite {
         z.textMitte("Verbinden", x + b / 2, y + 5, Farben.WEISS);
         rolle.klickbar(z, x, y, b, 18, this::verbinden);
         y += 24;
+        if (!Relay.daten().server.equalsIgnoreCase(Relay.STANDARD_SERVER)) {
+            Bausteine.karte(z, x, y, b, 18, MessengerSeite.GRUEN);
+            z.textMitte(z.gekuerzt("HandyMod-Server benutzen", b - 8), x + b / 2, y + 5, Farben.WEISS);
+            rolle.klickbar(z, x, y, b, 18, () -> {
+                adresse.setzen(Relay.STANDARD_SERVER);
+                verbinden();
+            });
+            y += 24;
+        }
         String status = switch (Relay.zustand()) {
             case ANGEMELDET -> "Verbunden als " + Relay.ich();
             case VERBINDET -> "Verbinde …";

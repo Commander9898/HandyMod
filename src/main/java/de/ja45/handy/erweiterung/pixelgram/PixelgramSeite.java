@@ -22,6 +22,7 @@ public final class PixelgramSeite implements Seite {
     private final ProfilAnsicht profil = new ProfilAnsicht(null);
 
     public PixelgramSeite() {
+        PostKarte.menue = null; // Menü vom letzten Mal nicht mitten im Feed offen lassen
         profil.neuLaden();
     }
 
@@ -69,8 +70,8 @@ public final class PixelgramSeite implements Seite {
     static String hinweis() {
         if (!Relay.angemeldet()) {
             return Relay.zustand() == Relay.Zustand.VERBINDET ? "Verbinde mit dem Server …"
-                    : "Nicht mit dem HandyMod-Server verbunden. Trag im Messenger (oben links auf dein Bitmoji) den Server ein – "
-                            + "Pixelgram läuft über denselben Server.";
+                    : "Nicht mit dem HandyMod-Server verbunden. Öffne den Messenger, tippe oben links auf dein Bitmoji und dann auf "
+                            + "„HandyMod-Server benutzen“ – Pixelgram läuft über denselben Server.";
         }
         if (!Relay.serverPixelgram()) {
             return "Dein HandyMod-Server ist zu alt für Pixelgram. Bitte den Relay aktualisieren (ab Version 0.14).";

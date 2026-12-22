@@ -2,9 +2,9 @@ package de.ja45.handy.erweiterung.spiele.minesweeper;
 
 import de.ja45.handy.erweiterung.spiele.Bestwerte;
 import de.ja45.handy.erweiterung.ui.Bausteine;
+import de.ja45.handy.erweiterung.ui.TastenSpiel;
 import de.ja45.handy.mod.ui.Farben;
 import de.ja45.handy.mod.ui.HandyAnzeige;
-import de.ja45.handy.mod.ui.Seite;
 import de.ja45.handy.mod.ui.Zeichner;
 import java.util.Locale;
 import java.util.Random;
@@ -14,7 +14,7 @@ import org.lwjgl.glfw.GLFW;
  * Minesweeper. Feld antippen deckt auf, im Fahnen-Modus wird markiert. Tippen auf eine Zahl, um die
  * herum alle Fahnen stehen, deckt die restlichen Nachbarn auf. Taste F wechselt den Modus.
  */
-public final class MinesweeperSeite implements Seite {
+public final class MinesweeperSeite implements TastenSpiel {
     private static final int[] ZAHL_FARBE = {0, 0xFF5AA9FF, 0xFF4CD964, 0xFFFF5A5A, 0xFFC17BFF, 0xFFFF9F43, 0xFF2ED1C4,
             0xFFEDEDED, 0xFFA0A0A0};
     private static final int ZU = 0xFF3A3F4B;

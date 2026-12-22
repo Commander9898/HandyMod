@@ -129,6 +129,12 @@ public final class FuchsZaehler {
         stand = new Stand(rot + schnee, rot, schnee, chunk.x, chunk.z, b[0], b[1]);
     }
 
+    /** Ohne die App im Handy gibt es auch keine Anzeige – sonst stünde „Füchse im Chunk“ bei jedem im Bild. */
+    static boolean installiert() {
+        var inst = de.ja45.handy.erweiterung.integration.ErweiterungsApps.installationen();
+        return inst != null && inst.installiert("fuchszaehler");
+    }
+
     /** Text über der Hotbar (wie im Original: „Füchse im Chunk: N“). */
     public static String hudText() {
         String t = "Füchse im Chunk: " + stand.gesamt();
@@ -141,7 +147,7 @@ public final class FuchsZaehler {
     /** HUD-Element über der Hotbar. */
     public static void zeichnenHud(GuiGraphics g) {
         Minecraft mc = Minecraft.getInstance();
-        if (!daten.ueberHotbar || mc.level == null || mc.player == null || mc.options.hideGui) {
+        if (!installiert() || !daten.ueberHotbar || mc.level == null || mc.player == null || mc.options.hideGui) {
             return;
         }
         Component text = Component.literal(hudText());

@@ -45,7 +45,7 @@ public final class Sprachnachrichten {
 
     public static void starten(String chat) {
         abbrechen();
-        if (Anrufe.zustand() == Anrufe.Zustand.VERBUNDEN) {
+        if (Anrufe.zustand() == Anrufe.Zustand.VERBUNDEN || GruppenAnruf.zustand() == GruppenAnruf.Zustand.VERBUNDEN) {
             return; // Mikrofon gehört gerade dem Anruf
         }
         puffer = new ByteArrayOutputStream();
@@ -90,6 +90,28 @@ public final class Sprachnachrichten {
         if (dauer >= 500) {
             Relay.sprachnachricht(an, daten, dauer);
         }
+    }
+
+    private static volatile long gesehen;
+
+    /** Jedes Bild, solange die Aufnahme im Chat zu sehen ist. */
+    static void sichtbar() {
+        gesehen = System.currentTimeMillis();
+    }
+
+    /**
+     * Jeden Client-Tick: Ist der Chat nicht mehr zu sehen (Handy zu, Startbildschirm, andere App), wird die Aufnahme
+     * verworfen – sonst bliebe das Mikrofon unbemerkt an.
+     */
+    public static void tick() {
+        if (aufnahme != null && System.currentTimeMillis() - Math.max(gesehen, aufnahmeStart) > 1500) {
+            abbrechen();
+        }
+    }
+
+    /** Läuft gerade irgendeine Aufnahme? */
+    public static boolean nimmtAuf() {
+        return aufnahme != null;
     }
 
     /** Für Tests: fertige Daten direkt schicken. */

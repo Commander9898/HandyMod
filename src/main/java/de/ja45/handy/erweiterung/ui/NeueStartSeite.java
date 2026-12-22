@@ -317,20 +317,49 @@ public final class NeueStartSeite {
         }
     }
 
-    /** Seitenpunkte; antippen links/rechts der Mitte blättert. */
+    /** Unten in der Mitte: Lupe (Suche) und Seitenpunkte; ein Punkt blättert zu seiner Seite. */
     private static void punkte(Zeichner z, int y) {
-        if (seitenAnzahl <= 1 && !bearbeiten) {
+        int abstand = 8;
+        boolean mitPunkten = seitenAnzahl > 1 || bearbeiten;
+        if (!mitPunkten) {
+            // nur eine Seite: „Suchen“ ausgeschrieben
+            int tb = Math.round(z.font.width("Suchen") * 0.75f);
+            int pb = tb + 24;
+            int px = z.x + (z.b - pb) / 2;
+            z.rund(px, y - 6, pb, 12, 6f, z.ueber(px, y - 6, pb, 12) ? 0x60000000 : 0x40000000);
+            lupe(z, px + 9, y - 0.5f);
+            Bausteine.textSkaliert(z, "Suchen", px + 16, y - 3, 0.75f, Farben.WEISS);
+            z.klickbar(px - 2, y - 7, pb + 4, 14, NeueStartSeite::suchen);
             return;
         }
-        int abstand = 8;
         int breite = (seitenAnzahl - 1) * abstand;
-        int x0 = z.x + z.b / 2 - breite / 2;
-        z.rund(x0 - 7, y - 4, breite + 14, 8, 4f, 0x40000000);
+        int lupenPlatz = bearbeiten ? 0 : 16;
+        int x0 = z.x + z.b / 2 - (breite - lupenPlatz) / 2;
+        z.rund(x0 - 7 - lupenPlatz, y - 6, breite + 14 + lupenPlatz, 12, 6f, 0x40000000);
+        if (!bearbeiten) {
+            if (z.ueber(x0 - 9 - lupenPlatz, y - 7, 18, 14)) {
+                z.kreis(x0 - lupenPlatz + 1, y, 5.5f, 0x50FFFFFF);
+            }
+            lupe(z, x0 - lupenPlatz + 1, y - 0.5f);
+            z.klickbar(x0 - 9 - lupenPlatz, y - 7, 18, 14, NeueStartSeite::suchen);
+        }
         for (int i = 0; i < seitenAnzahl; i++) {
             z.kreis(x0 + i * abstand, y, 2.2f, i == seite ? 0xFFFFFFFF : 0x80FFFFFF);
             int s = i;
             z.klickbar(x0 + i * abstand - 4, y - 6, 8, 12, () -> seiteSetzen(s));
         }
+    }
+
+    private static void lupe(Zeichner z, float cx, float cy) {
+        z.kreis(cx, cy, 3.4f, Farben.WEISS);
+        z.kreis(cx, cy, 2.2f, 0xFF3A3A40);
+        for (int i = 0; i < 4; i++) {
+            z.kreis(cx + 2.6f + i * 0.6f, cy + 2.6f + i * 0.6f, 0.8f, Farben.WEISS);
+        }
+    }
+
+    public static void suchen() {
+        de.ja45.handy.erweiterung.integration.HandyIntegration.oeffnen(new SuchSeite());
     }
 
     private static void leisteBearbeiten(Zeichner z, int unten) {

@@ -16,6 +16,9 @@ public final class Textfeld {
     private int cursor;
     private boolean fokus;
     private int scroll;
+    /** Cursor und Text beim letzten Zeichnen: nur wenn sich etwas ändert, springt die Ansicht zum Cursor. */
+    private int gezeichneterCursor = -1;
+    private int gezeichneteLaenge = -1;
     private int breite = 100;
     private List<int[]> zeilen = new ArrayList<>();
 
@@ -97,11 +100,15 @@ public final class Textfeld {
         int zh = 10;
         int sichtbar = Math.max(1, (h - 8) / zh);
         int cz = cursorZeile();
-        if (cz < scroll) {
-            scroll = cz;
-        }
-        if (cz >= scroll + sichtbar) {
-            scroll = cz - sichtbar + 1;
+        if (cursor != gezeichneterCursor || t.length() != gezeichneteLaenge) {
+            gezeichneterCursor = cursor;
+            gezeichneteLaenge = t.length();
+            if (cz < scroll) {
+                scroll = cz;
+            }
+            if (cz >= scroll + sichtbar) {
+                scroll = cz - sichtbar + 1;
+            }
         }
         scroll = Math.max(0, Math.min(scroll, Math.max(0, zeilen.size() - sichtbar)));
         if (t.isEmpty() && !fokus) {

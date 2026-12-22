@@ -181,6 +181,11 @@ class PixelgramTest {
         assertEquals("Ben", m.get("von").getAsString());
         long mitteilungen = raus.stream().filter(g -> g.o().get("t").getAsString().equals("pg_mitteilung")).count();
         assertEquals(1, mitteilungen, "nur beim ersten Like");
+        for (int i = 0; i < 3; i++) {
+            pg.verarbeiten(B, "Ben", o("{\"t\":\"pg_like\",\"id\":\"post00000001\",\"an\":false}"));
+            pg.verarbeiten(B, "Ben", o("{\"t\":\"pg_like\",\"id\":\"post00000001\",\"an\":true}"));
+        }
+        assertEquals(1, raus.stream().filter(g -> g.o().get("t").getAsString().equals("pg_mitteilung")).count(), "Herz an/aus nervt nicht");
         pg.verarbeiten(B, "Ben", o("{\"t\":\"pg_like\",\"id\":\"post00000001\",\"an\":false}"));
         assertEquals(0, letzte(B, "pg_post").getAsJsonObject("post").get("likes").getAsInt());
         pg.verarbeiten(B, "Ben", o("{\"t\":\"pg_like\",\"id\":\"gibtsnicht01\",\"an\":true}"));
@@ -227,6 +232,7 @@ class PixelgramTest {
         pg.verarbeiten(B, "Ben", o("{\"t\":\"pg_melden\",\"id\":\"post00000001\"}"));
         pg.verarbeiten(C, "Cem", o("{\"t\":\"pg_melden\",\"id\":\"post00000001\"}"));
         assertEquals(1, feed(D, null).size(), "erst zwei verschiedene");
+        assertEquals(0, feed(B, null).size(), "wer gemeldet hat, sieht ihn nicht mehr – auch nach einem Neustart des Spiels");
         pg.verarbeiten(D, "Dora", o("{\"t\":\"pg_melden\",\"id\":\"post00000001\"}"));
         assertEquals(0, feed(B, null).size());
         assertEquals("post00000001", letzte(B, "pg_weg").get("id").getAsString());

@@ -51,6 +51,14 @@ public abstract class HandyAnzeigeMixin {
         }
     }
 
+    /** Mausrad gehört der Mitteilungszentrale, solange sie offen ist. */
+    @Inject(method = "rad", at = @At("HEAD"), cancellable = true)
+    private void handyErweiterung$rad(double delta, CallbackInfo ci) {
+        if (de.ja45.handy.erweiterung.mitteilungen.Zentrale.rad(delta)) {
+            ci.cancel();
+        }
+    }
+
     /** Vor dem Verlassen einer App ihren Zustand für die App-Übersicht merken. */
     @Inject(method = "home", at = @At("HEAD"))
     private void handyErweiterung$merkenHome(CallbackInfo ci) {

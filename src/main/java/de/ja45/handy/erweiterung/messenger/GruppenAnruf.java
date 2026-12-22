@@ -184,6 +184,10 @@ public final class GruppenAnruf {
             return;
         }
         String rid = id;
+        if (klingelMitteilung != null) {
+            Mitteilungen.entfernen(klingelMitteilung);
+            klingelMitteilung = null;
+        }
         beitretenIntern(rid, gruppe, gruppenName, video, video);
         JsonObject o = Relay.obj("gruppenanruf_beitreten");
         o.addProperty("id", rid);
@@ -318,7 +322,29 @@ public final class GruppenAnruf {
         t.start();
     }
 
+    /** Mitteilung „… startet einen Gruppenanruf“ – verschwindet, wenn es nicht mehr klingelt. */
+    private static Mitteilungen.Mitteilung klingelMitteilung;
+
+    private static void eintragen(boolean abgelehnt) {
+        if (klingelMitteilung != null) {
+            Mitteilungen.entfernen(klingelMitteilung);
+            klingelMitteilung = null;
+        }
+        if (gruppe == null || zustand == Zustand.KEINER) {
+            return;
+        }
+        long dauer = dauerMs();
+        boolean verpasst = zustand == Zustand.KLINGELT && !abgelehnt;
+        boolean vonMir = von != null && von.equalsIgnoreCase(Relay.ich());
+        Relay.anrufEintragen("#" + gruppe, verpasst ? "verpasst" : vonMir ? "aus" : "ein", video, dauer, System.currentTimeMillis() - dauer);
+        if (verpasst) {
+            Mitteilungen.hinzufuegen("Messenger", "app_messenger", gruppenName, "Verpasster Gruppenanruf",
+                    () -> HandyIntegration.oeffnen(new AnrufListeSeite()));
+        }
+    }
+
     private static void beenden(String grund) {
+        eintragen("Abgelehnt".equals(grund));
         boolean warVideo = video || eigeneKamera;
         zustand = Zustand.KEINER;
         meldung = grund;
@@ -413,7 +439,7 @@ public final class GruppenAnruf {
                 klingelTakt = 0;
                 meldung = null;
                 final String g = gruppe;
-                Mitteilungen.hinzufuegen("Messenger", "app_messenger", gruppenName,
+                klingelMitteilung = Mitteilungen.hinzufuegen("Messenger", "app_messenger", gruppenName,
                         von + (video ? " startet einen Gruppen-Videoanruf" : " startet einen Gruppenanruf"),
                         () -> HandyIntegration.oeffnen(new GruppenAnrufSeite()));
                 if (HandyMod.anzeige() != null && HandyMod.anzeige().offen()) {
@@ -486,6 +512,7 @@ public final class GruppenAnruf {
         }
         if (zustand == Zustand.KLINGELT) {
             if (System.currentTimeMillis() - klingeltSeit > 45_000) {
+                eintragen(false);
                 zustand = Zustand.KEINER;
                 meldung = "Verpasster Gruppenanruf";
                 return;

@@ -2,9 +2,9 @@ package de.ja45.handy.erweiterung.spiele.blockblast;
 
 import de.ja45.handy.erweiterung.integration.HandyIntegration;
 import de.ja45.handy.erweiterung.ui.Bausteine;
+import de.ja45.handy.erweiterung.ui.TastenSpiel;
 import de.ja45.handy.mod.ui.Farben;
 import de.ja45.handy.mod.ui.HandyAnzeige;
-import de.ja45.handy.mod.ui.Seite;
 import de.ja45.handy.mod.ui.Zeichner;
 import java.util.ArrayList;
 import java.util.Iterator;
@@ -17,7 +17,7 @@ import org.lwjgl.glfw.GLFW;
  * Bedienung: Teil unten antippen (auswählen), dann auf das Feld tippen. Die Vorschau zeigt, wo das Teil
  * landet und welche Linien verschwinden. Tastatur: 1–3 wählen, Pfeiltasten bewegen, Enter/Leertaste setzt.
  */
-public final class BlockBlastSeite implements Seite {
+public final class BlockBlastSeite implements TastenSpiel {
     /** Spielfarben 1..7 (Index 0 ungenutzt). */
     static final int[] FARBE = {0, 0xFFFF4D5E, 0xFFFF9F1C, 0xFFFFD23F, 0xFF3DDC84, 0xFF2EC4F1, 0xFF4D7CFE, 0xFFB05CFF};
     private static final int HINTERGRUND_OBEN = 0xFF1B2656;

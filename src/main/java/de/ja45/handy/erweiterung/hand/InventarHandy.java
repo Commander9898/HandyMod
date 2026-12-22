@@ -25,6 +25,8 @@ public final class InventarHandy {
     private InventarHandy() {
     }
 
+    private static boolean mausDrauf;
+
     public static void registrieren() {
         ScreenEvents.AFTER_INIT.register((mc, screen, breite, hoehe) -> {
             if (!(screen instanceof AbstractContainerScreen<?>)) {
@@ -38,10 +40,14 @@ public final class InventarHandy {
                 }
                 platz(s);
                 handy.zeichnen(g, HandyMod.einstellungen(), x, y, b, mx, my);
+                mausDrauf = mx >= x && mx < x + b && my >= y && my < y + h;
                 gezeichnet = true;
             });
             ScreenMouseEvents.allowMouseClick(screen).register((s, klick) -> {
                 if (!ueber(klick.x(), klick.y())) {
+                    if (gezeichnet && HandyMod.anzeige().tippt()) {
+                        HandyMod.anzeige().aktuelle().fokusLoesen(); // daneben geklickt: Tasten gehören wieder dem Inventar
+                    }
                     return true;
                 }
                 if (klick.button() == 1) {
@@ -71,11 +77,13 @@ public final class InventarHandy {
                     if (taste.key() == org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE && !handy.tippt()) {
                         return true;
                     }
-                    handy.taste(taste.key(), taste.modifiers(), true);
+                    handy.taste(taste.key(), taste.modifiers(), false);
                     return false;
                 }
-                return true;
+                // Spiele im Handy: nur solange die Maus darauf zeigt, sonst gehören 1–9 und WASD dem Inventar
+                return !(gezeichnet && mausDrauf && de.ja45.handy.erweiterung.ui.TastenSpiel.verbraucht(taste.key(), taste.modifiers()));
             });
+            ScreenKeyboardEvents.afterKeyRelease(screen).register((s, taste) -> de.ja45.handy.erweiterung.ui.TastenSpiel.GEHALTEN.remove(taste.key()));
         });
     }
 

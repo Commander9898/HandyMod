@@ -17,6 +17,8 @@ public final class AppInstallationen {
     private final Runnable speichern;
     private final LongSupplier uhr;
     private final Map<String, Long> downloads = new HashMap<>();
+    /** Wird bei jeder Deinstallation aufgerufen (z. B. App-Übersicht aufräumen). */
+    public java.util.function.Consumer<HandyApp> beiDeinstallation = a -> { };
 
     public AppInstallationen(AppRegistry registry, AppDaten daten, Runnable speichern, LongSupplier uhr) {
         this.registry = registry;
@@ -95,6 +97,7 @@ public final class AppInstallationen {
             return false;
         }
         app.beiDeinstallation();
+        beiDeinstallation.accept(app);
         daten.installiert.remove(id);
         speichern.run();
         return true;

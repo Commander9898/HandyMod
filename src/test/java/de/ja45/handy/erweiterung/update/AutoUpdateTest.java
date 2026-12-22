@@ -91,4 +91,23 @@ class AutoUpdateTest {
         Exception e = assertThrows(Exception.class, () -> AutoUpdate.herunterladen(ordner));
         assertTrue(e.getMessage().contains("Download-Adresse"));
     }
+
+    /** Liegt schon ein Update bereit, wird es durch ein noch neueres ersetzt – aber nicht doppelt geladen. */
+    @Test
+    void nochNeueresErsetztDasWartende() throws Exception {
+        Path erstes = AutoUpdate.herunterladen(ordner);
+        assertNull(AutoUpdate.herunterladen(ordner), "dieselbe Version nicht nochmal");
+        assertEquals(AutoUpdate.Stand.BEREIT, AutoUpdate.stand());
+        tag = "v0.3.6";
+        Path zweites = AutoUpdate.herunterladen(ordner);
+        assertEquals("handymod-0.3.6.jar.neu", zweites.getFileName().toString());
+        assertFalse(Files.exists(erstes));
+        assertEquals("0.3.6", AutoUpdate.neueVersion());
+        // Download kaputt: das wartende Update bleibt gültig
+        tag = "v0.3.7";
+        sha = "0".repeat(64);
+        assertThrows(Exception.class, () -> AutoUpdate.herunterladen(ordner));
+        assertEquals("0.3.6", AutoUpdate.neueVersion());
+        assertTrue(Files.exists(zweites));
+    }
 }

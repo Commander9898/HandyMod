@@ -57,12 +57,18 @@ final class Speicher {
         Map<String, Set<String>> anspruch = new HashMap<>();
         /** Wiederhergestellte Gruppe → UUIDs, die laut der Kopie des Wiederherstellers Mitglied waren. */
         Map<String, Set<String>> gruppenErwartet = new HashMap<>();
+        /** Absender-UUID → Nachrichten-Id → „zugestellt“/„geoeffnet“, solange der Absender offline ist. */
+        Map<String, Map<String, String>> quittungen = new HashMap<>();
     }
 
     static final int MAX_WARTESCHLANGE = 300;
+    /** So viele Zeichen (Bilder und Ton als Base64) dürfen pro Spieler warten – sonst läuft der kleine Server voll. */
+    static final long MAX_WARTE_ZEICHEN = 30_000_000;
+    static final int MAX_QUITTUNGEN = 500;
     static final long STORY_DAUER = 24L * 3600 * 1000;
 
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
+    private static final Gson KOMPAKT = new GsonBuilder().disableHtmlEscaping().create();
     private final Path ordner;
     private final Path datei;
     private Daten d = new Daten();
@@ -76,12 +82,38 @@ final class Speicher {
                 Daten geladen = GSON.fromJson(Files.readString(datei, StandardCharsets.UTF_8), Daten.class);
                 if (geladen != null) {
                     d = geladen;
+                    geladenVonPlatte = true;
                 }
             } catch (Exception e) {
                 Files.copy(datei, ordner.resolve("relay.json.kaputt"), StandardCopyOption.REPLACE_EXISTING);
                 System.err.println("[Relay] relay.json war kaputt und wurde gesichert: " + e);
             }
         }
+        pruefen();
+    }
+
+    /** true, wenn beim Start schon Daten auf der Festplatte lagen (bei Render nach einem Neustart nie). */
+    boolean geladenVonPlatte;
+
+    /** Stand aus einer Sicherung übernehmen (z. B. Supabase). Liefert false, wenn sie unlesbar ist. */
+    boolean uebernehmen(String json) {
+        try {
+            Daten geladen = GSON.fromJson(json, Daten.class);
+            if (geladen == null || geladen.benutzer == null || geladen.benutzer.isEmpty()) {
+                return false;
+            }
+            d = geladen;
+            pruefen();
+            // Bilder der Storys lagen nur auf der alten Festplatte
+            d.stories.removeIf(s -> s == null || s.id == null || !Files.exists(storyDatei(s.id)));
+            return true;
+        } catch (RuntimeException e) {
+            System.err.println("[Relay] Sicherung unlesbar: " + e);
+            return false;
+        }
+    }
+
+    private void pruefen() {
         if (d.benutzer == null) {
             d.benutzer = new HashMap<>();
         }
@@ -108,6 +140,9 @@ final class Speicher {
         }
         if (d.gruppenErwartet == null) {
             d.gruppenErwartet = new HashMap<>();
+        }
+        if (d.quittungen == null) {
+            d.quittungen = new HashMap<>();
         }
         if (d.instanz == null || d.instanz.isBlank()) {
             d.instanz = java.util.HexFormat.of().formatHex(new java.security.SecureRandom().generateSeed(8));
@@ -191,10 +226,31 @@ final class Speicher {
         }
     }
 
-    synchronized void speichern() {
+    /**
+     * Aktueller Stand als Text. Nur aufrufen, während niemand sonst die Daten ändert (Sperre des {@link RelayServer}),
+     * sonst bricht das Durchgehen der Listen mittendrin ab und nichts wird gespeichert.
+     */
+    String alsJson() {
+        return KOMPAKT.toJson(d);
+    }
+
+    /** Wie {@link #alsJson()}, aber ohne wartende Bilder/Töne, falls das Ganze sonst zu groß für die Sicherung wäre. */
+    String alsJsonHoechstens(int zeichen) {
+        String alles = KOMPAKT.toJson(d);
+        if (alles.length() <= zeichen) {
+            return alles;
+        }
+        Daten k = KOMPAKT.fromJson(alles, Daten.class);
+        for (List<JsonObject> l : k.warteschlange.values()) {
+            l.removeIf(n -> n.has("bild") || n.has("audio"));
+        }
+        return KOMPAKT.toJson(k);
+    }
+
+    synchronized void schreiben(String json) {
         try {
             Path tmp = datei.resolveSibling("relay.json.tmp");
-            Files.writeString(tmp, GSON.toJson(d), StandardCharsets.UTF_8);
+            Files.writeString(tmp, json, StandardCharsets.UTF_8);
             Files.move(tmp, datei, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
         } catch (IOException e) {
             System.err.println("[Relay] Speichern fehlgeschlagen: " + e);
@@ -328,14 +384,100 @@ final class Speicher {
 
     // ------------------------------------------------------------------ Warteschlange
 
-    /** Merkt eine Nachricht für später; liefert false, wenn die Warteschlange voll ist. */
+    private static long groesse(JsonObject n) {
+        long g = 200;
+        for (String k : new String[] {"bild", "audio", "text"}) {
+            if (n.has(k) && n.get(k).isJsonPrimitive()) {
+                g += n.get(k).getAsString().length();
+            }
+        }
+        return g;
+    }
+
+    private static String feld(JsonObject n, String k) {
+        return n.has(k) && n.get(k).isJsonPrimitive() ? n.get(k).getAsString() : null;
+    }
+
+    /** Merkt ein Ereignis für später; liefert false, wenn die Warteschlange voll ist. */
     boolean einreihen(String an, JsonObject nachricht) {
         List<JsonObject> l = d.warteschlange.computeIfAbsent(an, k -> new ArrayList<>());
-        if (l.size() >= MAX_WARTESCHLANGE) {
+        String t = feld(nachricht, "t");
+        if ("nachricht".equals(t)) {
+            String id = feld(nachricht, "id");
+            for (JsonObject x : l) {
+                if ("nachricht".equals(feld(x, "t")) && id != null && id.equals(feld(x, "id"))) {
+                    return true; // nochmal geschickt, liegt schon da
+                }
+            }
+        } else if ("spiel".equals(t)) {
+            // Es zählt nur der neueste Stand eines Spiels
+            String sid = feld(nachricht, "sid");
+            l.removeIf(x -> "spiel".equals(feld(x, "t")) && sid != null && sid.equals(feld(x, "sid")));
+        }
+        long summe = groesse(nachricht);
+        for (JsonObject x : l) {
+            summe += groesse(x);
+        }
+        if (l.size() >= MAX_WARTESCHLANGE || summe > MAX_WARTE_ZEICHEN) {
+            if (l.isEmpty()) {
+                d.warteschlange.remove(an);
+            }
             return false;
         }
         l.add(nachricht);
         return true;
+    }
+
+    /** Unbestätigte Ereignisse zurück an den Anfang der Warteschlange (ohne Grenze – sie waren schon einmal drin). */
+    void zurueckreihen(String an, List<JsonObject> ereignisse) {
+        if (!ereignisse.isEmpty()) {
+            d.warteschlange.computeIfAbsent(an, k -> new ArrayList<>()).addAll(0, ereignisse);
+        }
+    }
+
+    /** Wartet eine Nachricht noch beim Empfänger? Dann herausnehmen (Absender hat sie gelöscht). */
+    boolean ausWarteschlange(String an, String von, String id) {
+        List<JsonObject> l = d.warteschlange.get(an);
+        if (l == null) {
+            return false;
+        }
+        boolean weg = l.removeIf(x -> "nachricht".equals(feld(x, "t")) && id.equals(feld(x, "id"))
+                && von.equalsIgnoreCase(String.valueOf(feld(x, "von"))));
+        if (l.isEmpty()) {
+            d.warteschlange.remove(an);
+        }
+        return weg;
+    }
+
+    /** Gab es von diesem Anrufer gerade eben schon einen verpassten Anruf? (nicht zehnmal dasselbe melden) */
+    boolean geradeVerpasst(String an, String von, long seit) {
+        for (JsonObject x : d.warteschlange.getOrDefault(an, List.of())) {
+            if ("verpasst".equals(feld(x, "t")) && von.equalsIgnoreCase(String.valueOf(feld(x, "von"))) && x.has("zeit")
+                    && x.get("zeit").getAsLong() >= seit) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // ------------------------------------------------------------------ Quittungen
+
+    /** „Zugestellt“/„Geöffnet“ für einen Absender, der gerade offline ist. */
+    void quittungMerken(String absender, String id, String art) {
+        Map<String, String> m = d.quittungen.computeIfAbsent(absender, k -> new java.util.LinkedHashMap<>());
+        if ("geoeffnet".equals(m.get(id))) {
+            return;
+        }
+        m.remove(id);
+        m.put(id, art);
+        while (m.size() > MAX_QUITTUNGEN) {
+            m.remove(m.keySet().iterator().next());
+        }
+    }
+
+    Map<String, String> quittungenAbholen(String absender) {
+        Map<String, String> m = d.quittungen.remove(absender);
+        return m == null ? Map.of() : m;
     }
 
     List<JsonObject> abholen(String an) {

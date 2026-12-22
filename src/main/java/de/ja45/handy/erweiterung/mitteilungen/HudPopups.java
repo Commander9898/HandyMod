@@ -44,6 +44,10 @@ public final class HudPopups {
         mc.execute(() -> mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_BELL.value(), 1.6f, 0.45f)));
     }
 
+    static synchronized void entfernen(Mitteilungen.Mitteilung m) {
+        AKTIV.remove(m);
+    }
+
     public static synchronized int anzahl() {
         return AKTIV.size();
     }

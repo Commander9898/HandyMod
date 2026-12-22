@@ -53,6 +53,8 @@ final class Pixelgram {
     private final Map<String, Set<String>> meldungen = new HashMap<>();
     /** Skins aus der Anmeldung (auch solange noch nichts geladen ist). */
     private final Map<String, String> skins = new HashMap<>();
+    /** Likes, über die der Besitzer schon eine Mitteilung bekam („post|uuid“, seit dem Serverstart). */
+    private final Set<String> gemeldeteLikes = new java.util.HashSet<>();
     private final Map<String, byte[]> bildCache = new LinkedHashMap<>(16, 0.75f, true) {
         @Override
         protected boolean removeEldestEntry(Map.Entry<String, byte[]> e) {
@@ -183,7 +185,7 @@ final class Pixelgram {
         synchronized (this) {
             List<PixelgramLager.Post> sichtbar = new ArrayList<>();
             for (PixelgramLager.Post p : posts.values()) {
-                if (!versteckt(p.id) && (vor == null || p.zeit < vor)) {
+                if (!versteckt(p.id) && !meldungen.getOrDefault(p.id, Set.of()).contains(uuid) && (vor == null || p.zeit < vor)) {
                     sichtbar.add(p);
                 }
             }
@@ -315,7 +317,12 @@ final class Pixelgram {
             neu = an;
         }
         anAlle(p);
-        if (neu && !p.uuid.equals(uuid)) {
+        boolean erstesMal;
+        synchronized (this) {
+            // Herz an/aus/an/aus … meldet sich beim Besitzer nur einmal
+            erstesMal = neu && gemeldeteLikes.add(id + "|" + uuid);
+        }
+        if (erstesMal && !p.uuid.equals(uuid)) {
             mitteilung(p, "like", name, null);
         }
     }

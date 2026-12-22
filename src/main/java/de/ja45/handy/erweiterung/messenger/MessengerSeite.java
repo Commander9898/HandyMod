@@ -274,6 +274,14 @@ public final class MessengerSeite implements Seite {
         if (!Relay.anfragen().isEmpty()) {
             z.kreis(fx + 16, y + 1, 4f, ROT);
         }
+        // Anrufliste
+        int tx = fx - 22;
+        z.kreis(tx + 9, y + 8, 9f, 0xFFF0F0F2);
+        de.ja45.handy.erweiterung.musik.Symbole.telefon(z, tx + 9, y + 8, 10, 0xFF16191C);
+        z.klickbar(tx, y - 1, 18, 18, () -> HandyIntegration.oeffnen(new AnrufListeSeite()));
+        if (AnrufListeSeite.neueVerpasste() > 0) {
+            z.kreis(tx + 16, y + 1, 4f, ROT);
+        }
         y += 24;
         if (!Relay.angemeldet()) {
             y = verbindungsHinweis(z, x, y, b);
@@ -318,8 +326,8 @@ public final class MessengerSeite implements Seite {
         String titel;
         String unter;
         if (server.isEmpty()) {
-            titel = "Messenger-Server verbinden";
-            unter = "Tippe hier und gib die Adresse deines Relay-Servers ein.";
+            titel = "Messenger verbinden";
+            unter = "Tippe hier und dann auf „HandyMod-Server benutzen“ – oder gib deinen eigenen Server ein.";
         } else if (Relay.zustand() == Relay.Zustand.VERBINDET) {
             titel = "Verbinde …";
             unter = server;
@@ -331,7 +339,12 @@ public final class MessengerSeite implements Seite {
         z.rund(x, y, b, h, 8f, 0xFFFFF7C2);
         z.text(titel, x + 8, y + 6, 0xFF16191C);
         Bausteine.absatz(z, unter, x + 8, y + 17, b - 16, 0xFF6B6F76);
-        z.klickbar(x, y, b, h, () -> HandyIntegration.oeffnen(new MessengerEinstellungenSeite()));
+        z.klickbar(x, y, b, h, () -> {
+            if (Relay.wiederHierher()) {
+                return; // war woanders angemeldet: ein Tipp verbindet hier wieder
+            }
+            HandyIntegration.oeffnen(new MessengerEinstellungenSeite());
+        });
         return y + h + 6;
     }
 
@@ -418,6 +431,23 @@ public final class MessengerSeite implements Seite {
             status = "Tippe zum Chatten";
             farbe = 0xFF8E8E93;
             voll = false;
+        } else if (letzte.anruf != null) {
+            status = ChatLogik.anrufText(letzte);
+            boolean verpasst = "verpasst".equals(letzte.anruf);
+            farbe = verpasst ? ROT : 0xFF8E8E93;
+            voll = verpasst && !letzte.gesehen;
+        } else if (letzte.geloescht) {
+            status = "Nachricht gelöscht";
+            farbe = 0xFF8E8E93;
+            voll = false;
+        } else if (!letzte.vonMir && letzte.spiel != null) {
+            status = Spiele.stand(Spiele.partie(letzte.spiel.sid));
+            farbe = GRUEN;
+            voll = !letzte.gesehen;
+        } else if (!letzte.vonMir && letzte.ort != null) {
+            status = letzte.gesehen ? "Standort" : "Neuer Standort";
+            farbe = GRUEN;
+            voll = !letzte.gesehen;
         } else if (!letzte.vonMir && letzte.audio != null) {
             status = letzte.gesehen ? "Sprachnachricht" : "Neue Sprachnachricht";
             farbe = LILA;
@@ -434,10 +464,11 @@ public final class MessengerSeite implements Seite {
                 case "geoeffnet" -> "Geöffnet";
                 case "zugestellt" -> "Zugestellt";
                 case "gesendet" -> "Gesendet";
+                case "fehler" -> "Nicht gesendet";
                 default -> "Wird gesendet …";
             };
-            farbe = snap ? ROT : BLAU;
-            voll = false;
+            farbe = "fehler".equals(letzte.status) ? 0xFFFF453A : snap ? ROT : BLAU;
+            voll = "fehler".equals(letzte.status);
         }
         if (letzte != null && letzte.vonMir && "wartet".equals(letzte.status) && Relay.angemeldet()) {
             SnapVersand.kreisel(z, sx + 3, sy + 4, 3f, farbe);
@@ -469,7 +500,8 @@ public final class MessengerSeite implements Seite {
         }
         boolean neu = letzte != null && !letzte.vonMir && !letzte.gesehen;
         String status = letzte == null ? g.mitglieder().size() + " Mitglieder"
-                : (letzte.vonMir ? "Du" : letzte.von) + ": " + (letzte.audio != null ? "Sprachnachricht" : letzte.bild != null ? "Snap" : letzte.text);
+                : letzte.anruf != null || letzte.geloescht ? ChatLogik.vorschau(letzte)
+                : (letzte.vonMir ? "Du" : letzte.von) + ": " + (letzte.bild != null ? "Snap" : ChatLogik.vorschau(letzte));
         int farbe = letzte != null && letzte.bild != null ? ROT : BLAU;
         z.rund(x + 32, sy + 1, 6, 6, 1f, farbe);
         if (!neu) {

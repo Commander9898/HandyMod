@@ -72,7 +72,7 @@ public final class AppWechsel {
             }
             List<Seite> unten = new ArrayList<>(d);
             Collections.reverse(unten); // Deque.push legt oben an – wir wollen unten zuerst
-            while (!unten.isEmpty() && (unten.get(0) instanceof StartSeite)) {
+            while (!unten.isEmpty() && (unten.get(0) instanceof StartSeite || unten.get(0) instanceof SuchSeite)) {
                 unten.remove(0);
             }
             if (unten.isEmpty() || unten.get(0) instanceof AppWechslerSeite || unten.get(unten.size() - 1) instanceof AppWechslerSeite) {
@@ -82,6 +82,9 @@ public final class AppWechsel {
             StartSeite.App app = WURZELN.get(wurzel);
             if (app == null) {
                 app = KLASSEN.get(wurzel.getClass());
+            }
+            if (app == null) {
+                app = nachPaket(wurzel.getClass());
             }
             String symbol = app == null ? null : app.symbol();
             String name = app == null ? "App" : app.name();
@@ -93,6 +96,31 @@ public final class AppWechsel {
         } catch (RuntimeException e) {
             // die App-Übersicht darf nie das Handy stören
         }
+    }
+
+    /** Direkt geöffnete Seite (Mitteilung, Suche): Zu welcher App sie gehört, verrät ihr Paket, z. B. werkzeuge.karte → Karte. */
+    private static StartSeite.App nachPaket(Class<?> seite) {
+        String symbol = symbolVon(seite.getName());
+        return symbol == null ? null : NeueStartSeite.sortiert().stream().filter(a -> a.symbol().equals(symbol)).findFirst().orElse(null);
+    }
+
+    static String symbolVon(String klasse) {
+        String basis = "de.ja45.handy.erweiterung.";
+        if (!klasse.startsWith(basis)) {
+            return null;
+        }
+        String[] p = klasse.substring(basis.length()).split("\\.");
+        return switch (p[0]) {
+            case "werkzeuge", "spiele" -> p.length < 3 ? null : switch (p[1]) {
+                case "zeit" -> "app_wetter";
+                case "fuchs" -> "app_fuchszaehler";
+                case "zwei048" -> "app_2048";
+                default -> "app_" + p[1];
+            };
+            case "update" -> "app_appstore";
+            case "mitteilungen" -> "app_einstellungen";
+            default -> p.length < 2 ? null : "app_" + p[0];
+        };
     }
 
     /** App-Übersicht öffnen (die aktuelle App wird vorher gemerkt). */
@@ -110,6 +138,11 @@ public final class AppWechsel {
         for (Seite s : e.stapel) {
             d.push(s);
         }
+    }
+
+    /** App wurde deinstalliert: auch aus der App-Übersicht nehmen. */
+    public static void vergessen(String symbol) {
+        LISTE.removeIf(e -> symbol.equals(e.symbol));
     }
 
     public static void schliessen(Eintrag e) {

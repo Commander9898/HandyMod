@@ -51,6 +51,7 @@ public final class ErweiterungsApps {
         datei = new JsonDatei<>(ordner.resolve("apps.json"), AppDaten.class, AppDaten::new);
         AppDaten daten = datei.laden();
         installationen = new AppInstallationen(REGISTRY, daten, () -> datei.speichern(daten), System::currentTimeMillis);
+        installationen.beiDeinstallation = a -> de.ja45.handy.erweiterung.ui.AppWechsel.vergessen(a.symbol());
         installationen.startBenachrichtigen();
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
             for (String id : installationen.tick()) {
@@ -78,12 +79,21 @@ public final class ErweiterungsApps {
                         + "Der erste Tipp ist immer sicher. Drei Stufen mit Bestzeit.", "0,9 MB", 1400),
                 MinesweeperSeite::new);
 
+        app(neuesSpiel("snake", "Snake", "Äpfel fressen, länger werden",
+                "Der Klassiker: Lenke die Schlange zu den Äpfeln. Mit jedem Apfel wird sie länger und schneller. Wand und eigener "
+                        + "Schwanz beenden das Spiel. Pfeiltasten, WASD oder das Steuerkreuz, Leertaste = Pause.", "0,7 MB", 1100),
+                de.ja45.handy.erweiterung.spiele.snake.SnakeSeite::new);
+        app(neuesSpiel("2048", "2048", "Gleiche Zahlen zusammenschieben",
+                "Schiebe alle Steine in eine Richtung – zwei gleiche werden zu einem doppelt so großen. Schaffst du die 2048? "
+                        + "Pfeiltasten, WASD oder mit der Maus ziehen. Dein Spielstand bleibt gespeichert.", "0,6 MB", 1000),
+                de.ja45.handy.erweiterung.spiele.zwei048.Seite2048::new);
+
         app(new de.ja45.handy.erweiterung.appstore.NeueApp(de.ja45.handy.erweiterung.pixelgram.Pixelgram.APP_ID, "Pixelgram", "Fotos posten, liken, kommentieren",
                 "Wie Instagram, nur im Handy: Mach ein Foto mit der Snap-Kamera (mit Filtern, Stickern und Text) oder nimm eins aus "
                         + "der Galerie und poste es mit Bildunterschrift. Alle, die die HandyMod haben und mit demselben Server verbunden "
                         + "sind, sehen deine Beiträge – nicht nur Freunde – und können sie liken (auch per Doppelklick) und kommentieren. "
                         + "Im Profil stehen deine Beschreibung und alle deine Beiträge. Unpassendes kannst du melden.",
-                de.ja45.handy.erweiterung.pixelgram.Pixelgram.SYMBOL, HandyErweiterung.version(), "2,6 MB", "Soziale Netzwerke", 1800,
+                de.ja45.handy.erweiterung.pixelgram.Pixelgram.SYMBOL, HandyErweiterung.version(), "2,6 MB", "Freunde", 1800,
                 () -> oeffnen(de.ja45.handy.erweiterung.pixelgram.Pixelgram.APP_ID)),
                 de.ja45.handy.erweiterung.pixelgram.PixelgramSeite::new);
         app(new EinfacheApp("musik", "Musik", "Alle Schallplatten-Lieder, nur für dich",
@@ -199,6 +209,12 @@ public final class ErweiterungsApps {
                 downloadMs, () -> oeffnen(id));
     }
 
+    /** Neues Spiel: liegt nach dem Update einmal von selbst auf dem Startbildschirm. */
+    private static HandyApp neuesSpiel(String id, String name, String kurz, String lang, String groesse, long downloadMs) {
+        return new de.ja45.handy.erweiterung.appstore.NeueApp(id, name, kurz, lang, "app_" + id, HandyErweiterung.version(), groesse, "Spiele",
+                downloadMs, () -> oeffnen(id));
+    }
+
     private static void app(HandyApp app, Supplier<Seite> seite) {
         REGISTRY.registrieren(app);
         SEITEN.put(app.id(), seite);
@@ -311,7 +327,7 @@ public final class ErweiterungsApps {
             return "Erstelle mit /fam einen Einladungscode. Wer ihn eingibt, stimmt zu, dass du einstellen darfst, "
                     + "ob er abbauen, bauen, rennen, kämpfen, essen und interagieren kann. Die Einschränkungen gelten "
                     + "nur auf dem Client der Person, die zugestimmt hat – sie sieht sie jederzeit und kann sie pausieren "
-                    + "oder die Verbindung beenden. Läuft komplett ohne Server-Plugin über private Nachrichten.";
+                    + "oder die Verbindung beenden. Läuft über den Messenger-Server, auf dem Minecraft-Server braucht es kein Plugin.";
         }
 
         @Override
@@ -331,7 +347,7 @@ public final class ErweiterungsApps {
 
         @Override
         public String kategorie() {
-            return "Familie & Freunde";
+            return "Freunde";
         }
 
         @Override
