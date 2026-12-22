@@ -5,7 +5,12 @@
   "name": "HandyMod-Erweiterung In-Game-Tests",
   "environment": "client",
   "entrypoints": {
-    "fabric-client-gametest": ["de.ja45.handy.erweiterung.test.ErweiterungClientTest"]
+    "fabric-client-gametest": [
+      "de.ja45.handy.erweiterung.test.ErweiterungClientTest"
+    ],
+    "handymod-addon": [
+      "de.ja45.handy.erweiterung.test.TestAddon"
+    ]
   },
   "depends": {
     "handymod_erweiterung": "*",

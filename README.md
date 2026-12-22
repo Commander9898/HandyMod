@@ -26,15 +26,16 @@ App „Einstellungen“ ändern.
 | **Unterhaltung** | Musik (alle Schallplatten), Spotify-Anzeige, Soundboard, Würfel, Orakel, Haustier, Keks-Klicker, Mob-Radar, Schrittzähler |
 | **Family Link** | Freunde per Code verbinden und mit ihrer Zustimmung Abbauen, Bauen, Rennen usw. sperren |
 | **Handy** | AppStore, Suche, Widgets, Mitteilungen, Kontrollzentrum, Taschenlampe, App-Übersicht |
+| **Addons** | Andere Mods können eigene Apps aufs Handy bringen, mit Modulen, Schaltern und allen Einstellungen |
 
 Alle Funktionen mit Einzelheiten: **[docs/FUNKTIONEN.md](docs/FUNKTIONEN.md)**. `vorschau.html` zeigt einen Teil der Apps im Browser.
 
-## Neu in 0.18.0
+## Neu in 0.19.0
 
-- **Bildschirm teilen** in Einzel- und Gruppenanrufen, im Handy oder groß im Spiel anzusehen.
-- **Kamera und Bildschirm** in einem Sprachanruf dazuschalten.
-- **Datenbremse:** Anrufe über den Messenger-Server sparen Daten, bevor das Monats-Kontingent leer ist. So bleibt der Chat an.
-- **Anruf-Protokoll** zum Kopieren, wenn etwas ruckelt.
+- **Apps aus anderen Mods:** Eine Mod mit HandyMod-Anbindung bekommt eine eigene App. Sie erscheint von selbst, sobald beide Mods
+  installiert sind.
+- **Suche:** Die Lupe auf dem Startbildschirm findet auch Module aus diesen Apps.
+- Für Entwickler: [docs/ADDONS.md](docs/ADDONS.md)
 
 ## Auto-Update über GitHub
 
@@ -51,9 +52,9 @@ Abschalten: im **AppStore** unten bei „Updates“ oder mit `/handyupdate aus`.
 
 ### Neue Version veröffentlichen
 
-- **Normal:** In `gradle.properties` die Zeile `handymod_neue_version=` erhöhen (z. B. `0.18.1`) und auf `main` pushen. Gibt es zu dieser Version noch kein Release, baut, testet und veröffentlicht der Workflow „Release“ es automatisch mit JAR und Prüfsumme.
+- **Normal:** In `gradle.properties` die Zeile `handymod_neue_version=` erhöhen (z. B. `0.19.1`) und auf `main` pushen. Gibt es zu dieser Version noch kein Release, baut, testet und veröffentlicht der Workflow „Release“ es automatisch mit JAR und Prüfsumme.
 - **Ohne Code-Änderung:** Auf GitHub → **Actions** → **Release** → **Run workflow** → Version eintragen.
-- **Mit Git-Tag:** `git tag v0.18.1 && git push origin v0.18.1`
+- **Mit Git-Tag:** `git tag v0.19.1 && git push origin v0.19.1`
 
 Pushes ohne neue Version werden nur gebaut und getestet; die JAR liegt dann als Artefakt bei der Aktion.
 
@@ -127,7 +128,7 @@ Was getestet ist und was nicht, steht im [TESTBERICHT.md](TESTBERICHT.md).
 
 | Ordner | Inhalt |
 |---|---|
-| `src/main/java/de/ja45/handy/erweiterung/` | die Mod: `messenger`, `kamera`, `pixelgram`, `spiele`, `werkzeuge`, `spass`, `browser`, `visuals`, `familylink`, `appstore`, `mitteilungen`, `update` … |
+| `src/main/java/de/ja45/handy/erweiterung/` | die Mod: `messenger`, `kamera`, `pixelgram`, `spiele`, `werkzeuge`, `spass`, `browser`, `visuals`, `familylink`, `appstore`, `addons` (Schnittstelle in `api`), `mitteilungen`, `update` … |
 | `src/test`, `src/gametest` | JUnit-Tests und Tests im echten Client |
 | `relay/` | Messenger-Server mit eigenen Tests |
 | `libs/handymod-0.3.0.jar` | Grundlage (Handy-Oberfläche), auf die alles aufbaut |

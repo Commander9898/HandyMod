@@ -189,6 +189,9 @@ public final class ErweiterungsApps {
                 "Rechnen mit Punkt-vor-Strich, Klammern und Prozent. Zeigt große Zahlen zusätzlich in Stacks, "
                         + "Shulkerkisten und Doppeltruhen. Auch mit der Tastatur bedienbar.", "0,5 MB", 900),
                 de.ja45.handy.erweiterung.werkzeuge.rechner.RechnerSeite::new);
+
+        // Apps aus anderen Mods (Einstiegspunkt "handymod-addon", siehe docs/ADDONS.md)
+        de.ja45.handy.erweiterung.addons.AddonApps.laden(ErweiterungsApps::app);
     }
 
     /** Ein Werkzeug in der Kategorie "Werkzeuge"; das Icon heißt app_<id>.png. */

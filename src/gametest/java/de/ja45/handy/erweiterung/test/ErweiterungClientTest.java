@@ -110,6 +110,9 @@ public final class ErweiterungClientTest implements FabricClientGameTest {
             // 1) Registrierung
             pruefen("AppStore registriert", ErweiterungsApps.registry().app("appstore").isPresent());
             pruefen("Family Link registriert", ErweiterungsApps.registry().app("familylink").isPresent());
+            if (System.getenv("HANDY_NUR_ADDONS") == null) {
+                AddonClientTest.ohneAddons(this::pruefen);
+            }
             AppInstallationen inst = ErweiterungsApps.installationen();
             pruefen("AppStore ab Werk installiert", inst.installiert("appstore"));
             pruefen("Family Link anfangs nicht installiert", !inst.installiert("familylink"));
@@ -187,6 +190,11 @@ public final class ErweiterungClientTest implements FabricClientGameTest {
             }
             if (System.getenv("HANDY_NUR_WERBUNG") != null) {
                 werbung(ctx, welt);
+                bericht();
+                return;
+            }
+            if (System.getenv("HANDY_NUR_ADDONS") != null) {
+                new AddonClientTest(ctx, this::pruefen, this::ergebnisZeile).test();
                 bericht();
                 return;
             }

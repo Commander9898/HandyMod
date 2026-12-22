@@ -1,6 +1,7 @@
 package de.ja45.handy.erweiterung.visuals.ui;
 
 import de.ja45.handy.erweiterung.ui.Bausteine;
+import de.ja45.handy.erweiterung.ui.MausTaste;
 import de.ja45.handy.erweiterung.ui.Rollbereich;
 import de.ja45.handy.erweiterung.visuals.Einstellung;
 import de.ja45.handy.erweiterung.visuals.Modul;
@@ -9,8 +10,6 @@ import de.ja45.handy.mod.ui.Farben;
 import de.ja45.handy.mod.ui.Zeichner;
 import java.util.Locale;
 import java.util.function.DoubleConsumer;
-import net.minecraft.client.Minecraft;
-import org.lwjgl.glfw.GLFW;
 
 /** Bausteine im Stil der iPhone-Einstellungen: gruppierte Zeilen, Schalter, Regler, Auswahl, Farbpalette. */
 public final class Zeilen {
@@ -107,9 +106,7 @@ public final class Zeilen {
     }
 
     private static void ziehen(int mausX, boolean sofort) {
-        long f = Minecraft.getInstance().getWindow().handle();
-        boolean gedrueckt = GLFW.glfwGetMouseButton(f, GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS;
-        if (!gedrueckt && !sofort) {
+        if (!MausTaste.links() && !sofort) {
             zieht = null;
             ziehAktion = null;
             return;
@@ -130,7 +127,7 @@ public final class Zeilen {
             java.util.function.IntConsumer setzen) {
         String o = optionen.get(index);
         int ob = Math.min(b / 2, z.font.width(o) + 30);
-        z.text(z.gekuerzt(name, b - ob - 12), x + 8, y + 7, Farben.TEXT);
+        z.text(z.gekuerzt(name, b - ob - 18), x + 8, y + 7, Farben.TEXT);
         int ox = x + b - 4 - ob;
         z.rund(ox, y + 3, ob, 16, 8f, Farben.FLAECHE_HELL);
         z.textMitte("‹", ox + 7, y + 7, Farben.BLAU);

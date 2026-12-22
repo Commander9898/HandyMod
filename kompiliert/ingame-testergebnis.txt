@@ -2,6 +2,7 @@ In-Game-Test HandyMod-Erweiterung
 
 OK      AppStore registriert
 OK      Family Link registriert
+OK      Ohne Addon keine Addon-Apps
 OK      AppStore ab Werk installiert
 OK      Family Link anfangs nicht installiert
 OK      Family Link inaktiv, solange nicht installiert
@@ -10,7 +11,7 @@ OK      Download läuft
 OK      Family Link installiert
 OK      Family Link nach Installation aktiv
 OK      Block Blast installiert
-OK      Block Blast: Teile setzen (9 Züge)
+OK      Block Blast: Teile setzen (8 Züge)
 OK      Block Blast: Punkte gezählt
 OK      Block Blast: Spielstand gespeichert
 OK      Block Blast: Zeile und Spalte gleichzeitig geleert
@@ -137,7 +138,7 @@ OK      FaceTime: danach wieder normale Kamera (keine Selfie-Reste)
 OK      Gruppenanruf: klingelt bei dir (Bauteam, von Max)
 OK      Gruppenanruf: per Maus angenommen
 OK      Gruppenanruf: Server meldet 2 Teilnehmer
-INFO    Gruppenanruf: 30 gemischte Blöcke abgespielt, Spitzenpegel 1.00
+INFO    Gruppenanruf: 24 gemischte Blöcke abgespielt, Spitzenpegel 1.00
 OK      Gruppenanruf: Stimmen von Max und Lena werden gemischt abgespielt
 OK      Gruppenanruf: 2 andere Teilnehmer
 OK      Gruppenanruf: Videobilder von Max und Lena kommen an
@@ -160,8 +161,8 @@ INFO    Knöpfe kamera: 19 Flächen, ohne Wirkung: #1(161,204 11x11) #6(134,183 
 INFO    Knöpfe chats: 16 Flächen, ohne Wirkung: #9(109,249 38x19)
 INFO    Knöpfe karte: 11 Flächen, ohne Wirkung: #0(201,27 10x9) #1(211,27 10x9) #6(186,249 38x19)
 INFO    Knöpfe chat_max: 25 Flächen, ohne Wirkung: #10(119,172 86x12) #12(119,198 86x12)
-INFO    Knöpfe freunde: 11 Flächen, ohne Wirkung: #1(113,62 77x12) #2(113,62 77x12)
-INFO    Knöpfe einstellungen: 14 Flächen, ohne Wirkung: #1(113,62 107x12) #2(113,62 107x12) #3(113,77 107x12) #6(116,262 33x8)
+INFO    Knöpfe freunde: 11 Flächen, ohne Wirkung: #1(113,62 77x12)
+INFO    Knöpfe einstellungen: 14 Flächen, ohne Wirkung: #1(113,62 107x12) #2(113,62 107x12) #3(113,77 107x12) #5(113,189 107x15) #6(116,262 33x8)
 INFO    Knöpfe galerie: 6 Flächen, ohne Wirkung: keine
 OK      Server-Neustart ohne Daten: Kontakt Max bleibt (wartet auf Max)
 OK      Server-Neustart ohne Daten: Nachrichten bleiben (9)
@@ -251,7 +252,7 @@ OK      Suche: Enter öffnet den ersten Treffer
 OK      Snake: Pfeiltaste startet und lenkt
 OK      Snake: gegen die Wand ist vorbei
 OK      Flatterhuhn: Leertaste fliegt los, Spieler springt nicht
-OK      2048: Tasten schieben (264 Punkte) und Stand gespeichert
+OK      2048: Tasten schieben (292 Punkte) und Stand gespeichert
 OK      Ziel: gesetzt
 OK      Ziel: angekommen → Mitteilung, Ziel erledigt
 OK      Was ist neu: Mitteilung nach dem Update
@@ -276,31 +277,31 @@ OK      Verpasster Anruf steht im Chat und zählt als ungelesen
 OK      Nachricht nach Verbindungsabbruch kommt trotzdem an
 OK      0.17 Anrufe: befreundet
 OK      0.17 Anrufe: Videoanruf klingelt bei Finn
-OK      0.17 Anrufe: Server meldet neue Technik ({"t":"anruf_verbunden","id":"9ed8227653164e75b62b","mit":"Tester","kann":9})
+OK      0.17 Anrufe: Server meldet neue Technik ({"t":"anruf_verbunden","id":"2ccce85b871f4ba7a4b6","mit":"Tester","kann":9})
 OK      0.17 Anrufe: direkt verbunden
-INFO    0.17 Anrufe: 95 Bilder in 12828 ms
+INFO    0.17 Anrufe: 83 Bilder in 10946 ms
 OK      0.17 Anrufe: Extrabild der Kamera ohne Fehler
-INFO    Videoanruf direkt: Finn sieht 7.8 Bilder/s (288×512), Kamera 7.8/s, Minecraft 10 fps, erlaubt 1970 kbit/s, Wahl[stufe=2, fps=10], 49 ms je Mio Pixel, Vollbilder 2, bei dir 8 fps
+INFO    Videoanruf direkt: Finn sieht 7.8 Bilder/s (288×512), Kamera 7.8/s, Minecraft 10 fps, erlaubt 1972 kbit/s, Wahl[stufe=2, fps=10], 50 ms je Mio Pixel, Vollbilder 2, bei dir 7 fps
 OK      0.17 Anrufe: Finn sieht dich scharf (288×512)
 OK      0.17 Anrufe: du siehst Finn
 OK      0.17 Anrufe: Qualitätsanzeige zeigt beim Antippen Einzelheiten
-OK      0.17 Anrufe: Stimme von Finn kommt an (41 Blöcke, Pegel 0.8010342)
-OK      0.17 Anrufe: dein Mikrofon kommt bei Finn an (98 Blöcke)
-OK      0.17 Anrufe: Kamera läuft mit geschlossenem Handy weiter (32 Bilder)
-INFO    Videoanruf Rückkamera: Finn sieht 10.0 Bilder/s (288×512), Kamera 10.0/s, Minecraft 9 fps, erlaubt 2061 kbit/s, Wahl[stufe=2, fps=10], 57 ms je Mio Pixel, Vollbilder 2, bei dir 10 fps
+OK      0.17 Anrufe: Stimme von Finn kommt an (40 Blöcke, Pegel 0.8013931)
+OK      0.17 Anrufe: dein Mikrofon kommt bei Finn an (99 Blöcke)
+OK      0.17 Anrufe: Kamera läuft mit geschlossenem Handy weiter (31 Bilder)
+INFO    Videoanruf Rückkamera: Finn sieht 10.0 Bilder/s (288×512), Kamera 10.0/s, Minecraft 10 fps, erlaubt 2062 kbit/s, Wahl[stufe=2, fps=10], 30 ms je Mio Pixel, Vollbilder 2, bei dir 10 fps
 OK      0.18 Teilen: erst nach der Rückfrage
 OK      0.18 Teilen: läuft
-INFO    Videoanruf Bildschirm: Finn sieht 9.4 Bilder/s (1024×576), Kamera 9.3/s, Minecraft 9 fps, erlaubt 2353 kbit/s, Wahl[stufe=4, fps=10], 68 ms je Mio Pixel, Vollbilder 4, bei dir 10 fps
+INFO    Videoanruf Bildschirm: Finn sieht 10.0 Bilder/s (1024×576), Kamera 10.0/s, Minecraft 10 fps, erlaubt 2356 kbit/s, Wahl[stufe=4, fps=10], 35 ms je Mio Pixel, Vollbilder 4, bei dir 10 fps
 OK      0.18 Teilen: Finn sieht Querformat (1024×576)
 OK      0.18 Teilen: groß neben dem schräg gehaltenen Handy ([5, 40, 394, 222] von 640)
 OK      0.18 Teilen: läuft mit offenem Inventar und geschlossenem Handy weiter
 OK      0.18 Teilen: beendet, Kamera wieder im Hochformat (288×512)
-INFO    Videoanruf Server: Finn sieht 7.9 Bilder/s (288×512), Kamera 7.9/s, Minecraft 7 fps, erlaubt 683 kbit/s, Wahl[stufe=2, fps=10], 67 ms je Mio Pixel, Vollbilder 12, bei dir 7 fps
-OK      0.17 Anrufe: Ausfall des direkten Wegs – der Server übernimmt (133 Bilder über den Server)
+INFO    Videoanruf Server: Finn sieht 7.8 Bilder/s (288×512), Kamera 7.8/s, Minecraft 10 fps, erlaubt 683 kbit/s, Wahl[stufe=2, fps=10], 50 ms je Mio Pixel, Vollbilder 11, bei dir 8 fps
+OK      0.17 Anrufe: Ausfall des direkten Wegs – der Server übernimmt (126 Bilder über den Server)
 OK      0.18 Datenbremse: kein Bild mehr über den Server (0)
 OK      0.17 Anrufe: aufgelegt, Kamera frei
 OK      0.18 Protokoll: Verlauf da, ohne Namen und Adressen
-OK      0.18 Sprachanruf: Bildschirm dazugeschaltet (1024×576, {"t":"video_status","id":"e8d5815a3eee49548fbc","an":true})
+OK      0.18 Sprachanruf: Bildschirm dazugeschaltet (1024×576, {"t":"video_status","id":"3c57a395ebdf4d19bcf5","an":true})
 OK      0.18 Sprachanruf: Bild von Finn ist zu sehen
 OK      0.18 Sprachanruf: aufgelegt, nichts wird mehr geteilt
 OK      0.18 Gruppe: Finn sieht deinen Bildschirm (768×432)
@@ -320,13 +321,13 @@ OK      Browser: App registriert und installiert
 INFO    Browser: Chromium-Stand: null
 OK      Browser: Chromium startet
 OK      Browser: lokale Seite geladen
-OK      Browser: Tippen auf einen Link öffnet ihn (http://127.0.0.1:40359/geklickt)
-OK      Browser: Tastatur schreibt in die Webseite (http://127.0.0.1:40359/gesucht?q=hallo)
-INFO    Browser-Codecs: http://127.0.0.1:40359/ergebnis?h264=nein/-&aac=nein/-&hevc=nein/-&vp9=probably/mse&av1=probably/mse&opus=probably/mse
-OK      Browser: H.264-Video spielt nach Umwandlung (http://127.0.0.1:40359/ergebnis?spielt=1.7&b=360&cpt=probably)
-OK      Browser: Seite glaubt, MP4/H.264 geht (http://127.0.0.1:40359/ergebnis?spielt=1.7&b=360&cpt=probably)
-OK      Browser: Same-Origin-Schutz aktiv (http://127.0.0.1:40359/ergebnis?blockiert)
-OK      Browser: Adressleiste öffnet eingetippte Adresse (http://127.0.0.1:40359/geklickt)
+OK      Browser: Tippen auf einen Link öffnet ihn (http://127.0.0.1:37629/geklickt)
+OK      Browser: Tastatur schreibt in die Webseite (http://127.0.0.1:37629/gesucht?q=hallo)
+INFO    Browser-Codecs: http://127.0.0.1:37629/ergebnis?h264=nein/-&aac=nein/-&hevc=nein/-&vp9=probably/mse&av1=probably/mse&opus=probably/mse
+OK      Browser: H.264-Video spielt nach Umwandlung (http://127.0.0.1:37629/ergebnis?spielt=1.7&b=360&cpt=probably)
+OK      Browser: Seite glaubt, MP4/H.264 geht (http://127.0.0.1:37629/ergebnis?spielt=1.7&b=360&cpt=probably)
+OK      Browser: Same-Origin-Schutz aktiv (http://127.0.0.1:37629/ergebnis?blockiert)
+OK      Browser: Adressleiste öffnet eingetippte Adresse (http://127.0.0.1:37629/geklickt)
 OK      Inventar: Handy neben dem Inventar
 OK      Inventar: Maus bedient das Handy (RechnerSeite → StartSeite)
 OK      Inventar bleibt offen
@@ -351,7 +352,7 @@ OK      Block wurde nicht gesetzt
 OK      Nach Pause: Abbauen erlaubt
 OK      Nach Pause: Bauen erlaubt
 OK      Nach Pause: Bauen klappt (Success[swingSource=CLIENT, itemContext=ItemContext[wasItemInteraction=true, heldItemTransformedTo=null]])
-OK      Nach Pause: Block steht (BlockPos{x=2, y=-61, z=3}; Server: (0.6, -60.0, 3.5), SURVIVAL, Hand 3 minecraft:dirt, Feld Block{minecraft:dirt}, Boden Block{minecraft:grass_block}[snowy=false], Wesen [])
+OK      Nach Pause: Block steht (BlockPos{x=7, y=-61, z=-5}; Server: (5.6, -60.0, -4.5), SURVIVAL, Hand 3 minecraft:dirt, Feld Block{minecraft:dirt}, Boden Block{minecraft:grass_block}[snowy=false], Wesen [])
 OK      Family-Link-Nachricht im Chat versteckt
 OK      Normale Nachricht sichtbar
 OK      Gefälschte Nachricht hat nichts verändert
@@ -362,4 +363,69 @@ OK      Nach Deinstallation nichts gesperrt
 OK      Neu installiert: Daten noch da
 OK      Neu installiert: Sperren wieder aktiv
 
-361 von 361 bestanden
+362 von 362 bestanden
+
+
+---- Eigener Durchlauf mit Test-Addon (HANDY_NUR_ADDONS=1) ----
+
+OK      AppStore registriert
+OK      Family Link registriert
+OK      AppStore ab Werk installiert
+OK      Family Link anfangs nicht installiert
+OK      Family Link inaktiv, solange nicht installiert
+OK      Startbildschirm zeigt Erweiterungs-Apps (Mixin aktiv)
+OK      Addon geladen (Einstiegspunkt „handymod-addon“)
+OK      Addon-App liegt von selbst auf dem Startbildschirm
+OK      Kaputtes Addon: Seite bleibt offen, nichts stürzt ab
+OK      Knopf auf der Startseite
+OK      Knopf fragt erst nach
+OK      … und führt dann aus
+OK      Profil wechseln
+OK      Schalter auf der Startseite
+OK      Die Zeile bleibt stehen, solange die Seite offen ist
+OK      Name öffnet das Modul
+OK      „Alle zeigen“ öffnet die ganze Liste
+OK      Schalter in der Kategorie
+OK      Modul einschalten
+OK      Favorit ausschalten
+OK      Taste belegen
+OK      Maus-Seitentaste belegen
+OK      Esc bricht ab
+OK      Entf löscht die Taste
+OK      Schalter
+OK      Regler nach rechts (10)
+OK      Regler übernimmt erst beim Loslassen (0.5 → 0.96)
+OK      Zahl eintippen, auch über den Regler hinaus
+OK      Auswahl blättern
+OK      Auswahl zurückblättern
+OK      Lange Auswahl öffnet eine Liste
+OK      Eintrag wählen
+OK      Zurück zum Modul
+OK      Zusatztaste allein belegen (340)
+OK      Kombination belegen (AddonTaste[maus=false, code=77, zusatz=2])
+OK      Die Bedien-Taste gehört nicht zur Kombination (AddonTaste[maus=false, code=74, zusatz=0])
+OK      Falscher Text wird abgelehnt
+OK      Text eingeben
+OK      Farbseite
+OK      Farbe aus der Palette, Deckkraft bleibt (8030d158)
+OK      Blockliste
+OK      Block dazu
+OK      Block weg
+OK      Nur Gewählte (11 Flächen)
+OK      Suchen und wählen
+OK      Knopf
+OK      Fehler beim Tippen stürzt nicht ab
+OK      Zurücksetzen fragt nach
+OK      Zurücksetzen
+OK      Unterseite
+OK      Löschen führt zurück
+OK      Eingabetaste öffnet den ersten Treffer
+OK      Handy-Suche findet Module [Testaddon: Regler und Wahl]
+OK      … aber nicht, solange die App gesperrt ist
+OK      Gesperrt: nur Zurück und der Knopf (6 Flächen)
+OK      Entsperren
+OK      AppStore zeigt die Addon-App
+OK      Änderungen werden gespeichert
+INFO    Gespeichert: 11-mal
+
+59 von 59 bestanden

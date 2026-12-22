@@ -1,5 +1,6 @@
 package de.ja45.handy.erweiterung.appstore.ui;
 
+import de.ja45.handy.erweiterung.addons.AddonApps;
 import de.ja45.handy.erweiterung.appstore.AppInstallationen;
 import de.ja45.handy.erweiterung.appstore.AppStatus;
 import de.ja45.handy.erweiterung.appstore.HandyApp;
@@ -22,7 +23,7 @@ import java.util.List;
 /** Der AppStore: Übersicht, Herunterladen, Öffnen und Entfernen von Apps. */
 public final class AppStoreSeite implements Seite {
     /** Reihenfolge der Abschnitte. Jede App muss in einer davon sein. */
-    public static final List<String> KATEGORIEN = List.of("Freunde", "Spiele", "Werkzeuge", "Unterhaltung", "Spaß", "System");
+    public static final List<String> KATEGORIEN = List.of("Freunde", "Spiele", "Werkzeuge", "Unterhaltung", "Spaß", AddonApps.KATEGORIE, "System");
     private final Rollbereich rolle = new Rollbereich();
     private final long geoeffnet = System.currentTimeMillis();
     private boolean nurInstalliert;
@@ -114,7 +115,7 @@ public final class AppStoreSeite implements Seite {
         y += 4;
         y = Bausteine.abschnitt(z, "Updates", y);
         Bausteine.karte(z, x, y, b, 24);
-        z.text("Automatisch aktualisieren", x + 8, y + 8, Farben.TEXT);
+        z.text(Bausteine.passend(z, b - 44, "Automatisch aktualisieren", "Automatische Updates", "Automatisch"), x + 8, y + 8, Farben.TEXT);
         Bausteine.schalter(z, "update.an", x + b - 30, y + 5, de.ja45.handy.erweiterung.update.AutoUpdate.an(), true, null);
         rolle.klickbar(z, x, y, b, 24, () -> de.ja45.handy.erweiterung.update.AutoUpdate.setzen(!de.ja45.handy.erweiterung.update.AutoUpdate.an()));
         y += 28;
@@ -166,6 +167,9 @@ public final class AppStoreSeite implements Seite {
         List<String> alle = new ArrayList<>();
         alle.add(null);
         alle.addAll(KATEGORIEN.subList(0, KATEGORIEN.size() - 1)); // „System“ (nur der AppStore selbst) braucht keinen Knopf
+        if (AddonApps.apps().isEmpty()) {
+            alle.remove(AddonApps.KATEGORIE);
+        }
         int kx = x;
         for (String k : alle) {
             String t = k == null ? "Alle" : k;

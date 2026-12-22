@@ -16,6 +16,11 @@ public final class Neuigkeiten {
 
     /** Neueste zuerst. */
     public static final List<Ausgabe> ALLE = List.of(
+            new Ausgabe("0.19.0", "Apps aus anderen Mods", List.of(
+                    new Punkt("app_appstore", "Addons", "Andere Mods können jetzt eigene Apps aufs Handy bringen. Sie erscheinen von selbst, sobald die Mod installiert ist."),
+                    new Punkt("app_einstellungen", "Module steuern", "In einer Addon-App schaltest du Module an und aus und änderst alle Einstellungen."),
+                    new Punkt("app_appstore", "Auch in der Suche", "Die Lupe auf dem Startbildschirm findet auch die Module aus Addon-Apps."),
+                    new Punkt("app_messenger", "Gruppenanruf", "Legen alle gleichzeitig auf, bleibt im Chat nicht mehr „Anruf läuft“ stehen."))),
             new Ausgabe("0.18.0", "Bildschirm teilen", List.of(
                     new Punkt("app_messenger", "Bildschirm teilen", "Im Anruf auf „Teilen“ tippen: Deine Freunde sehen, was du in Minecraft siehst."),
                     new Punkt("app_messenger", "Groß zuschauen", "Teilt ein Freund, zeig seinen Bildschirm groß im Spiel, auch mit geschlossenem Handy."),

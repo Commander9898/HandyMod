@@ -61,6 +61,20 @@ public final class Rollbereich {
         return y + h > oben && y < unten;
     }
 
+    /** Liegt der Bereich vollständig im sichtbaren Teil? */
+    public boolean ganzSichtbar(int y, int h) {
+        return y >= oben && y + h <= unten;
+    }
+
+    /** Scrollt so weit, dass der Bereich ganz zu sehen ist (y wie beim Zeichnen). */
+    public void zeigen(int y, int h) {
+        if (y + h > unten - 4) {
+            ziel += y + h - (unten - 4);
+        } else if (y < oben + 4) {
+            ziel = Math.max(0, ziel - (oben + 4 - y));
+        }
+    }
+
     /** Registriert eine Klickfläche, aber nur den Teil, der gerade zu sehen ist. */
     public void klickbar(Zeichner z, int x, int y, int b, int h, Runnable aktion) {
         int y0 = Math.max(y, oben);

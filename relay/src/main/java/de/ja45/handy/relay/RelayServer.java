@@ -2013,17 +2013,15 @@ public final class RelayServer {
             if (neu) {
                 a = new GruppenAnruf(id, gruppe, video);
                 a.von = s.name;
+                a.drin.put(s.uuid, s);
+                a.kamera.put(s.uuid, video);
+                s.anruf = id;
                 gruppenAnrufe.put(id, a);
             }
         }
         if (!neu) {
             gruppenAnrufBeitreten(s, a.id);
             return;
-        }
-        synchronized (a) {
-            a.drin.put(s.uuid, s);
-            a.kamera.put(s.uuid, video);
-            s.anruf = a.id;
         }
         // Alle anderen Mitglieder klingeln lassen
         List<String> mitglieder;
@@ -2051,10 +2049,7 @@ public final class RelayServer {
     private void gruppenAnrufBeitreten(Sitzung s, String id) {
         GruppenAnruf a = id == null ? null : gruppenAnrufe.get(id);
         if (a == null) {
-            JsonObject e = obj("gruppenanruf_ende");
-            e.addProperty("id", id == null ? "" : id);
-            e.addProperty("grund", "vorbei");
-            s.senden(e);
+            gruppenAnrufVorbei(s, id);
             return;
         }
         synchronized (this) {
@@ -2068,6 +2063,10 @@ public final class RelayServer {
             return;
         }
         synchronized (a) {
+            if (gruppenAnrufe.get(id) != a) {
+                gruppenAnrufVorbei(s, id); // der Letzte hat gerade aufgelegt
+                return;
+            }
             if (a.drin.size() >= MAX_GRUPPENANRUF && !a.drin.containsKey(s.uuid)) {
                 JsonObject e = obj("gruppenanruf_ende");
                 e.addProperty("id", a.id);
@@ -2080,6 +2079,13 @@ public final class RelayServer {
             s.anruf = a.id;
         }
         stand(a);
+    }
+
+    private static void gruppenAnrufVorbei(Sitzung s, String id) {
+        JsonObject e = obj("gruppenanruf_ende");
+        e.addProperty("id", id == null ? "" : id);
+        e.addProperty("grund", "vorbei");
+        s.senden(e);
     }
 
     private void gruppenAnrufVerlassen(Sitzung s, String id) {
@@ -2095,6 +2101,9 @@ public final class RelayServer {
             a.kamera.remove(s.uuid);
             a.stumm.remove(s.uuid);
             leer = a.drin.isEmpty();
+            if (leer) {
+                gruppenAnrufe.remove(id);
+            }
         }
         if (id.equals(s.anruf)) {
             s.anruf = null;
@@ -2104,7 +2113,6 @@ public final class RelayServer {
         e.addProperty("grund", "verlassen");
         s.senden(e);
         if (leer) {
-            gruppenAnrufe.remove(id);
             // Mitglieder, die noch klingeln oder das Banner sehen: vorbei
             List<String> mitglieder;
             synchronized (this) {
@@ -2122,15 +2130,27 @@ public final class RelayServer {
         }
     }
 
-    /** Wer gerade drin ist – an alle Teilnehmer und alle Mitglieder der Gruppe (für „Anruf läuft · Beitreten“). */
+    /**
+     * Wer gerade drin ist – an alle Teilnehmer und alle Mitglieder der Gruppe (für „Anruf läuft · Beitreten“).
+     * Lesen und Senden unter derselben Sperre: Sonst kommt ein alter Stand nach dem Ende an, und „Anruf läuft“ bleibt stehen.
+     */
     private void stand(GruppenAnruf a) {
+        List<String> mitglieder;
+        synchronized (this) {
+            Speicher.Gruppe g = speicher.gruppe(a.gruppe);
+            mitglieder = g == null ? List.of() : new ArrayList<>(g.mitglieder);
+        }
         JsonObject o = obj("gruppenanruf_stand");
         o.addProperty("id", a.id);
         o.addProperty("gruppe", a.gruppe);
         o.addProperty("video", a.video);
         o.addProperty("seit", a.start);
         JsonArray t = new JsonArray();
+        o.add("teilnehmer", t);
         synchronized (a) {
+            if (a.drin.isEmpty()) {
+                return; // alle weg, das Ende ist schon gemeldet
+            }
             for (Map.Entry<String, Sitzung> e : a.drin.entrySet()) {
                 JsonObject p = new JsonObject();
                 p.addProperty("name", e.getValue().name);
@@ -2140,15 +2160,9 @@ public final class RelayServer {
                 p.addProperty("kann", e.getValue().kann);
                 t.add(p);
             }
-        }
-        o.add("teilnehmer", t);
-        List<String> mitglieder;
-        synchronized (this) {
-            Speicher.Gruppe g = speicher.gruppe(a.gruppe);
-            mitglieder = g == null ? List.of() : new ArrayList<>(g.mitglieder);
-        }
-        for (String u : mitglieder) {
-            senden(u, o);
+            for (String u : mitglieder) {
+                senden(u, o);
+            }
         }
     }
 

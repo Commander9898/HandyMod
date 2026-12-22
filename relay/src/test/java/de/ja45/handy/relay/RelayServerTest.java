@@ -214,6 +214,77 @@ class RelayServerTest {
         assertEquals("vorbei", a.warte("gruppenanruf_ende", o -> "vorbei".equals(o.get("grund").getAsString())).get("grund").getAsString());
     }
 
+    /** Am Ende eines Anrufs legen oft alle fast gleichzeitig auf: Danach darf niemand mehr „Anruf läuft“ gemeldet bekommen. */
+    @Test
+    void gruppenanrufAlleLegenGleichzeitigAuf() throws Exception {
+        for (int satz = 0; satz < 10; satz++) { // immer wieder neue Spieler, sonst greift „Zu viele Nachrichten“
+            Client a = new Client("GA" + satz);
+            Client b = new Client("GB" + satz);
+            Client c = new Client("GC" + satz);
+            Client d = new Client("GD" + satz);
+            String g = gruppe(a, "GA" + satz, b, "GB" + satz, c, "GC" + satz, d, "GD" + satz);
+            for (int runde = 0; runde < 25; runde++) {
+                String id = "runde" + (1000 + runde);
+                a.senden("{\"t\":\"gruppenanruf_start\",\"gruppe\":\"" + g + "\",\"id\":\"" + id + "\"}");
+                d.warte("gruppenanruf_stand", o -> id.equals(o.get("id").getAsString()));
+                b.senden("{\"t\":\"gruppenanruf_beitreten\",\"id\":\"" + id + "\"}");
+                c.senden("{\"t\":\"gruppenanruf_beitreten\",\"id\":\"" + id + "\"}");
+                d.warte("gruppenanruf_stand", o -> o.getAsJsonArray("teilnehmer").size() == 3);
+                String weg = "{\"t\":\"gruppenanruf_verlassen\",\"id\":\"" + id + "\"}";
+                a.ws.sendText(weg, true);
+                b.ws.sendText(weg, true);
+                c.ws.sendText(weg, true);
+                d.warte("gruppenanruf_ende", o -> "vorbei".equals(o.get("grund").getAsString()));
+                d.senden("{\"t\":\"ping\"}");
+                for (JsonObject o = d.ein.poll(5, TimeUnit.SECONDS); !"pong".equals(o.get("t").getAsString()); o = d.ein.poll(5, TimeUnit.SECONDS)) {
+                    assertFalse("gruppenanruf_stand".equals(o.get("t").getAsString()) && !o.getAsJsonArray("teilnehmer").isEmpty(),
+                            "Satz " + satz + ", Runde " + runde + ": Stand nach dem Ende: " + o);
+                }
+            }
+        }
+    }
+
+    /** Beitreten, während der Letzte auflegt: Danach hängt niemand in einem Anruf fest, den es nicht mehr gibt. */
+    @Test
+    void gruppenanrufBeitretenImLetztenMoment() throws Exception {
+        for (int satz = 0; satz < 10; satz++) {
+            Client a = new Client("LA" + satz);
+            Client b = new Client("LB" + satz);
+            Client c = new Client("LC" + satz);
+            String g = gruppe(a, "LA" + satz, b, "LB" + satz, c, "LC" + satz);
+            for (int runde = 0; runde < 10; runde++) {
+                String id = "letzt" + (1000 + runde);
+                a.senden("{\"t\":\"gruppenanruf_start\",\"gruppe\":\"" + g + "\",\"id\":\"" + id + "\"}");
+                b.warte("gruppenanruf_stand", o -> id.equals(o.get("id").getAsString()));
+                a.ws.sendText("{\"t\":\"gruppenanruf_verlassen\",\"id\":\"" + id + "\"}", true);
+                b.senden("{\"t\":\"gruppenanruf_beitreten\",\"id\":\"" + id + "\"}");
+                b.senden("{\"t\":\"gruppenanruf_verlassen\",\"id\":\"" + id + "\"}");
+                b.warte("gruppenanruf_ende", o -> id.equals(o.get("id").getAsString()) && "vorbei".equals(o.get("grund").getAsString()));
+                String neu = "neu" + (1000 + runde);
+                b.senden("{\"t\":\"gruppenanruf_start\",\"gruppe\":\"" + g + "\",\"id\":\"" + neu + "\"}");
+                b.warte("gruppenanruf_stand", o -> neu.equals(o.get("id").getAsString()));
+                b.senden("{\"t\":\"gruppenanruf_verlassen\",\"id\":\"" + neu + "\"}");
+                b.warte("gruppenanruf_ende", o -> neu.equals(o.get("id").getAsString()) && "vorbei".equals(o.get("grund").getAsString()));
+            }
+        }
+    }
+
+    /** Eine Gruppe aus allen; der Erste ist mit jedem befreundet. */
+    private String gruppe(Object... clientUndName) throws Exception {
+        Client a = (Client) clientUndName[0];
+        StringBuilder namen = new StringBuilder();
+        for (int i = 2; i < clientUndName.length; i += 2) {
+            befreunden(a, (String) clientUndName[i + 1], (Client) clientUndName[i], (String) clientUndName[1]);
+            namen.append(i > 2 ? "," : "").append('"').append(clientUndName[i + 1]).append('"');
+        }
+        a.senden("{\"t\":\"gruppe_neu\",\"name\":\"Crew\",\"mitglieder\":[" + namen + "]}");
+        String g = null;
+        for (int i = 2; i < clientUndName.length; i += 2) {
+            g = ((Client) clientUndName[i]).warte("gruppen").getAsJsonArray("liste").get(0).getAsJsonObject().get("id").getAsString();
+        }
+        return g;
+    }
+
     @Test
     void statusSeiteImBrowser() throws Exception {
         HttpResponse<String> r = HttpClient.newHttpClient().send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + server.port() + "/")).build(),

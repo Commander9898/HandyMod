@@ -1,11 +1,30 @@
 # Testbericht
 
-Drei Testebenen, alle grün (Stand 0.18.0):
+Drei Testebenen, alle grün (Stand 0.19.0):
 
-- **196 JUnit-Tests** der Mod (`./gradlew test`, einer davon übersprungen), darunter nachgestelltes gutes und schlechtes Internet für Anrufe.
-- **59 Tests des Messenger-Servers** (`./gradlew -p relay test`).
-- **361 Prüfungen im echten Minecraft-Client** (`./gradlew runClientGameTest`, mit Relay und Browser) in einer Testwelt, mit Screenshots. Ergebnis in
+- **205 JUnit-Tests** der Mod (`./gradlew test`, einer davon übersprungen), darunter nachgestelltes gutes und schlechtes Internet für Anrufe.
+- **61 Tests des Messenger-Servers** (`./gradlew -p relay test`).
+- **362 Prüfungen im echten Minecraft-Client** (`./gradlew runClientGameTest`, mit Relay und Browser) in einer Testwelt, mit Screenshots. Ergebnis in
   `kompiliert/ingame-testergebnis.txt`.
+
+Dazu kommen **59 Prüfungen mit einem Test-Addon** (`HANDY_NUR_ADDONS=1`, eigener Durchlauf).
+
+## Apps aus anderen Mods (0.19.0)
+
+| Prüfung | Wo | Ergebnis |
+|---|---|---|
+| Suche, Filter, Auswahl, Reglergrenzen, Zahlen und Farben als Text, Favoriten, Sperre, verzögertes Speichern | JUnit `AddonTest` | ✅ |
+| Test-Addon: App liegt von selbst auf dem Startbildschirm und im AppStore unter „Addons“ | In-Game `addon_01`, `addon_21`–`22` | ✅ |
+| Alle Arten von Einstellungen mit echten Klicks: Schalter, Regler, Zahl eintippen, Auswahl, Farbe, Taste, Text, Liste, Unterseite, Knopf mit Nachfrage | In-Game `addon_02`–`17` | ✅ |
+| Tasten belegen: Kombination, Umschalt allein, Maus-Seitentaste, Entf, Esc; die Bedien-Taste (Alt) zählt nicht mit | In-Game | ✅ |
+| Gesperrte App zeigt nichts, auch nicht in der Handy-Suche | In-Game `addon_18`–`19` | ✅ |
+| Fehler im Addon beim Zeichnen und beim Tippen: Meldung statt Absturz | In-Game `addon_01b`, `addon_16b` | ✅ |
+| Ohne Addon gibt es weder die App noch die Kategorie | In-Game | ✅ |
+| Beispiel aus `docs/ADDONS.md` lässt sich übersetzen | von Hand | ✅ |
+| Gruppenanruf: Alle legen gleichzeitig auf, oder jemand tritt bei, während der Letzte auflegt | Relay-Test `RelayServerTest` | ✅ |
+
+Der letzte Punkt war ein alter Fehler im Server, der im Spieltest auffiel: „Anruf läuft“ konnte im Gruppenchat stehen bleiben, und
+wer genau in dem Moment beitrat, konnte bis zum nächsten Verbinden nicht mehr anrufen.
 
 ## Bildschirm teilen und Datenbremse (0.18.0)
 

@@ -1,5 +1,11 @@
 package de.ja45.handy.erweiterung.ui;
 
+import de.ja45.handy.erweiterung.HandyErweiterung;
+import de.ja45.handy.erweiterung.addons.AddonApps;
+import de.ja45.handy.erweiterung.addons.AddonLogik;
+import de.ja45.handy.erweiterung.addons.ui.AddonModulSeite;
+import de.ja45.handy.erweiterung.api.AddonApp;
+import de.ja45.handy.erweiterung.api.AddonModul;
 import de.ja45.handy.erweiterung.appstore.AppInstallationen;
 import de.ja45.handy.erweiterung.appstore.HandyApp;
 import de.ja45.handy.erweiterung.appstore.ui.AppDetailSeite;
@@ -200,6 +206,9 @@ public final class SuchSeite implements Seite {
             aus.add(new Treffer("Im AppStore", a.name(), a.kurzbeschreibung(), icon(a.symbol()),
                     () -> HandyIntegration.oeffnen(new AppDetailSeite(a.id()))));
         }
+        for (AddonApp app : AddonApps.apps()) {
+            addonModule(aus, app, t);
+        }
         for (var f : SuchLogik.finden(t, Relay.freunde(), f -> f.name(), f -> "", 5)) {
             aus.add(new Treffer("Freunde", f.name(), f.online() ? "Online" : "Chat öffnen",
                     (z, x, y) -> de.ja45.handy.erweiterung.messenger.Bitmoji.kopf(z, f.uuid(), f.skin(), x, y, 16, 0),
@@ -229,6 +238,23 @@ public final class SuchSeite implements Seite {
             }
         }
         return aus;
+    }
+
+    /** Module aus Apps anderer Mods. */
+    private static void addonModule(List<Treffer> aus, AddonApp app, String t) {
+        if (t.length() < 2 || !da(app.id())) {
+            return;
+        }
+        try {
+            if (!AddonLogik.gesperrt(app)) {
+                for (AddonModul m : AddonLogik.suchen(app, t, false, 4)) {
+                    aus.add(new Treffer(app.name(), m.name(), m.an() ? "An" : "Aus", icon(app.symbol()),
+                            () -> HandyIntegration.oeffnen(new AddonModulSeite(app, m))));
+                }
+            }
+        } catch (RuntimeException | LinkageError e) {
+            HandyErweiterung.LOG.debug("[HandyErweiterung] Suche in {}", app.id(), e);
+        }
     }
 
     private static String beschreibung(String symbol) {

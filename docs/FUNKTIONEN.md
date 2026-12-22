@@ -3,6 +3,19 @@
 Neueste zuerst. Ältere Abschnitte beschreiben den Stand der Version, in der etwas dazukam; vieles wurde danach verbessert.
 Eine kurze Übersicht steht in der [README](../README.md).
 
+## Apps aus anderen Mods (0.19.0)
+
+- **Addon-Apps:** Hängt sich eine andere Mod an die HandyMod, liegt ihre App von selbst auf dem Startbildschirm. Ohne die andere Mod
+  ist sie weg. Im AppStore stehen diese Apps unter „Addons“, dort lassen sie sich auch entfernen.
+- **Startseite der App:** Suche, Knöpfe, Profil, Favoriten, eingeschaltete Module, Kategorien und weitere Seiten.
+- **Modul:** Schalter, Taste, Favorit, was es gerade macht, und alle Einstellungen. Zahlen gehen per Regler oder genau: auf die Zahl
+  tippen und eingeben. Lange Listen (Blöcke, Items, Kreaturen) haben eine Suche und Bilder, Farben eine eigene Seite.
+- **Taste belegen:** auf „Taste“ tippen und drücken. Kombinationen und Maus-Seitentasten gehen auch, Entf löscht, Esc bricht ab.
+- **Erklärung:** Maus kurz auf einer Zeile stehen lassen.
+- **Handy-Suche:** Die Lupe auf dem Startbildschirm findet auch Module aus Addon-Apps.
+
+Technik: `api` (Schnittstelle), `addons` (Laden und Seiten). So bindet man eine Mod an: [ADDONS.md](ADDONS.md).
+
 ## Bildschirm teilen und Datenbremse (0.18.0)
 
 - **Bildschirm teilen:** Im Videoanruf auf „Teilen“ tippen und bestätigen. Dein Freund sieht dann genau, was du siehst, auch
