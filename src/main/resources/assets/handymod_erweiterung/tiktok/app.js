@@ -107,7 +107,8 @@
     var o = {
       t: 'zustand', art: unterMaus, bereich: b, video: vollbild, tippt: schreibfeld(document.activeElement),
       gast: gast, da: !!q('#app') && (vollbild || gast || !!q('[data-e2e="nav-profile"]') || b === 'anmelden'),
-      dialog: [].some.call(document.querySelectorAll('[role="dialog"],[data-e2e="login-modal"],[id*="captcha" i]'), sichtbar)
+      dialog: [].some.call(document.querySelectorAll('[role="dialog"],[data-e2e="login-modal"],[id*="captcha" i]'), sichtbar),
+      ton: [].some.call(document.querySelectorAll('video'), function (v) { return !v.paused && !v.ended && !v.muted && v.volume > 0; })
     };
     var s = JSON.stringify(o);
     if (s !== letzter) { letzter = s; melde(o); }

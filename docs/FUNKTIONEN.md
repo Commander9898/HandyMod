@@ -3,6 +3,39 @@
 Neueste zuerst. Ältere Abschnitte beschreiben den Stand der Version, in der etwas dazukam; vieles wurde danach verbessert.
 Eine kurze Übersicht steht in der [README](../README.md).
 
+## YouTube und Twitch (0.21.0)
+
+Zwei Apps auf dem Startbildschirm. Sie zeigen die echten Seiten von YouTube und Twitch in der Handy-Ansicht, darum gibt es dort alles,
+was die Seiten am Handy können: Videos, Shorts, Livestreams, Suche, Abos, Playlists und Kommentare, bei Twitch Streams mit Chat,
+Kategorien, Aufzeichnungen und Clips.
+
+- **Bedienen wie am Handy:** tippen, ziehen zum Rollen, Doppeltipp zum Spulen. Das Mausrad rollt die Seite, bei Shorts wischt es zum
+  nächsten Video. Leertaste hält an, Pfeil links und rechts spulen 10 Sekunden. Rechtsklick geht auf der Seite zurück, am Anfang
+  zurück zum Startbildschirm.
+- **Anmelden:** auf der Seite des Anbieters, also bei Google oder Twitch. Text aus der Zwischenablage (Passwort-Manager) lässt sich mit
+  Strg+V einfügen. Die Mod sieht und speichert kein Passwort, man bleibt auch nach einem Neustart angemeldet. Google lehnt
+  Anmeldungen in eingebauten Browsern manchmal ab, daran kann die Mod nichts ändern.
+- **Vollbild:** Tippt man im Video auf Vollbild, dreht sich das Handy auf die lange Seite und schwebt frei, ohne Arm. **Ziehen**
+  verschiebt es über den ganzen Bildschirm, das **Mausrad** ändert die Größe, auf der Zeitleiste spult Ziehen. Platz und Größe bleiben
+  gespeichert. Lässt man die Bedien-Taste los, spielt man normal weiter und schaut nebenbei. Videos im Hochformat bleiben hochkant.
+- **Kleines Fenster:** Steckt man das Handy weg oder wechselt zum Startbildschirm, läuft das Video klein weiter. Mit der Bedien-Taste
+  (linkes Alt, auch bei geschlossenem Handy), im Inventar und im Chat lässt es sich verschieben, mit dem Mausrad vergrößern, anhalten,
+  schließen oder zurück ins Handy holen. Stumme Vorschauen in Listen öffnen kein Fenster.
+- **Minecraft wird leiser**, solange ein Video mit Ton läuft, auch bei TikTok. Die Lautstärke-Einstellungen von Minecraft bleiben, wie
+  sie sind.
+- **Menü (drei Punkte unten):** zurück, neu laden, Startseite, Handy drehen, Lautstärke der Videos, Schalter für „Minecraft leiser“
+  und „Kleines Fenster“, dazu die **PC-Ansicht** für alles, was es in der Handy-Ansicht nicht gibt. Dafür liegt das Handy quer; am
+  Rand oder unten angefasst lässt es sich verschieben.
+- Fremde Links öffnen sich im Browser des Handys. Bei einem Anruf oder in einer anderen Video-App hält das Video an. Nach zehn Minuten
+  Pause wird die Seite geschlossen; in der App-Übersicht weggewischt endet sie sofort.
+- **Beim allerersten Mal** lädt die Mod einmalig Chromium und den Video-Umwandler, wenn sie noch fehlen.
+
+Technik: `webapp` öffnet je App einen Chromium-Tab in Handy-Ansicht (Touchscreen, 360 Seiten-Pixel breit, dunkles Aussehen) und
+schickt Mausbewegungen als echte Berührungen. Die Auflösung passt sich der Größe auf dem Monitor an, so bleibt Schrift scharf.
+Livestreams kommen als H.264/AAC, was das eingebaute Chromium nicht kann: `browser/MedienStrom` wandelt sie Stück für Stück mit
+ffmpeg in VP8/Opus um, während sie laufen. Normale YouTube-Videos brauchen das nicht. Davon hat auch der Browser etwas: Streams und
+Mediatheken laufen dort jetzt ebenfalls. Kopiergeschützte Videos (etwa bei Netflix) lassen sich so nicht umwandeln.
+
 ## TikTok (0.20.0)
 
 - **Eigene App** auf dem Startbildschirm: das Video im Vollbild, unten Start, Entdecken, Hochladen, Postfach und Profil, oben
@@ -251,7 +284,7 @@ WebM (VP8 + Opus) daraus, das schon während der Umwandlung abspielt. Fertige Vi
 (höchstens 600 MB in `config/handymod-erweiterung/browser-videos`), Wiederholen und Spulen gehen dann sofort.
 
 - ffmpeg wird beim ersten Video einmalig heruntergeladen (Windows/Linux, ca. 80–100 MB, LGPL-Build von github.com/BtbN/FFmpeg-Builds, Prüfsumme wird geprüft). Ist ffmpeg schon installiert, wird es benutzt. **macOS:** `brew install ffmpeg`.
-- Gilt für Videos, die als Datei geladen werden (TikTok, viele .mp4-Links). Seiten, die Videos stückweise per JavaScript nachladen (Media Source, z. B. Twitch), lassen sich so nicht umwandeln. YouTube braucht es nicht (VP9/AV1).
+- Gilt für Videos, die als Datei geladen werden (TikTok, viele .mp4-Links), seit 0.21.0 auch für solche, die Seiten stückweise nachladen (Livestreams, Mediatheken). YouTube braucht es meist nicht (VP9/AV1).
 - Kurzer Hinweis oben im Browser, solange umgewandelt wird.
 
 ## Pop-up-Mitteilungen (0.9.1)

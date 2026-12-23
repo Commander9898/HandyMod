@@ -23,6 +23,9 @@ public interface HandyAnzeigeZugriff {
     @Accessor("faktor")
     float handyErweiterung$faktor();
 
+    @Accessor("bildschirm")
+    void handyErweiterung$setBildschirm(de.ja45.handy.mod.ui.Gehaeuse.Bereich b);
+
     @Accessor("stapel")
     java.util.Deque<de.ja45.handy.mod.ui.Seite> handyErweiterung$stapel();
 

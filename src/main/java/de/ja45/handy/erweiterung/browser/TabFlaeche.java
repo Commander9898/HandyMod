@@ -41,12 +41,102 @@ public final class TabFlaeche {
         return true;
     }
 
+    /**
+     * Wie {@link #zeichnen}, aber auf ganze Bildpunkte gelegt: Passt die Skala des Tabs zur Fläche, wird jeder Bildpunkt der
+     * Seite zu genau einem auf dem Monitor – sonst wäre Schrift verwaschen.
+     */
+    public boolean zeichnenScharf(Zeichner z, Browser.Tab t, int x, int y, int b, int h) {
+        return zeichnenScharf(z, t, x, y, b, h, 0);
+    }
+
+    /** @param radius runde Ecken, in denselben Einheiten wie {@code b} und {@code h} */
+    public boolean zeichnenScharf(Zeichner z, Browser.Tab t, int x, int y, int b, int h, float radius) {
+        this.x = x;
+        this.y = y;
+        this.b = Math.max(1, b);
+        this.h = Math.max(1, h);
+        this.pixelB = t.breite();
+        this.pixelH = t.hoehe();
+        var view = t.browser.getTextureView();
+        if (view == null) {
+            return false;
+        }
+        double s = z.nativ();
+        int px = (int) Math.round(x * s);
+        int py = (int) Math.round(y * s);
+        int pb = (int) Math.round((x + b) * s) - px;
+        int ph = (int) Math.round((y + h) * s) - py;
+        int tb = view.getWidth(0);
+        int th = view.getHeight(0);
+        boolean passt = Math.abs(tb - pb) <= 3 && Math.abs(th - ph) <= 3;
+        bild(z.g, view, 1 / s, px, py, pb, ph, 0, 0, passt ? pb / (float) tb : 1, passt ? ph / (float) th : 1, (int) Math.round(radius * s));
+        return true;
+    }
+
+    /** Bildpunkte pro Seiten-Pixel: Unter 0,6 wäre die Schrift nicht mehr lesbar, über 3 bringt es nichts mehr. */
+    public static float skala(float s) {
+        return Math.max(0.6f, Math.min(3f, s));
+    }
+
+    /**
+     * Ein Ausschnitt eines Tab-Bildes, Ecken auf Wunsch abgerundet.
+     *
+     * @param einheit Größe eines Bildpunkts in der aktuellen Lage; {@code px … ph, r} zählen in Bildpunkten
+     */
+    public static void bild(net.minecraft.client.gui.GuiGraphics g, com.mojang.blaze3d.textures.GpuTextureView view, double einheit, int px, int py,
+            int pb, int ph, float u0, float v0, float u1, float v1, int r) {
+        if (pb <= 0 || ph <= 0) {
+            return;
+        }
+        g.nextStratum(); // Bilder landen ohne Prüfung auf der aktuellen Ebene: sonst liegen Teile des Hintergrunds darüber
+        g.pose().pushMatrix();
+        g.pose().scale((float) einheit, (float) einheit);
+        TextureSetup textur = TextureSetup.singleTexture(view, RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
+        r = Math.min(r, Math.min(pb, ph) / 2);
+        for (int i = 0; i < r; i++) { // Rundung: Zeile für Zeile, wie bei allen runden Flächen des Handys
+            int e = de.ja45.handy.erweiterung.ui.RundeEcken.einzug(r, i);
+            streifen(g, textur, px, py, pb, ph, i, i + 1, e, u0, v0, u1, v1);
+            streifen(g, textur, px, py, pb, ph, ph - 1 - i, ph - i, e, u0, v0, u1, v1);
+        }
+        streifen(g, textur, px, py, pb, ph, r, ph - r, 0, u0, v0, u1, v1);
+        g.pose().popMatrix();
+    }
+
+    private static void streifen(net.minecraft.client.gui.GuiGraphics g, TextureSetup textur, int px, int py, int pb, int ph, int von, int bis, int e,
+            float u0, float v0, float u1, float v1) {
+        if (bis <= von || pb <= 2 * e) {
+            return;
+        }
+        float eu = (u1 - u0) * e / pb;
+        g.guiRenderState.submitBlitToCurrentLayer(new BlitRenderState(RenderPipelines.GUI_TEXTURED, textur, new Matrix3x2f(g.pose()),
+                px + e, py + von, px + pb - e, py + bis, u0 + eu, u1 - eu, v0 + (v1 - v0) * von / ph, v0 + (v1 - v0) * bis / ph, 0xFFFFFFFF,
+                g.scissorStack.peek()));
+    }
+
     public int px(float hx) {
-        return Math.round((hx - x) * pixelB / b);
+        return Math.round(sx(hx));
     }
 
     public int py(float hy) {
-        return Math.round((hy - y) * pixelH / h);
+        return Math.round(sy(hy));
+    }
+
+    /** Handy-Koordinate → Seiten-Pixel, ungerundet. */
+    public float sx(double hx) {
+        return (float) ((hx - x) * pixelB / b);
+    }
+
+    public float sy(double hy) {
+        return (float) ((hy - y) * pixelH / h);
+    }
+
+    /** Seiten-Pixel → Handy-Koordinate. */
+    public float hx(float seite) {
+        return x + seite * b / pixelB;
+    }
+
+    public float hy(float seite) {
+        return y + seite * h / pixelH;
     }
 
     // ------------------------------------------------------------------ Maus (Koordinaten in Seiten-Pixeln)
@@ -71,6 +161,23 @@ public final class TabFlaeche {
     public static void klick(Browser.Tab t, int px, int py) {
         druecken(t, px, py);
         loslassen(t, px, py);
+    }
+
+    private double radRest;
+
+    /**
+     * Mausrad auf der Seite. MCEF kennt nur ganze Rasten: Trackpads und feine Räder melden Bruchteile, aus denen jeweils ein
+     * ganzer Sprung wurde; schnelle Räder melden mehrere auf einmal, von denen nur einer ankam.
+     */
+    public void rollen(Browser.Tab t, int px, int py, double delta) {
+        if (Math.signum(delta) != Math.signum(radRest)) {
+            radRest = 0;
+        }
+        radRest += delta;
+        while (Math.abs(radRest) >= 1) {
+            t.browser.onMouseScrolled(px, py, radRest);
+            radRest -= Math.signum(radRest);
+        }
     }
 
     // ------------------------------------------------------------------ Tastatur

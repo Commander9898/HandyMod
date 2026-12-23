@@ -105,6 +105,14 @@ public final class ErweiterungsApps {
                 de.ja45.handy.erweiterung.tiktok.TikTok.SYMBOL, HandyErweiterung.version(), "0,3 MB", "Freunde", 1500,
                 () -> oeffnen(de.ja45.handy.erweiterung.tiktok.TikTok.APP_ID)),
                 de.ja45.handy.erweiterung.tiktok.TikTokSeite::new);
+        app(video(de.ja45.handy.erweiterung.webapp.WebApps.YOUTUBE, "YouTube mit deinem eigenen Konto",
+                "Das echte YouTube im Handyformat: Videos, Shorts, Livestreams, Abos, Suche, Kommentare und deine Playlists. Du meldest dich "
+                        + "auf Googles eigener Seite an, die HandyMod sieht dein Passwort nicht. "),
+                de.ja45.handy.erweiterung.youtube.YouTubeSeite::new);
+        app(video(de.ja45.handy.erweiterung.webapp.WebApps.TWITCH, "Streams und Chat mit deinem eigenen Konto",
+                "Das echte Twitch im Handyformat: Livestreams mit Chat, Kategorien, Aufzeichnungen, Clips und die Kanäle, denen du folgst. Du "
+                        + "meldest dich auf Twitchs eigener Seite an, die HandyMod sieht dein Passwort nicht. "),
+                de.ja45.handy.erweiterung.twitch.TwitchSeite::new);
         app(new EinfacheApp("musik", "Musik", "Alle Schallplatten-Lieder, nur für dich",
                 "Spielt die Lieder aller Minecraft-Schallplatten ab – nur auf deinem Client, mit Pause, Weiter, Zufall und "
                         + "Wiederholen. Lautstärke über den Regler „Plattenspieler“. Die Hintergrundmusik macht solange Pause.",
@@ -201,6 +209,15 @@ public final class ErweiterungsApps {
 
         // Apps aus anderen Mods (Einstiegspunkt "handymod-addon", siehe docs/ADDONS.md)
         de.ja45.handy.erweiterung.addons.AddonApps.laden(ErweiterungsApps::app);
+    }
+
+    /** Video-App mit echter Webseite: liegt nach dem Update einmal von selbst auf dem Startbildschirm. */
+    private static HandyApp video(de.ja45.handy.erweiterung.webapp.WebApp a, String kurz, String lang) {
+        return new de.ja45.handy.erweiterung.appstore.NeueApp(a.id, a.name, kurz, lang
+                + "Im Vollbild legt sich das Handy auf die lange Seite: ziehen verschiebt es über den ganzen Bildschirm, das Mausrad ändert "
+                + "die Größe. Steckst du es weg, läuft das Video in einem kleinen Fenster weiter. Beim ersten Öffnen lädt die App einmalig "
+                + "Chromium herunter (einige hundert MB). Nicht auf Android. Inoffiziell, nicht von " + a.name + ".",
+                a.symbol, HandyErweiterung.version(), "0,3 MB", "Unterhaltung", 1500, () -> oeffnen(a.id));
     }
 
     /** Ein Werkzeug in der Kategorie "Werkzeuge"; das Icon heißt app_<id>.png. */

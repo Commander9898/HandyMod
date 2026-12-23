@@ -25,8 +25,8 @@ final class TikTokTab {
     private static final int VORAUS = 3;
 
     /** Was die Seite zuletzt gemeldet hat. */
-    record Zustand(String art, String bereich, boolean video, boolean tippt, boolean gast, boolean da, boolean dialog) {
-        static final Zustand LEER = new Zustand("liste", "", false, false, false, false, false);
+    record Zustand(String art, String bereich, boolean video, boolean tippt, boolean gast, boolean da, boolean dialog, boolean ton) {
+        static final Zustand LEER = new Zustand("liste", "", false, false, false, false, false, false);
     }
 
     final VideoListe videos = new VideoListe();
@@ -77,7 +77,8 @@ final class TikTokTab {
                     .thenAcceptAsync(this::antwort);
             case "zustand" -> {
                 boolean vorherGast = zustand.gast();
-                zustand = new Zustand(text(o, "art"), text(o, "bereich"), ja(o, "video"), ja(o, "tippt"), ja(o, "gast"), ja(o, "da"), ja(o, "dialog"));
+                zustand = new Zustand(text(o, "art"), text(o, "bereich"), ja(o, "video"), ja(o, "tippt"), ja(o, "gast"), ja(o, "da"), ja(o, "dialog"),
+                        ja(o, "ton"));
                 if (vorherGast && !zustand.gast() && zustand.da()) {
                     sichern(); // gerade angemeldet
                 }

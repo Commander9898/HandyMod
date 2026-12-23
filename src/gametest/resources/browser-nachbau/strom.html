@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><title>Livestream</title></head><body style="margin:0;background:#111;color:#eee;font:14px sans-serif">
+<div id="player"></div><pre id="stand" style="padding:8px;white-space:pre-wrap"></pre><script>
+// So arbeiten viele Player (Mediatheken, Nachrichtenseiten …): Nach jedem Stück sehen sie im Puffer nach, ob es da ist. Wenn nicht,
+// laden sie es noch einmal. Das Video steckt in einem abgeschotteten Teil der Seite, und das Ende sagt dem Player keiner.
+var v=document.createElement('video'),LANG=2,TYP='video/mp4; codecs="avc1.4D401F,mp4a.40.2"',b,i=0,nochmal=0,start=0,fertig=false,stand=document.getElementById('stand');
+v.muted=true;v.playsInline=true;v.style.cssText='width:100%;display:block';document.getElementById('player').attachShadow({mode:'closed'}).appendChild(v);
+function ergebnis(){if(fertig)return;fertig=true;var r=Object.getOwnPropertyDescriptor(SourceBuffer.prototype,'buffered').get.call(b); // was wirklich im Puffer ist
+  location='/ergebnis?stuecke='+i+'&nochmal='+nochmal+'&start='+start.toFixed(2)+'&zeit='+v.currentTime.toFixed(2)+'&puffer='+(r.length?r.start(0).toFixed(2)+'-'+r.end(r.length-1).toFixed(2):'leer')+'&stuecke_im_puffer='+r.length;}
+function hat(r,von,bis){for(var n=0;n<r.length;n++)if(r.start(n)<=von+0.2&&r.end(n)>=bis-0.1)return true;return false;}
+function text(r){for(var n=0,s='';n<r.length;n++)s+=r.start(n).toFixed(2)+'–'+r.end(n).toFixed(2)+' ';return s;}
+function teile(a){var d=new DataView(a),r=[],von=0,o=0,kopf=null;while(o+8<=a.byteLength){var n=d.getUint32(o),t=String.fromCharCode(d.getUint8(o+4),d.getUint8(o+5),d.getUint8(o+6),d.getUint8(o+7));if(t==='moof'&&!kopf){kopf=a.slice(0,o);von=o;}o+=n;if(t==='mdat'){r.push(a.slice(von,o));von=o;}}return{kopf:kopf,stuecke:r};}
+v.addEventListener('playing',function(){if(!start)start=performance.now()/1000;});
+fetch('/strom.mp4').then(function(r){return r.arrayBuffer();}).then(function(a){
+  var t=teile(a),m=new MediaSource();
+  v.src=URL.createObjectURL(m);
+  m.addEventListener('sourceopen',function(){
+    var kopf=true;b=m.addSourceBuffer(TYP);
+    b.addEventListener('updateend',function(){
+      if(kopf){kopf=false;}
+      else if(hat(b.buffered,i*LANG,(i+1)*LANG)&&hat(v.buffered,i*LANG,(i+1)*LANG)){i++;}
+      else if(++nochmal>30){ergebnis();return;}
+      stand.textContent='Stück '+i+', noch einmal geladen: '+nochmal+', Puffer '+text(b.buffered);
+      if(i<t.stuecke.length)b.appendBuffer(t.stuecke[i]);
+    });
+    b.appendBuffer(t.kopf);
+  });
+  v.play();
+});
+var letzte=-1,steht=0;
+setInterval(function(){steht=v.currentTime===letzte&&v.currentTime>0?steht+1:0;letzte=v.currentTime;if(steht>8)ergebnis();},250);
+</script></body></html>

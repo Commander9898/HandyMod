@@ -16,6 +16,14 @@ public final class Neuigkeiten {
 
     /** Neueste zuerst. */
     public static final List<Ausgabe> ALLE = List.of(
+            new Ausgabe("0.21.0", "YouTube und Twitch", List.of(
+                    new Punkt("app_youtube", "YouTube als App", "Liegt schon auf deinem Startbildschirm: Videos, Shorts, Livestreams, Abos und Kommentare, mit deinem Konto."),
+                    new Punkt("app_twitch", "Twitch als App", "Streams mit Chat, Aufzeichnungen, Clips und deine gefolgten Kanäle."),
+                    new Punkt("app_youtube", "Vollbild", "Das Handy legt sich quer. Ziehen schiebt es überallhin, das Mausrad ändert die Größe, Rechtsklick geht zurück."),
+                    new Punkt("app_twitch", "Kleines Fenster", "Steckst du das Handy weg, läuft das Video klein weiter. Mit der Alt-Taste verschiebst oder schließt du es."),
+                    new Punkt("app_musik", "Minecraft wird leiser", "Solange ein Video mit Ton läuft. Abschalten: in der App unten auf die drei Punkte."),
+                    new Punkt("app_browser", "Livestreams im Browser", "Streams und Mediatheken, die vorher nur einen Fehler zeigten, laufen jetzt auch dort."),
+                    new Punkt("app_tiktok", "Videoanfang fehlt nicht mehr", "Bei TikTok und im Browser fehlten oft die ersten Sekunden."))),
             new Ausgabe("0.20.1", "Feinschliff", List.of(
                     new Punkt("app_einstellungen", "Schärfere kleine Schrift", "Kleine Beschriftungen verlieren bei kleiner GUI-Größe keine Buchstabenteile mehr."),
                     new Punkt("app_messenger", "Chat bleibt lesbar", "Arm und Handy verdecken keine Chat-Nachrichten mehr."),

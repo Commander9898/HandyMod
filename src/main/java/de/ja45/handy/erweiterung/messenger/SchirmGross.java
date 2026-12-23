@@ -113,7 +113,7 @@ public final class SchirmGross {
     }
 
     /** Oben links kann schon die Anzeige der Visuals stehen – dann kommt der Hinweis darunter. */
-    private static int obenFrei(GuiGraphics g) {
+    public static int obenFrei(GuiGraphics g) {
         if (!de.ja45.handy.erweiterung.visuals.Visuals.an("watermark")) {
             return 4;
         }

@@ -38,6 +38,8 @@ public final class TikTokSeite implements TastenSpiel {
     private float rest;
     private boolean gewischt;
     private long letzterTipp;
+    private int tippBild;
+    private int bildNr;
     private float tippX;
     private float tippY;
     private long herz;
@@ -93,6 +95,7 @@ public final class TikTokSeite implements TastenSpiel {
     // ------------------------------------------------------------------ Seite
 
     private void seite(Zeichner z, Browser.Tab t, TikTokTab.Zustand s, int bh) {
+        bildNr++;
         boolean bild = flaeche.zeichnen(z, t, z.x, z.y, z.b, bh);
         if (!bild || !s.da() && TikTok.offenSeit() < 4000) {
             z.rechteck(z.x, z.y, z.b, bh, 0xFF000000);
@@ -252,7 +255,9 @@ public final class TikTokSeite implements TastenSpiel {
 
     private void tippen(Browser.Tab t) {
         long jetzt = System.currentTimeMillis();
-        boolean doppelt = griffArt.equals("video") && jetzt - letzterTipp < 320 && Math.hypot(startX - tippX, startY - tippY) < 14;
+        // Ruckelt das Spiel, liegen zwei schnelle Tipps weit auseinander, aber nur wenige Bilder
+        boolean schnell = jetzt - letzterTipp < 320 || letzterTipp > 0 && bildNr - tippBild <= 4;
+        boolean doppelt = griffArt.equals("video") && schnell && Math.hypot(startX - tippX, startY - tippY) < 14;
         // Der erste Tipp pausiert, der zweite lässt weiterlaufen – beim Doppeltipp läuft das Video also einfach weiter
         TabFlaeche.klick(t, flaeche.px(startX), flaeche.py(startY));
         if (doppelt) {
@@ -260,6 +265,7 @@ public final class TikTokSeite implements TastenSpiel {
             herz = jetzt;
         }
         letzterTipp = doppelt ? 0 : jetzt;
+        tippBild = bildNr;
         tippX = startX;
         tippY = startY;
     }
@@ -304,7 +310,7 @@ public final class TikTokSeite implements TastenSpiel {
                 sag(s -> s.weiter(delta < 0 ? 1 : -1));
             }
         } else {
-            t.browser.onMouseScrolled(hoverX, hoverY, delta);
+            flaeche.rollen(t, hoverX, hoverY, delta);
         }
         return true;
     }

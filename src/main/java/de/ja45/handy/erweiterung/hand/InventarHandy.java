@@ -1,5 +1,8 @@
 package de.ja45.handy.erweiterung.hand;
 
+import de.ja45.handy.erweiterung.ui.Maus;
+import de.ja45.handy.erweiterung.webapp.KleinesFenster;
+import de.ja45.handy.erweiterung.webapp.QuerHandy;
 import de.ja45.handy.mod.HandyMod;
 import de.ja45.handy.mod.ModEinstellungen;
 import de.ja45.handy.mod.ui.Gehaeuse;
@@ -26,6 +29,8 @@ public final class InventarHandy {
     }
 
     private static boolean mausDrauf;
+    /** Der letzte Klick galt dem Handy: Dann gehört ihm auch das Loslassen. */
+    private static boolean klickVerbraucht;
 
     public static void registrieren() {
         ScreenEvents.AFTER_INIT.register((mc, screen, breite, hoehe) -> {
@@ -35,45 +40,47 @@ public final class InventarHandy {
             ScreenEvents.afterRender(screen).register((s, g, mx, my, dt) -> {
                 HandyAnzeige handy = HandyMod.anzeige();
                 gezeichnet = false;
+                KleinesFenster.zeichnen(g);
                 if (handy == null || !handy.offen()) {
                     return;
                 }
                 platz(s);
-                handy.zeichnen(g, HandyMod.einstellungen(), x, y, b, mx, my);
+                if (QuerHandy.zeichnen(handy, g, HandyMod.einstellungen(), x, y, b)) {
+                    return;
+                }
+                HandHalter.gerade(handy, g, HandyMod.einstellungen(), x, y, b, mx, my);
                 mausDrauf = mx >= x && mx < x + b && my >= y && my < y + h;
                 gezeichnet = true;
             });
+            klickVerbraucht = false;
             ScreenMouseEvents.allowMouseClick(screen).register((s, klick) -> {
-                if (!ueber(klick.x(), klick.y())) {
-                    if (gezeichnet && HandyMod.anzeige().tippt()) {
-                        HandyMod.anzeige().aktuelle().fokusLoesen(); // daneben geklickt: Tasten gehören wieder dem Inventar
-                    }
-                    return true;
-                }
-                if (klick.button() == 1) {
-                    HandyMod.anzeige().zurueck();
-                } else {
-                    HandyMod.anzeige().klick(klick.x(), klick.y());
-                }
-                return false;
+                klickVerbraucht = klick(klick.x(), klick.y(), klick.button());
+                return !klickVerbraucht;
+            });
+            // Sonst wirft das Inventar den Gegenstand an der Maus weg, sobald man die Taste über dem Handy loslässt
+            ScreenMouseEvents.allowMouseRelease(screen).register((s, klick) -> {
+                boolean handy = klickVerbraucht;
+                klickVerbraucht = false;
+                return !handy;
             });
             ScreenMouseEvents.allowMouseScroll(screen).register((s, mx, my, hor, ver) -> {
-                if (!ueber(mx, my)) {
-                    return true;
+                if (ueber(mx, my) || QuerHandy.ueber(mx, my)) {
+                    HandyMod.anzeige().rad(ver);
+                    return false;
                 }
-                HandyMod.anzeige().rad(ver);
-                return false;
+                return !KleinesFenster.rad(mx, my, ver);
             });
             ScreenKeyboardEvents.allowKeyPress(screen).register((s, taste) -> {
                 HandyAnzeige handy = HandyMod.anzeige();
                 if (handy == null) {
                     return true;
                 }
-                if (HandyMod.taste().matches(taste) && !(gezeichnet && handy.tippt())) {
+                boolean da = gezeichnet || QuerHandy.aktiv();
+                if (HandyMod.taste().matches(taste) && !(da && handy.tippt())) {
                     handy.umschalten();
                     return false;
                 }
-                if (gezeichnet && (handy.tippt() || handy.faengtTaste())) {
+                if (da && (handy.tippt() || handy.faengtTaste())) {
                     if (taste.key() == org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE && !handy.tippt()) {
                         return true;
                     }
@@ -81,10 +88,34 @@ public final class InventarHandy {
                     return false;
                 }
                 // Spiele im Handy: nur solange die Maus darauf zeigt, sonst gehören 1–9 und WASD dem Inventar
-                return !(gezeichnet && mausDrauf && de.ja45.handy.erweiterung.ui.TastenSpiel.verbraucht(taste.key(), taste.modifiers()));
+                return !(da && (mausDrauf || QuerHandy.aktiv() && mausAufQuer()) && de.ja45.handy.erweiterung.ui.TastenSpiel.verbraucht(taste.key(), taste.modifiers()));
             });
             ScreenKeyboardEvents.afterKeyRelease(screen).register((s, taste) -> de.ja45.handy.erweiterung.ui.TastenSpiel.GEHALTEN.remove(taste.key()));
         });
+    }
+
+    /** @return true, wenn der Klick dem Handy oder dem kleinen Video galt */
+    private static boolean klick(double mx, double my, int knopf) {
+        if (QuerHandy.ueber(mx, my)) {
+            return knopf == 1 ? QuerHandy.rechtsklick(mx, my) : QuerHandy.klick(mx, my);
+        }
+        if (ueber(mx, my)) {
+            if (knopf == 1) {
+                HandyMod.anzeige().zurueck();
+            } else {
+                HandyMod.anzeige().klick(mx, my);
+            }
+            return true;
+        }
+        if ((gezeichnet || QuerHandy.aktiv()) && HandyMod.anzeige().tippt()) {
+            HandyMod.anzeige().aktuelle().fokusLoesen(); // daneben geklickt: Tasten gehören wieder dem Inventar
+        }
+        return knopf == 0 && KleinesFenster.klick(mx, my);
+    }
+
+    private static boolean mausAufQuer() {
+        double[] m = Maus.ort();
+        return m != null && QuerHandy.ueber(m[0], m[1]);
     }
 
     /** Für Tests: Lage des Handys im Inventar {x, y, breite, höhe}, oder null. */
@@ -96,7 +127,7 @@ public final class InventarHandy {
     public static boolean zeichen(String text) {
         Minecraft mc = Minecraft.getInstance();
         HandyAnzeige handy = HandyMod.anzeige();
-        if (!gezeichnet || handy == null || !(mc.screen instanceof AbstractContainerScreen<?>) || !handy.tippt()) {
+        if (!gezeichnet && !QuerHandy.aktiv() || handy == null || !(mc.screen instanceof AbstractContainerScreen<?>) || !handy.tippt()) {
             return false;
         }
         handy.zeichen(text);

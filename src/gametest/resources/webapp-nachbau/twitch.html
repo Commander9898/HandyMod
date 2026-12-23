@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><title>Stream</title><style>
+body{margin:0;background:#18181b;color:#efeff1;font:14px sans-serif}
+#player{position:sticky;top:0;width:100%;aspect-ratio:16/9;background:#000}#player:fullscreen{aspect-ratio:auto}
+video{width:100%;height:100%;object-fit:contain}#voll{position:absolute;right:6px;bottom:6px;width:40px;height:40px;background:#000a;color:#fff;border:0;font-size:20px}
+#kopf{display:flex;gap:10px;align-items:center;padding:10px}#kopf i{width:36px;height:36px;border-radius:18px;background:#a970ff}
+#chat{padding:4px 12px;line-height:1.9}#chat b{color:#a970ff}#feld{position:fixed;left:8px;right:8px;bottom:8px;padding:12px;background:#26262c;border:0;border-radius:6px;color:#fff;font-size:14px}
+</style></head><body><div id="player"><video id="v" playsinline></video><button id="voll" aria-label="Vollbild">⛶</button></div>
+<div id="kopf"><i></i><div><b>Testkanal</b><br><small>Live · 1.234 Zuschauer</small></div></div><div id="chat"></div><input id="feld" placeholder="Chat senden"><script>
+function melde(t){fetch('/melde?'+encodeURIComponent(t));}
+var v=document.getElementById('v'),p=document.getElementById('player'),TYP='video/mp4; codecs="avc1.4D401F,mp4a.40.2"';
+melde('seite='+location.pathname);melde('typ='+MediaSource.isTypeSupported(TYP));
+document.getElementById('voll').onclick=function(){if(document.fullscreenElement)document.exitFullscreen();else p.requestFullscreen();};
+document.addEventListener('fullscreenchange',function(){melde('vollbild='+!!document.fullscreenElement);});
+v.addEventListener('playing',function(){melde('spielt b='+v.videoWidth+' h='+v.videoHeight+' dauer='+v.duration);});v.addEventListener('pause',function(){melde('pause');});
+v.addEventListener('error',function(){melde('fehler='+v.error.code+' '+v.error.message);});
+v.addEventListener('click',function(){if(v.paused)v.play();else v.pause();});
+var c=document.getElementById('chat'),n=['Lena','Finn','Emil','Mia','Jonas','Ida','Ben','Nele'],w=['Hallo zusammen!','Das Dorf sieht gut aus','Wo ist die Schmiede?','GG','Bau doch noch einen Turm','Haha','Welche Version ist das?','Nice','Hinter dir!','Das wird ein langer Stream','Brot mitnehmen nicht vergessen','Läuft das im Handy? :D','Ja, in Minecraft','Wahnsinn'];
+for(var i=0,s='';i<14;i++)s+='<div><b style="color:hsl('+i*67+',75%,70%)">'+n[i%8]+'</b>: '+w[i]+'</div>';c.innerHTML=s;
+// Wie Twitchs Player: Stücke eines Livestreams (H.264/AAC in fMP4) nach und nach in den Puffer
+function teile(a){var d=new DataView(a),r=[],von=0,o=0,kopf=null;while(o+8<=a.byteLength){var n=d.getUint32(o),t=String.fromCharCode(d.getUint8(o+4),d.getUint8(o+5),d.getUint8(o+6),d.getUint8(o+7));if(t==='moof'&&!kopf){kopf=a.slice(0,o);von=o;}o+=n;if(t==='mdat'){r.push(a.slice(von,o));von=o;}}return{kopf:kopf,stuecke:r};}
+fetch('/video/__VIDEO__').then(function(r){return r.arrayBuffer();}).then(function(a){var t=teile(a),m=new MediaSource(),n=0;melde('stuecke='+t.stuecke.length);
+ v.src=URL.createObjectURL(m);m.addEventListener('sourceopen',function(){m.duration=Infinity;var b=m.addSourceBuffer(TYP);b.addEventListener('error',function(){melde('fehler=puffer')});
+  function naechstes(){if(n<t.stuecke.length&&!b.updating)b.appendBuffer(t.stuecke[n++]);}
+  b.appendBuffer(t.kopf);b.addEventListener('updateend',function(){var r=b.buffered;if(r.length&&v.currentTime<r.start(0))v.currentTime=r.start(0);if(n<4)naechstes();});setInterval(naechstes,900);});
+ v.play().catch(function(e){melde('fehler='+e);});});
+setInterval(function(){var b=v.buffered;melde('zeit='+v.currentTime.toFixed(2)+' laeuft='+!v.paused+' puffer='+(b.length?b.end(b.length-1).toFixed(1):0));},500);
+</script></body></html>

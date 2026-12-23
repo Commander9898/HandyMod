@@ -47,6 +47,7 @@ public final class HandyErweiterung implements ClientModInitializer {
         Bestwerte.initialisieren(ordner);
         de.ja45.handy.erweiterung.hand.HandHalter.initialisieren(ordner);
         de.ja45.handy.erweiterung.hand.HandyInHand.registrieren();
+        de.ja45.handy.erweiterung.webapp.WebApps.initialisieren(ordner); // vor dem Handy, damit das kleine Fenster darunter liegt
         handyUnterDenChat();
         de.ja45.handy.erweiterung.werkzeuge.uhr.Uhr.initialisieren(ordner);
         de.ja45.handy.erweiterung.mitteilungen.Mitteilungen.initialisieren(ordner);
@@ -100,6 +101,7 @@ public final class HandyErweiterung implements ClientModInitializer {
             de.ja45.handy.erweiterung.werkzeuge.fuchs.FuchsZaehler.tick();
             de.ja45.handy.erweiterung.browser.Browser.tick();
             de.ja45.handy.erweiterung.tiktok.TikTok.tick();
+            de.ja45.handy.erweiterung.webapp.WebApps.tick();
             de.ja45.handy.erweiterung.update.AutoUpdate.tick();
             de.ja45.handy.erweiterung.update.Neuigkeiten.tick();
             de.ja45.handy.erweiterung.werkzeuge.karte.ZielAnzeige.tick();

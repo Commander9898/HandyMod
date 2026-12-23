@@ -2,6 +2,7 @@ package de.ja45.handy.erweiterung.hand;
 
 import de.ja45.handy.erweiterung.mixin.HandyAnzeigeZugriff;
 import de.ja45.handy.erweiterung.storage.JsonDatei;
+import de.ja45.handy.erweiterung.webapp.QuerHandy;
 import de.ja45.handy.mod.ModEinstellungen;
 import de.ja45.handy.mod.ui.Gehaeuse;
 import de.ja45.handy.mod.ui.HandyAnzeige;
@@ -34,6 +35,9 @@ public final class HandHalter {
     private static float klickY;
     private static float klickB;
     private static float klickH;
+    /** Wo das Handy (in der flachen Lage) auf dem Monitor liegt. Beim Zeichnen selbst gilt noch der Ort auf der Leinwand. */
+    private static float ortX;
+    private static float ortY;
     /** Größe des Handys auf der Leinwand (für das kleine Handy in der F5-Ansicht). */
     static float bildB;
     static float bildH;
@@ -79,7 +83,9 @@ public final class HandHalter {
         }
         klickLage = null;
         if (!daten.an || p == null) {
-            handy.zeichnen(g, e, x, y, b, mausX, mausY);
+            if (!QuerHandy.zeichnen(handy, g, e, x, y, b)) {
+                gerade(handy, g, e, x, y, b, mausX, mausY);
+            }
             return;
         }
         y = Math.max(4, y - Math.round(b * 0.62f)); // anheben: unten Platz für den Arm
@@ -87,6 +93,9 @@ public final class HandHalter {
         float dt = letzterFrame == 0 ? 0f : (jetzt - letzterFrame) / 1e9f;
         letzterFrame = jetzt;
         LAGE.schritt(dt, handy.bedient(), p.getYRot(), p.getXRot(), b);
+        if (QuerHandy.zeichnen(handy, g, e, x, y, b)) {
+            return; // liegt für ein Video quer und schwebt frei, ohne Arm
+        }
         boolean links = links(e);
         float h = b * Gehaeuse.verhaeltnis(e.modell);
         HandyLage.Projektion pr = LAGE.projektion(x, y, b, h, links, g.guiWidth() / 2f, g.guiHeight() / 2f);
@@ -101,9 +110,11 @@ public final class HandHalter {
         } // sonst hält die Figur selbst das Handy (HandyInHand)
 
         if (LAGE.schraeg() < 0.01f) {
-            handy.zeichnen(g, e, x, y, b, mausX, mausY); // flach: direkt, Tippflächen exakt
+            gerade(handy, g, e, x, y, b, mausX, mausY); // Tippflächen exakt
             return;
         }
+        ortX = x;
+        ortY = y;
         try {
             GuiGraphics leinwand = Handy3D.leinwand();
             handy.zeichnen(leinwand, e, Handy3D.RAND, Handy3D.RAND, b, -1, -1);
@@ -126,7 +137,51 @@ public final class HandHalter {
         klickB = b;
         klickH = h;
         gehaeuse(g, e, pr, b, h);
-        bildschirm(g, pr, b, h, b * ("klassisch".equals(e.modell) ? 0.12f : 0.15f));
+        bildschirm(g, pr, b, h, radius(e, b), 0);
+    }
+
+    private static float radius(ModEinstellungen e, float b) {
+        return b * ("klassisch".equals(e.modell) ? 0.12f : 0.15f);
+    }
+
+    /**
+     * Das Handy gerade von vorn, Bildpunkt für Bildpunkt wie gezeichnet. Auch hier geht es über die Leinwand, denn nur so
+     * lässt es sich rund ausschneiden: Die Ecken des (eckigen) Bildschirms standen sonst schwarz über das Gehäuse hinaus.
+     */
+    static void gerade(HandyAnzeige handy, GuiGraphics g, ModEinstellungen e, int x, int y, int b, int mausX, int mausY) {
+        ortX = x;
+        ortY = y;
+        try {
+            GuiGraphics leinwand = Handy3D.leinwand();
+            handy.zeichnen(leinwand, e, Handy3D.RAND, Handy3D.RAND, b, mausX < 0 ? -1 : mausX - x + Handy3D.RAND, mausY < 0 ? -1 : mausY - y + Handy3D.RAND);
+            Handy3D.ausfuehren();
+        } catch (RuntimeException ex) {
+            handy.zeichnen(g, e, x, y, b, mausX, mausY);
+            return;
+        }
+        HandyAnzeigeZugriff z = (HandyAnzeigeZugriff) (Object) handy;
+        z.handyErweiterung$setUrsprungX(x);
+        z.handyErweiterung$setUrsprungY(y);
+        Gehaeuse.Bereich s = handy.bildschirm();
+        z.handyErweiterung$setBildschirm(new Gehaeuse.Bereich(s.x() - Handy3D.RAND + x, s.y() - Handy3D.RAND + y, s.b(), s.h(), s.radius()));
+        float h = b * Gehaeuse.verhaeltnis(e.modell);
+        float mx = x + b / 2f;
+        float my = y + h / 2;
+        g.nextStratum();
+        bildschirm(g, (lx, ly, lz) -> new float[] {mx + lx, my + ly, 0}, b, h, radius(e, b), b / 360f);
+    }
+
+    public static float ortX() {
+        return ortX;
+    }
+
+    public static float ortY() {
+        return ortY;
+    }
+
+    /** Liegt das Handy flach zum Spieler (dann stimmen Mauskoordinaten direkt)? */
+    public static boolean flach() {
+        return klickLage == null;
     }
 
     /**
@@ -250,9 +305,14 @@ public final class HandHalter {
      * Das Handy-Bild als feines Gitter, jeder Punkt einzeln projiziert (echte Perspektive).
      * Das Gitter wird auf den abgerundeten Umriss des Gehäuses zugeschnitten, damit die Ecken des
      * Bildes nicht über das 3D-Gehäuse hinausragen (bei großen Eckradien sonst sichtbare Spitzen).
+     *
+     * @param rand so weit reicht das Bild über den Umriss hinaus (die helle Kante des Gehäuses)
      */
-    private static void bildschirm(GuiGraphics g, HandyLage.Projektion pr, float b, float h, float r) {
+    private static void bildschirm(GuiGraphics g, HandyLage.Projektion pr, float ib, float ih, float ir, float rand) {
         Handy3D.Flaeche f = new Handy3D.Flaeche(true);
+        float b = ib + 2 * rand;
+        float h = ih + 2 * rand;
+        float r = ir + rand;
         float[] xs = teilung(b, r, RASTER_X);
         float[] ys = teilung(h, r, RASTER_Y);
         float[][][] punkte = new float[ys.length][xs.length][];
@@ -260,7 +320,7 @@ public final class HandHalter {
             for (int i = 0; i < xs.length; i++) {
                 float[] l = inUmriss(xs[i] - b / 2, ys[j] - h / 2, b, h, r);
                 float[] p = pr.punkt(l[0], l[1], 0);
-                float[] uv = Handy3D.uv(Handy3D.RAND + l[0] + b / 2, Handy3D.RAND + l[1] + h / 2);
+                float[] uv = Handy3D.uv(Handy3D.RAND + l[0] + ib / 2, Handy3D.RAND + l[1] + ih / 2);
                 punkte[j][i] = new float[] {p[0], p[1], uv[0], uv[1], 0xFFFFFFFF};
             }
         }

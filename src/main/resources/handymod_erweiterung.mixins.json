@@ -17,6 +17,7 @@
     "HandyAnzeigeZugriff",
     "McefSicherheitMixin",
     "McefZiehenMixin",
+    "ChromiumSkalaMixin",
     "HandyStatusleisteMixin",
     "ZeichnerRundMixin",
     "ZeichnerKleinMixin",

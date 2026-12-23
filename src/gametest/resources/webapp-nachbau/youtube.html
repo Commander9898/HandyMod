@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Videos</title><style>
+:root{color-scheme:light dark}body{margin:0;background:#0f0f0f;color:#f1f1f1;font:14px sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:8px;height:48px;padding:0 12px;background:#0f0f0f}
+header b{flex:1;font-size:18px}header button,header select{background:#272727;color:#fff;border:0;border-radius:16px;padding:8px 12px}
+#suche{box-sizing:border-box;width:336px;margin:6px 12px;padding:10px;border-radius:18px;border:1px solid #444;background:#121212;color:#fff;font-size:15px}
+#player{position:sticky;top:48px;z-index:4;width:100%;aspect-ratio:16/9;background:#000}
+#player:fullscreen{aspect-ratio:auto}#player video{width:100%;height:100%;object-fit:contain}
+#steuerung{position:absolute;inset:0;pointer-events:none}#steuerung>*{pointer-events:auto}
+#voll{position:absolute;right:8px;bottom:22px;width:40px;height:40px;background:#000a;color:#fff;border:0;font-size:20px}
+.ytp-progress-bar{position:absolute;left:12px;right:12px;bottom:8px;height:6px;background:#fff5;touch-action:none}
+.ytp-progress-bar i{position:absolute;left:0;top:0;bottom:0;width:0;background:#f03}
+.reihe{display:flex;gap:10px;padding:10px 12px;color:inherit;text-decoration:none}.bild{width:140px;height:79px;border-radius:8px;flex:none}
+.knoepfe{display:flex;gap:8px;padding:10px 12px}.knoepfe>*{background:#272727;color:#fff;border:0;border-radius:16px;padding:8px 12px;text-decoration:none;font:inherit}
+</style></head><body>
+<header><b>Videos</b><button id="app">App öffnen</button><select id="sprache"><option value="de">Deutsch</option><option value="en">English</option><option value="fr">Français</option></select></header>
+<input id="suche" placeholder="Suchen">
+<div id="player"><video id="v" src="/video/__VIDEO__" loop playsinline></video><div id="steuerung"><button id="voll" aria-label="Vollbild">⛶</button><div class="ytp-progress-bar" role="slider"><i></i></div></div></div>
+<div class="knoepfe"><a id="innen" href="/watch?v=2" target="_blank">Nächstes</a><a id="aussen" href="http://localhost:__PORT__/fremd">Extern</a><button id="auf">Fenster</button></div>
+<div id="liste"></div>
+<script>
+function melde(t){fetch('/melde?'+encodeURIComponent(t));}
+var v=document.getElementById('v'),p=document.getElementById('player'),q=new URLSearchParams(location.search);
+melde('seite='+location.pathname+location.search);
+addEventListener('pageshow',function(e){if(e.persisted)melde('seite='+location.pathname+location.search);});
+melde('ansicht= b='+innerWidth+' h='+innerHeight+' dpr='+devicePixelRatio.toFixed(2)+' touch='+navigator.maxTouchPoints+' dunkel='+matchMedia('(prefers-color-scheme: dark)').matches+' ua='+navigator.userAgent);
+for(var i=0,s='';i<40;i++)s+='<a class="reihe" href="/watch?v='+(i+10)+'"><div class="bild" style="background:hsl('+i*37+',55%,45%)"></div><div>Video Nummer '+(i+1)+'<br><small>Kanal '+(i%5+1)+' · '+(i*13+4)+' Tsd. Aufrufe</small></div></a>';
+document.getElementById('liste').innerHTML=s;
+['touchstart','touchend','touchcancel','click'].forEach(function(n){document.addEventListener(n,function(e){var t=e.changedTouches?e.changedTouches[0]:e;melde(n+' '+(e.target.id||e.target.className||e.target.tagName)+' '+Math.round(t.clientX)+','+Math.round(t.clientY));},{capture:true,passive:true});});
+v.addEventListener('click',function(){if(v.paused)v.play().catch(function(e){melde('fehler='+e)});else v.pause();});
+v.addEventListener('playing',function(){melde('spielt');});v.addEventListener('pause',function(){melde('pause');});
+v.addEventListener('volumechange',function(){melde('regler='+v.volume);});
+document.getElementById('voll').onclick=function(){if(document.fullscreenElement)document.exitFullscreen();else p.requestFullscreen().catch(function(e){melde('fehler='+e)});};
+document.addEventListener('fullscreenchange',function(){melde('vollbild='+!!document.fullscreenElement);});
+addEventListener('resize',function(){melde('groesse='+innerWidth+'x'+innerHeight+' dpr='+devicePixelRatio.toFixed(2));});
+var bar=document.querySelector('.ytp-progress-bar'),strich=bar.firstChild,ziel=-1;
+function regler(e){var r=bar.getBoundingClientRect();ziel=Math.max(0,Math.min(1,(e.touches[0].clientX-r.left)/r.width));strich.style.width=ziel*100+'%';}
+bar.addEventListener('touchstart',regler,{passive:true});bar.addEventListener('touchmove',regler,{passive:true});bar.addEventListener('touchend',function(){melde('gespult='+ziel.toFixed(2));if(v.duration)v.currentTime=ziel*v.duration;});
+document.getElementById('suche').addEventListener('input',function(){melde('text='+this.value);});
+document.getElementById('suche').addEventListener('keydown',function(e){if(e.key==='Enter')melde('suche='+this.value);});
+document.getElementById('sprache').addEventListener('change',function(){melde('sprache='+this.value);});
+document.getElementById('auf').onclick=function(){melde('fenster='+window.open('http://localhost:__PORT__/fremd','_blank'));};
+var rolle;addEventListener('scroll',function(){clearTimeout(rolle);rolle=setTimeout(function(){melde('gerollt='+Math.round(scrollY));},150);});
+// Was wirklich aus dem Lautsprecher käme, sieht man nur an einem Fenster ohne das Skript der App
+var f=document.createElement('iframe');f.style.display='none';document.body.appendChild(f);
+var echt=Object.getOwnPropertyDescriptor(f.contentWindow.HTMLMediaElement.prototype,'volume').get;
+setTimeout(function(){melde('knopf='+getComputedStyle(document.getElementById('app')).display);},1500);
+setInterval(function(){melde('zeit='+v.currentTime.toFixed(2)+' laeuft='+!v.paused+' laut='+echt.call(v).toFixed(2)+' seite='+v.volume);},500);
+</script></body></html>

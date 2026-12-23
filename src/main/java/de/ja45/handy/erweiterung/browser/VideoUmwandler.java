@@ -50,8 +50,7 @@ import org.cef.network.CefResponse;
  * drankommen, lassen sich mit {@link #vorbereiten} anwärmen – dann liegt ihr Anfang schon bereit.
  * Fertige Videos werden zwischengespeichert, damit Wiederholen und Spulen gehen.
  * <p>
- * Videos, die Seiten stückweise über JavaScript nachladen (Media Source, z. B. Twitch), lassen sich so nicht
- * umwandeln.
+ * Videos, die Seiten stückweise über JavaScript nachladen (Media Source, z. B. Livestreams), wandelt {@link MedienStrom} um.
  */
 public final class VideoUmwandler {
     private static final long MAX_DATEI = 300L * 1024 * 1024;
@@ -68,7 +67,7 @@ public final class VideoUmwandler {
     private static final long UNBENUTZT_MS = 90_000;
     /** Hochkant höchstens 576 breit, quer höchstens 1024: Der Handy-Bildschirm zeigt nicht mehr, und es rechnet sich doppelt so schnell. */
     private static final String GROESSE = "scale='if(gt(iw,ih),min(1024,iw),min(576,iw))':-2";
-    /** Sagt Seiten, dass MP4/H.264 geht (wir wandeln es um). Media Source bleibt ehrlich auf „nein“. */
+    /** Sagt Seiten, dass Videodateien mit H.264 gehen (wir wandeln sie um). Für Media Source siehe {@link SeitenLeitung#mediensource}. */
     static final String SHIM = "(function(){try{if(window.__handyShim)return;window.__handyShim=1;var o=HTMLMediaElement.prototype.canPlayType;"
             + "HTMLMediaElement.prototype.canPlayType=function(t){var r=o.call(this,t);"
             + "if(!r&&/^(video|audio)\\/(mp4|quicktime|x-m4v)/i.test(t||''))return 'probably';return r;};}catch(e){}})();";
@@ -138,6 +137,14 @@ public final class VideoUmwandler {
             @Override
             public CefResourceRequestHandler getResourceRequestHandler(CefBrowser browser, CefFrame frame, CefRequest request,
                     boolean navigation, boolean download, String initiator, BoolRef standardAus) {
+                if (StromAntwort.zustaendig(request.getURL())) {
+                    return new CefResourceRequestHandlerAdapter() {
+                        @Override
+                        public CefResourceHandler getResourceHandler(CefBrowser b, CefFrame f, CefRequest r) {
+                            return new StromAntwort();
+                        }
+                    };
+                }
                 if (request.getURL().contains("/.handymod-") && SeitenLeitung.annehmen(request.getURL())) {
                     return new CefResourceRequestHandlerAdapter() {
                         @Override
@@ -587,8 +594,9 @@ public final class VideoUmwandler {
         int kerne = Runtime.getRuntime().availableProcessors();
         List<String> befehl = new ArrayList<>(List.of(ff.toString(), "-hide_banner", "-loglevel", "error", "-y"));
         if (eingabe.equals("pipe:0")) {
-            // nicht erst lange untersuchen: Was drin ist, steht im Kopf der Datei
-            befehl.addAll(List.of("-probesize", "200000", "-analyzeduration", "0", "-fflags", "+nobuffer"));
+            // nicht erst lange untersuchen: Was drin ist, steht im Kopf der Datei. Kein „nobuffer“: Damit wirft ffmpeg das
+            // Untersuchte weg, und dem Video fehlt alles bis zum zweiten Schlüsselbild.
+            befehl.addAll(List.of("-probesize", "200000", "-analyzeduration", "0"));
         } else {
             befehl.add("-nostdin");
         }
@@ -607,7 +615,7 @@ public final class VideoUmwandler {
             a.gesamt = zusage(dauer);
         }
         befehl.addAll(List.of("-f", "webm", "-cluster_time_limit", "250", "-flush_packets", "1", a.datei.toString()));
-        Process p = new ProcessBuilder(befehl).redirectErrorStream(true).start();
+        Process p = Ffmpeg.starten(befehl).redirectErrorStream(true).start();
         a.prozess = p;
         // Meldungen immer mitlesen, sonst bleibt ffmpeg irgendwann an der vollen Leitung hängen
         a.meldungen = CompletableFuture.supplyAsync(() -> {
@@ -751,7 +759,7 @@ public final class VideoUmwandler {
 
     /** Codec-Zeilen aus „ffmpeg -i“. */
     static String pruefen(Path ff, Path datei) throws IOException, InterruptedException {
-        Process p = new ProcessBuilder(ff.toString(), "-hide_banner", "-i", datei.toString()).redirectErrorStream(true).start();
+        Process p = Ffmpeg.starten(List.of(ff.toString(), "-hide_banner", "-i", datei.toString())).redirectErrorStream(true).start();
         String aus = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
         p.waitFor(30, TimeUnit.SECONDS);
         StringBuilder sb = new StringBuilder();

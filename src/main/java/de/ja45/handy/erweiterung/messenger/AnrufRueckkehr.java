@@ -26,7 +26,7 @@ public final class AnrufRueckkehr {
         return Anrufe.zustand() != Anrufe.Zustand.KEINER || GruppenAnruf.aktiv();
     }
 
-    static boolean istAnrufSeite(Seite s) {
+    public static boolean istAnrufSeite(Seite s) {
         return s instanceof AnrufSeite || s instanceof GruppenAnrufSeite;
     }
 

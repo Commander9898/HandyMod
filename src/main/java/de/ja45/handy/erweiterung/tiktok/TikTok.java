@@ -82,6 +82,11 @@ public final class TikTok {
         schliessen();
     }
 
+    /** Läuft gerade ein Video mit Ton? */
+    public static boolean hoerbar() {
+        return tab != null && sichtbar && seite.zustand().ton();
+    }
+
     /** Läuft jeden Tick: pausiert, sobald man die App verlässt oder das Handy einsteckt. */
     public static void tick() {
         if (tab == null) {
@@ -103,7 +108,8 @@ public final class TikTok {
         }
     }
 
-    static void schliessen() {
+    /** Tab schließen, auch wenn die App in der App-Übersicht weggewischt wird. */
+    public static void schliessen() {
         if (tab != null) {
             seite.beenden();
             Browser.tabSchliessen(tab);

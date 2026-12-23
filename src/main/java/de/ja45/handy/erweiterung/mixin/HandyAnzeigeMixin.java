@@ -22,6 +22,20 @@ public abstract class HandyAnzeigeMixin {
         HandHalter.zeichnen(self, g, e, x, y, breite, mausX, mausY);
     }
 
+    /** Runde Ecken, die den farbigen Rahmen heil lassen. */
+    @Redirect(method = "zeichnen", at = @At(value = "INVOKE",
+            target = "Lde/ja45/handy/mod/ui/Gehaeuse;oben(Lde/ja45/handy/mod/ui/Zeichner;Ljava/lang/String;Lde/ja45/handy/mod/ui/Gehaeuse$Bereich;)V"))
+    private void handyErweiterung$ecken(de.ja45.handy.mod.ui.Zeichner z, String modell, de.ja45.handy.mod.ui.Gehaeuse.Bereich s, GuiGraphics g,
+            ModEinstellungen e, int x, int y, int breite, int mausX, int mausY) {
+        if (de.ja45.handy.mod.ui.Gehaeuse.hatHomeKnopf(modell)) {
+            de.ja45.handy.mod.ui.Gehaeuse.oben(z, modell, s);
+            return;
+        }
+        int b = HandyAnzeige.EINHEITEN_B;
+        de.ja45.handy.erweiterung.hand.Schirmecken.zeichnen(z, 0xFF000000 | e.farbe, b, Math.round(b * de.ja45.handy.mod.ui.Gehaeuse.verhaeltnis(modell)), s);
+        de.ja45.handy.erweiterung.hand.Schirmecken.kamera(z, modell, s);
+    }
+
     @org.spongepowered.asm.mixin.Unique
     private boolean handyErweiterung$umgerechnet;
 
@@ -29,6 +43,17 @@ public abstract class HandyAnzeigeMixin {
     @Inject(method = "klick", at = @At("HEAD"), cancellable = true)
     private void handyErweiterung$klickUmrechnen(double mx, double my, CallbackInfo ci) {
         HandyAnzeigeZugriff z = (HandyAnzeigeZugriff) (Object) this;
+        if (!handyErweiterung$umgerechnet && de.ja45.handy.erweiterung.webapp.QuerHandy.aktiv()) {
+            if (!de.ja45.handy.erweiterung.webapp.QuerHandy.klick(mx, my)) { // das stehende Handy gibt es gerade nicht
+                ((HandyAnzeige) (Object) this).aktuelle().fokusLoesen();
+            }
+            ci.cancel();
+            return;
+        }
+        if (!handyErweiterung$umgerechnet && !handyErweiterung$aufHandy(mx, my) && de.ja45.handy.erweiterung.webapp.KleinesFenster.klick(mx, my)) {
+            ci.cancel();
+            return;
+        }
         if (handyErweiterung$umgerechnet) {
             de.ja45.handy.erweiterung.ui.KlickOrt.setzen((float) ((mx - z.handyErweiterung$ursprungX()) / z.handyErweiterung$faktor()),
                     (float) ((my - z.handyErweiterung$ursprungY()) / z.handyErweiterung$faktor()));
@@ -51,9 +76,43 @@ public abstract class HandyAnzeigeMixin {
         }
     }
 
+    /** Liegt der Punkt auf dem stehenden Handy? */
+    @org.spongepowered.asm.mixin.Unique
+    private boolean handyErweiterung$aufHandy(double mx, double my) {
+        HandyAnzeige a = (HandyAnzeige) (Object) this;
+        HandyAnzeigeZugriff z = (HandyAnzeigeZugriff) (Object) this;
+        double lx = (mx - z.handyErweiterung$ursprungX()) / z.handyErweiterung$faktor();
+        double ly = (my - z.handyErweiterung$ursprungY()) / z.handyErweiterung$faktor();
+        return a.offen() && lx >= 0 && lx < HandyAnzeige.EINHEITEN_B && ly >= 0
+                && ly < HandyAnzeige.EINHEITEN_B * de.ja45.handy.mod.ui.Gehaeuse.verhaeltnis(de.ja45.handy.mod.HandyMod.einstellungen().modell);
+    }
+
+    /** Läuft ein Video im kleinen Fenster, gibt die Bedien-Taste die Maus auch bei geschlossenem Handy frei. */
+    @Redirect(method = "tastenPruefen", at = @At(value = "FIELD", target = "Lde/ja45/handy/mod/ui/HandyAnzeige;offen:Z",
+            opcode = org.objectweb.asm.Opcodes.GETFIELD))
+    private boolean handyErweiterung$bedienbar(HandyAnzeige self) {
+        return self.offen() || de.ja45.handy.erweiterung.webapp.KleinesFenster.sichtbar();
+    }
+
+    /** „Zurück“ geht in Apps mit einer Webseite erst einmal auf der Seite zurück. */
+    @Inject(method = "zurueck", at = @At("HEAD"), cancellable = true)
+    private void handyErweiterung$zurueck(CallbackInfo ci) {
+        HandyAnzeige a = (HandyAnzeige) (Object) this;
+        if (!a.offen() || a.aktuelle() instanceof de.ja45.handy.erweiterung.webapp.WebAppSeite s && s.zurueck()) {
+            ci.cancel();
+        }
+    }
+
     /** Mausrad gehört der Mitteilungszentrale, solange sie offen ist. */
     @Inject(method = "rad", at = @At("HEAD"), cancellable = true)
     private void handyErweiterung$rad(double delta, CallbackInfo ci) {
+        double[] m = de.ja45.handy.erweiterung.ui.Maus.ort();
+        if (de.ja45.handy.erweiterung.webapp.QuerHandy.rad(delta)
+                || m != null && !handyErweiterung$aufHandy(m[0], m[1]) && de.ja45.handy.erweiterung.webapp.KleinesFenster.rad(m[0], m[1], delta)
+                || !((HandyAnzeige) (Object) this).offen()) {
+            ci.cancel();
+            return;
+        }
         if (de.ja45.handy.erweiterung.mitteilungen.Zentrale.rad(delta)) {
             ci.cancel();
         }

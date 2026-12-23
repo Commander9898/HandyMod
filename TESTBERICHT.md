@@ -1,13 +1,53 @@
 # Testbericht
 
-Drei Testebenen, alle grün (Stand 0.20.1):
+Drei Testebenen, alle grün (Stand 0.21.0):
 
-- **239 JUnit-Tests** der Mod (`./gradlew test`, einer davon übersprungen), darunter nachgestelltes gutes und schlechtes Internet für Anrufe.
+- **271 JUnit-Tests** der Mod (`./gradlew test`, einer davon übersprungen), darunter nachgestelltes gutes und schlechtes Internet für Anrufe.
 - **63 Tests des Messenger-Servers** (`./gradlew -p relay test`).
-- **390 Prüfungen im echten Minecraft-Client** (`./gradlew runClientGameTest`, mit Relay und Browser) in einer Testwelt, mit Screenshots. Ergebnis in
+- **481 Prüfungen im echten Minecraft-Client** (`./gradlew runClientGameTest`, mit Relay und Browser) in einer Testwelt, mit Screenshots. Ergebnis in
   `kompiliert/ingame-testergebnis.txt`.
 
 Dazu kommen **59 Prüfungen mit einem Test-Addon** (`HANDY_NUR_ADDONS=1`, eigener Durchlauf).
+
+## YouTube und Twitch (0.21.0)
+
+Bedient wird im Test an nachgebauten Seiten mit echten Videos (`src/gametest/resources/webapp-nachbau`), Eingaben gehen durch das echte
+Spiel und das echte Chromium. Twitch wurde zusätzlich ohne Konto im Spiel angesehen (`HANDY_WEBAPPS_ECHT=twitch/<kanal>`), YouTube im
+Prüfstand, bis Google den Rechner des Tests für einen Roboter hielt.
+
+| Prüfung | Wo | Ergebnis |
+|---|---|---|
+| Beide Apps liegen nach dem Update von selbst auf dem Handy | In-Game `videos_00` | ✅ |
+| Handy-Ansicht: 360 Pixel breit, Touchscreen, dunkel; Schrift Bildpunkt für Bildpunkt scharf | In-Game `videos_01` | ✅ |
+| Tippen, Rollen mit Finger und Mausrad, Text, Einfügen mit Strg+V, Auswahlliste, Leertaste | In-Game `videos_01`–`03` | ✅ |
+| Vollbild dreht das Handy; Ziehen bis in die Ecken, ohne etwas anzutippen; Mausrad ändert die Größe, immer ganz im Bild | In-Game `videos_04`–`09` | ✅ |
+| Alle fünf Handy-Modelle liegen richtig und sind scharf | In-Game `videos_05_modell_*` | ✅ |
+| Auf der Zeitleiste spult Ziehen, das Handy bleibt liegen | In-Game | ✅ |
+| Videos im Hochformat bleiben hochkant | In-Game `videos_11` | ✅ |
+| Kleines Fenster: läuft weiter, verschieben, Größe, Pause, zurück ins Handy, schließen; auch im Inventar | In-Game `videos_12`–`17` | ✅ |
+| Minecraft wird leiser und danach wieder lauter; Lautstärkeregler der App | In-Game, JUnit `WebAppTest` | ✅ |
+| Livestream aus H.264/AAC spielt nach gut 2 s und läuft ohne Aussetzer, auch im Browser | In-Game `videos_21`–`24`, `browser_10` | ✅ |
+| Zerlegen des Streams, neue Auflösung, Spulen, Abbrüche; mit ffmpeg 6.1 und mit dem Paket, das die Mod lädt (7.1.1) | JUnit `MedienStromTest`, `Mp4StueckeTest`, `WebmZeitTest` | ✅ |
+| Gängige Player für Webseiten (hls.js, Shaka, dash.js, video.js, mpegts.js): Start, Spulen, andere Qualität, Ende | Prüfstand, lokale Streams | ✅ |
+| Browser: tagesschau24 live, ARD Mediathek mit Spulen | Prüfstand | ✅ |
+| Echtes Twitch: Livestream mit Ton und Chat, Vollbild quer, kleines Fenster, Aufzeichnung mit Spulen, Anmeldeseite | In-Game `videos_echt_*`, Prüfstand | ✅ |
+| Echtes YouTube: Startseite, Suche, Video, Vollbild, Google-Anmeldeseite bis zur Eingabe der Adresse | Prüfstand | ✅ |
+| Echtes YouTube: Livestream | – | nicht geprüft (Sperre für den Testrechner) |
+| Anmelden und Nutzen mit echtem Konto | – | nicht geprüft, dafür braucht es ein Konto |
+| Windows | – | nicht ausführbar |
+
+Dabei gefunden und behoben:
+
+| Fehler | Ursache |
+|---|---|
+| Bei TikTok und im Browser fehlte der Anfang mancher Videos (bis zu zwei Sekunden) | Der Schalter `-fflags +nobuffer` lässt ffmpeg alles bis zum zweiten Schlüsselbild verwerfen |
+| Livestreams vieler Seiten hingen nach ein paar Sekunden und luden dieselben Stücke endlos neu (nur in der Entwicklung) | Ihre Player sehen nach jedem Stück im Puffer nach. Dort fehlte, was noch umgewandelt wurde |
+| Streams mit Bild und Ton in einem Stück spielten nicht (nur in der Entwicklung) | ffmpeg schreibt Opus-Ton ein paar Millisekunden später hin, und Chromium verlangt aufsteigende Zeiten |
+| Beim Bedienen standen kleine schwarze Ecken über das runde Gehäuse hinaus, bei weißen und goldenen Handys fehlten Stücke vom Rahmen | Flächen sind immer eckig; das gerade Handy wird jetzt wie das schräge rund ausgeschnitten |
+| Klickte man im Inventar mit einem Gegenstand an der Maus auf das Handy, fiel er auf den Boden | Das Loslassen der Maustaste ging noch an das Inventar |
+| Trackpads rollten Webseiten viel zu schnell, schnelle Mausräder zu langsam | MCEF kennt nur ganze Rasten |
+| Unter Linux ruckelte Minecraft stark, während Videos umgewandelt wurden | ffmpeg erbte den Vorrang von Chromium und ging dem Spiel vor |
+| Doppeltipp bei TikTok kam nicht an, wenn das Spiel ruckelte | Zwei Tipps mussten in 0,3 Sekunden ankommen, auch bei drei Bildern pro Sekunde |
 
 ## Darstellungsfehler (0.20.1)
 

@@ -7,7 +7,9 @@ import de.ja45.handy.erweiterung.HandyErweiterung;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 import org.cef.browser.CefBrowser;
@@ -21,10 +23,17 @@ import org.cef.browser.CefDevToolsClient;
 public final class SeitenLeitung {
     /** Im Skript steht dieser Platzhalter, wo der Pfad für Nachrichten hingehört. */
     public static final String POST = "__HANDY_POST__";
+    /**
+     * Und dieser für den Namen einer Funktion, die eine Nachricht direkt übergibt. Das geht auch auf Seiten, die Anfragen an
+     * unbekannte Adressen verbieten (Anmeldeseiten), und die Reihenfolge bleibt erhalten.
+     */
+    public static final String RUF = "__HANDY_RUF__";
     private static final Map<String, Consumer<String>> EMPFAENGER = new ConcurrentHashMap<>();
 
     private final CefBrowser browser;
     private final String pfad = "/.handymod-" + java.util.UUID.randomUUID().toString().replace("-", "");
+    private final String ruf = "h" + java.util.UUID.randomUUID().toString().replace("-", "");
+    private final Consumer<String> nachricht;
     private final Predicate<String> mitlesen;
     private final Consumer<String> antwort;
     private final Map<String, Boolean> offen = new ConcurrentHashMap<>();
@@ -32,11 +41,12 @@ public final class SeitenLeitung {
 
     /**
      * @param nachricht bekommt jede Nachricht des Skripts
-     * @param mitlesen  welche Adressen interessieren (z. B. Videolisten)
+     * @param mitlesen  welche Adressen interessieren (z. B. Videolisten), oder null, wenn keine
      * @param antwort   bekommt den Text dieser Antworten
      */
     public SeitenLeitung(CefBrowser browser, Consumer<String> nachricht, Predicate<String> mitlesen, Consumer<String> antwort) {
         this.browser = browser;
+        this.nachricht = nachricht;
         EMPFAENGER.put(pfad, nachricht);
         this.mitlesen = mitlesen;
         this.antwort = antwort;
@@ -49,6 +59,15 @@ public final class SeitenLeitung {
      * @return true, wenn alles sitzt; bei false läuft die Seite ohne Skript
      */
     public boolean verbinden(String skript) {
+        return verbinden(skript, java.util.List.of());
+    }
+
+    /** Ein Befehl an Chromium, wie ihn auch dessen Entwickler-Werkzeuge schicken. */
+    public record Befehl(String name, JsonObject werte) {
+    }
+
+    /** @param vorher Befehle, die gelten müssen, bevor die erste Seite lädt (z. B. die Handy-Ansicht) */
+    public boolean verbinden(String skript, java.util.List<Befehl> vorher) {
         for (int i = 0; i < 25; i++) {
             try {
                 if (dt == null || dt.isClosed()) {
@@ -56,13 +75,22 @@ public final class SeitenLeitung {
                     dt.addEventListener(this::ereignis);
                 }
                 dt.executeDevToolsMethod("Page.enable", "{}").get(400, TimeUnit.MILLISECONDS);
+                if (skript.contains(RUF)) {
+                    JsonObject r = new JsonObject();
+                    r.addProperty("name", ruf);
+                    erledigen("Runtime.addBinding", r.toString());
+                }
                 JsonObject s = new JsonObject();
-                s.addProperty("source", skript.replace(POST, pfad));
-                dt.executeDevToolsMethod("Page.addScriptToEvaluateOnNewDocument", s.toString()).get(3, TimeUnit.SECONDS);
-                dt.executeDevToolsMethod("Network.enable", "{\"maxTotalBufferSize\":30000000,\"maxResourceBufferSize\":6000000}")
-                        .get(3, TimeUnit.SECONDS);
+                s.addProperty("source", skript.replace(POST, pfad).replace(RUF, ruf));
+                erledigen("Page.addScriptToEvaluateOnNewDocument", s.toString());
+                for (Befehl b : vorher) {
+                    erledigen(b.name(), b.werte().toString());
+                }
+                if (mitlesen != null) {
+                    erledigen("Network.enable", "{\"maxTotalBufferSize\":30000000,\"maxResourceBufferSize\":6000000}");
+                }
                 return true;
-            } catch (java.util.concurrent.TimeoutException e) {
+            } catch (TimeoutException e) {
                 // Tab ist noch nicht so weit
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
@@ -81,8 +109,48 @@ public final class SeitenLeitung {
         return false;
     }
 
+    /**
+     * Schickt einen Befehl und wartet, bis er ausgeführt ist. Selten verliert JCEF eine Antwort, nämlich wenn sie schneller da ist
+     * als die Nummer des Befehls. Befehle laufen aber der Reihe nach: Kommt die Antwort auf einen späteren, ist auch dieser fertig.
+     */
+    private void erledigen(String name, String werte) throws InterruptedException, ExecutionException, TimeoutException {
+        CompletableFuture<String> f = dt.executeDevToolsMethod(name, werte);
+        for (int i = 0; ; i++) {
+            try {
+                f.get(300, TimeUnit.MILLISECONDS);
+                return;
+            } catch (TimeoutException e) {
+                if (i > 8) {
+                    throw e;
+                }
+                f = dt.executeDevToolsMethod("Page.enable", "{}");
+            }
+        }
+    }
+
     public void trennen() {
         EMPFAENGER.remove(pfad);
+    }
+
+    /** Gehört dieser geheime Pfad zu einem offenen Tab? */
+    static boolean bekannt(String pfad) {
+        return EMPFAENGER.containsKey(pfad);
+    }
+
+    /** Das Skript für {@link MedienStrom}: Es muss vor allen Skripten der Seite laufen, siehe {@link #verbinden}. */
+    public static String mediensource() {
+        String s = datei("/assets/handymod_erweiterung/browser/mediensource.js");
+        // Hintergrundprozesse der Seite bekommen dieselbe Auskunft, also dasselbe Skript als Text
+        return s.replace("'__HANDY_ICH__'", new JsonPrimitive(s.replace("__HANDY_ICH__", "")).toString());
+    }
+
+    /** Eine Textdatei aus der Mod. */
+    public static String datei(String pfad) {
+        try (java.io.InputStream ein = SeitenLeitung.class.getResourceAsStream(pfad)) {
+            return ein == null ? "" : new String(ein.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+        } catch (java.io.IOException e) {
+            return "";
+        }
     }
 
     /** Ist das eine Nachricht eines eigenen Skripts? Dann ausliefern; die Anfrage darf nicht weiter ins Netz. */
@@ -104,11 +172,41 @@ public final class SeitenLeitung {
         return true;
     }
 
+    /**
+     * Schickt einen Befehl; die Reihenfolge bleibt erhalten. Das Ergebnis meldet nur, dass er ausgeführt ist – auch ein
+     * abgelehnter Befehl ist damit erledigt.
+     */
+    public CompletableFuture<Void> befehl(String name, JsonObject werte) {
+        CefDevToolsClient d = dt;
+        if (d == null || d.isClosed()) {
+            return CompletableFuture.completedFuture(null);
+        }
+        try {
+            return d.executeDevToolsMethod(name, werte.toString()).handle((r, t) -> {
+                if (t != null) {
+                    HandyErweiterung.LOG.debug("[HandyErweiterung] {}: {}", name, t.toString());
+                }
+                return null;
+            });
+        } catch (RuntimeException | LinkageError e) {
+            HandyErweiterung.LOG.debug("[HandyErweiterung] {}: {}", name, e.toString());
+            return CompletableFuture.completedFuture(null);
+        }
+    }
+
     /** Wertet einen Ausdruck in der Seite aus; der Text kommt später, oder null. */
     public CompletableFuture<String> auswerten(String ausdruck) {
+        return auswerten(ausdruck, false);
+    }
+
+    /** @param geste so, als hätte der Nutzer gerade getippt – manche Seiten erlauben Vollbild und Ton nur dann */
+    public CompletableFuture<String> auswerten(String ausdruck, boolean geste) {
         JsonObject o = new JsonObject();
         o.addProperty("expression", ausdruck);
         o.addProperty("returnByValue", true);
+        if (geste) {
+            o.addProperty("userGesture", true);
+        }
         try {
             return dt.executeDevToolsMethod("Runtime.evaluate", o.toString()).handle((r, t) -> {
                 try {
@@ -125,7 +223,16 @@ public final class SeitenLeitung {
     private void ereignis(String art, String json) {
         try {
             switch (art) {
+                case "Runtime.bindingCalled" -> {
+                    JsonObject o = JsonParser.parseString(json).getAsJsonObject();
+                    if (ruf.equals(o.get("name").getAsString()) && EMPFAENGER.containsKey(pfad)) {
+                        nachricht.accept(o.get("payload").getAsString());
+                    }
+                }
                 case "Network.responseReceived" -> {
+                    if (mitlesen == null) {
+                        return;
+                    }
                     JsonObject o = JsonParser.parseString(json).getAsJsonObject();
                     if (mitlesen.test(o.getAsJsonObject("response").get("url").getAsString())) {
                         offen.put(o.get("requestId").getAsString(), true);

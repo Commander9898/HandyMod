@@ -196,6 +196,11 @@ public final class ErweiterungClientTest implements FabricClientGameTest {
                 bericht();
                 return;
             }
+            if ("videos".equals(System.getenv("HANDY_NUR_WERBUNG"))) {
+                new de.ja45.handy.erweiterung.webapp.WebAppsClientTest(ctx, this::pruefen, this::ergebnisZeile).werbung(welt);
+                bericht();
+                return;
+            }
             if (System.getenv("HANDY_NUR_WERBUNG") != null) {
                 werbung(ctx, welt);
                 bericht();
@@ -225,6 +230,11 @@ public final class ErweiterungClientTest implements FabricClientGameTest {
             }
             if (System.getenv("HANDY_NUR_TIKTOK") != null) {
                 new de.ja45.handy.erweiterung.tiktok.TikTokClientTest(ctx, this::pruefen, this::ergebnisZeile).test();
+                bericht();
+                return;
+            }
+            if (System.getenv("HANDY_NUR_VIDEOAPPS") != null) {
+                new de.ja45.handy.erweiterung.webapp.WebAppsClientTest(ctx, this::pruefen, this::ergebnisZeile).test();
                 bericht();
                 return;
             }
@@ -995,6 +1005,7 @@ public final class ErweiterungClientTest implements FabricClientGameTest {
             // 5q) Browser
             browserTest(ctx);
             new de.ja45.handy.erweiterung.tiktok.TikTokClientTest(ctx, this::pruefen, this::ergebnisZeile).test();
+            new de.ja45.handy.erweiterung.webapp.WebAppsClientTest(ctx, this::pruefen, this::ergebnisZeile).test();
 
             // 5g) Handy im Inventar
             ctx.runOnClient(mc -> {
@@ -4316,20 +4327,27 @@ public final class ErweiterungClientTest implements FabricClientGameTest {
 
     /** Ein kurzes H.264/AAC-Testvideo (Hochformat, wie TikTok), mit dem ffmpeg des Systems erzeugt. */
     private static synchronized java.nio.file.Path h264Testvideo() throws java.io.IOException {
-        if (h264Video != null) {
-            return h264Video;
+        if (h264Video == null) {
+            h264Video = testvideo("360x640", "-movflags", "+faststart");
         }
+        return h264Video;
+    }
+
+    /** Sechs Sekunden H.264/AAC. */
+    private static java.nio.file.Path testvideo(String groesse, String... art) throws java.io.IOException {
         java.nio.file.Path p = java.nio.file.Files.createTempFile("handytest", ".mp4");
+        java.util.List<String> l = new java.util.ArrayList<>(java.util.List.of("ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i",
+                "testsrc2=size=" + groesse + ":rate=30", "-f", "lavfi", "-i", "sine=frequency=440", "-t", "6", "-c:v", "libx264", "-pix_fmt", "yuv420p",
+                "-c:a", "aac"));
+        l.addAll(java.util.List.of(art));
+        l.add(p.toString());
         try {
-            Process pr = new ProcessBuilder("ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc2=size=360x640:rate=30",
-                    "-f", "lavfi", "-i", "sine=frequency=440", "-t", "6", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac",
-                    "-movflags", "+faststart", p.toString()).redirectErrorStream(true).start();
+            Process pr = new ProcessBuilder(l).redirectErrorStream(true).start();
             pr.getInputStream().readAllBytes();
             pr.waitFor();
         } catch (InterruptedException e) {
             throw new java.io.IOException(e);
         }
-        h264Video = p;
         return p;
     }
 
@@ -4371,6 +4389,18 @@ public final class ErweiterungClientTest implements FabricClientGameTest {
                     ex.getResponseBody().write(v);
                     ex.close();
                     return;
+                } else if (pfad.startsWith("/strom.mp4")) {
+                    // ein Livestream in Stücken zu zwei Sekunden: erst das Bild, dann der Ton dazu
+                    byte[] v = java.nio.file.Files.readAllBytes(testvideo("640x360", "-g", "60", "-keyint_min", "60", "-sc_threshold", "0", "-movflags",
+                            "+frag_keyframe+empty_moov+default_base_moof+delay_moov"));
+                    ex.getResponseHeaders().add("Content-Type", "video/mp4");
+                    ex.sendResponseHeaders(200, v.length);
+                    ex.getResponseBody().write(v);
+                    ex.close();
+                    return;
+                } else if (pfad.startsWith("/livestream")) {
+                    html = new String(ErweiterungClientTest.class.getResourceAsStream("/browser-nachbau/strom.html").readAllBytes(),
+                            java.nio.charset.StandardCharsets.UTF_8);
                 } else if (pfad.startsWith("/video")) {
                     html = "<html><body style='margin:0;background:#000'><video id=v src='/h264.mp4' autoplay muted loop playsinline "
                             + "style='width:100%'></video><script>var v=document.getElementById('v');"
@@ -4475,6 +4505,19 @@ public final class ErweiterungClientTest implements FabricClientGameTest {
             ctx.runOnClient(mc -> de.ja45.handy.erweiterung.browser.Browser.oeffnen(basis + "/video"));
             ctx.waitTicks(40);
             ctx.takeScreenshot("browser_09_video_spielt");
+            // Livestream wie in Mediatheken: Der Player bekommt Stücke und sieht nach jedem im Puffer nach, ob es da ist
+            ctx.runOnClient(mc -> de.ja45.handy.erweiterung.browser.Browser.oeffnen(basis + "/livestream"));
+            String strom = "";
+            for (int i = 0; i < 80 && !strom.contains("/ergebnis?stuecke"); i++) {
+                ctx.waitTicks(10);
+                if (i == 2) {
+                    ctx.takeScreenshot("browser_10_livestream");
+                }
+                strom = ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.browser.Browser.adresse());
+            }
+            pruefen("Browser: Livestream in Stücken spielt (" + strom + ")", strom.contains("stuecke=3&") && !strom.contains("start=0.00"));
+            pruefen("Browser: kein Stück muss doppelt geladen werden", strom.contains("nochmal=0&"));
+            pruefen("Browser: Livestream kommt ohne Lücke bis zum Ende an", strom.matches(".*&puffer=0\\.0\\d-(5\\.9|6\\.0)\\d&stuecke_im_puffer=1"));
             // Sicherheit: fremde Seiten dürfen keine Daten anderer Seiten lesen (Same-Origin bleibt an)
             ctx.runOnClient(mc -> de.ja45.handy.erweiterung.browser.Browser.oeffnen(basis + "/fremd"));
             ctx.waitTicks(80);

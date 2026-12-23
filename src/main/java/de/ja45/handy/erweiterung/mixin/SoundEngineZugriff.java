@@ -4,6 +4,7 @@ import java.util.Map;
 import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.client.sounds.ChannelAccess;
 import net.minecraft.client.sounds.SoundEngine;
+import net.minecraft.client.sounds.SoundEngineExecutor;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Accessor;
 
@@ -11,4 +12,7 @@ import org.spongepowered.asm.mixin.gen.Accessor;
 public interface SoundEngineZugriff {
     @Accessor("instanceToChannel")
     Map<SoundInstance, ChannelAccess.ChannelHandle> handyErweiterung$kanaele();
+
+    @Accessor("executor")
+    SoundEngineExecutor handyErweiterung$ausfuehrer();
 }

@@ -353,7 +353,7 @@ public final class BrowserSeite implements Seite {
     @Override
     public boolean rad(double delta, HandyAnzeige anzeige) {
         if (Browser.instanz() instanceof Browser.Tab t && hoverX >= 0) {
-            t.browser.onMouseScrolled(hoverX, hoverY, delta);
+            flaeche.rollen(t, hoverX, hoverY, delta);
             return true;
         }
         return false;

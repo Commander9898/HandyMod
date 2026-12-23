@@ -104,9 +104,9 @@ public final class Browser {
     // ------------------------------------------------------------------ Seite
 
     public static String adresse() {
-        if (instanz != null) {
+        if (instanz != null && Mcef.verbunden(instanz)) {
             String u = Mcef.url(instanz);
-            if (u != null && !u.isEmpty()) {
+            if (u != null && !u.isEmpty() && !u.equals("about:blank")) {
                 adresse = u;
             }
         }
@@ -132,10 +132,10 @@ public final class Browser {
             return;
         }
         adresse = url;
-        if (instanz != null) {
+        if (instanz != null && Mcef.verbunden(instanz)) {
             Mcef.laden(instanz, url);
         }
-        // sonst lädt holen() die Adresse beim Erzeugen
+        // sonst wird die Adresse geladen, sobald der Tab so weit ist
     }
 
     public static void startseite() {
@@ -153,7 +153,10 @@ public final class Browser {
             return null;
         }
         if (instanz == null) {
-            instanz = Mcef.erzeugen(adresse, breite, hoehe);
+            instanz = Mcef.erzeugen("about:blank", breite, hoehe);
+            if (instanz != null) {
+                Mcef.verbinden(instanz, () -> adresse);
+            }
         } else {
             Mcef.groesse(instanz, breite, hoehe);
         }
@@ -347,6 +350,7 @@ public final class Browser {
             try {
                 var browser = zukunft().join().createBrowser(url, false);
                 VideoUmwandler.installieren(browser.getCefBrowser().getClient());
+                Tab.beobachten(browser.getCefBrowser().getClient());
                 browser.resize(Math.max(1, b), Math.max(1, h));
                 return new Tab(browser, b, h);
             } catch (RuntimeException e) {
@@ -355,11 +359,47 @@ public final class Browser {
             }
         }
 
-        static void groesse(Object o, int b, int h) {
+        /**
+         * Setzt das Skript für Livestreams und Mediatheken ein (siehe {@link MedienStrom}), es muss vor der ersten Seite da sein.
+         * Danach öffnet sich die Adresse.
+         */
+        static void verbinden(Object o, java.util.function.Supplier<String> adresse) {
             Tab t = (Tab) o;
-            if (t.breite != b || t.hoehe != h) {
+            var cef = t.browser.getCefBrowser();
+            boolean[] erste = {true};
+            SeitenLeitung l = new SeitenLeitung(cef, n -> {
+                if (erste[0]) {
+                    erste[0] = false;
+                    t.leitung.befehl("Page.resetNavigationHistory", new com.google.gson.JsonObject()); // „Zurück“ soll nicht auf die leere Seite führen
+                }
+            }, null, null);
+            t.leitung = l;
+            t.verbunden = false;
+            Thread faden = new Thread(() -> {
+                l.verbinden(SeitenLeitung.mediensource() + "\nif(window.top===window){fetch('" + SeitenLeitung.POST
+                        + "?start',{cache:'no-store',credentials:'omit'}).catch(function(){});}");
+                t.verbunden = true;
+                cef.loadURL(adresse.get());
+            }, "HandyMod-Browser");
+            faden.setDaemon(true);
+            faden.start();
+        }
+
+        static boolean verbunden(Object o) {
+            return ((Tab) o).verbunden;
+        }
+
+        static void groesse(Object o, int b, int h) {
+            groesse(o, b, h, 1);
+        }
+
+        static void groesse(Object o, int b, int h, float skala) {
+            Tab t = (Tab) o;
+            if (t.breite != b || t.hoehe != h || t.skala != skala) {
                 t.breite = b;
                 t.hoehe = h;
+                t.skala = skala;
+                SKALA.put(t.browser.getCefBrowser(), skala);
                 t.browser.resize(Math.max(1, b), Math.max(1, h));
             }
         }
@@ -377,12 +417,18 @@ public final class Browser {
         }
 
         static boolean laedt(Object o) {
-            return ((Tab) o).browser.getCefBrowser().isLoading();
+            return !((Tab) o).verbunden || ((Tab) o).browser.getCefBrowser().isLoading();
         }
 
         static void schliessen(Object o) {
             try {
-                ((Tab) o).browser.close();
+                Tab t = (Tab) o;
+                if (t.leitung != null) {
+                    t.leitung.trennen();
+                }
+                Tab.TABS.remove(t.browser.getCefBrowser());
+                SKALA.remove(t.browser.getCefBrowser());
+                t.browser.close();
             } catch (RuntimeException e) {
                 HandyErweiterung.LOG.warn("[HandyErweiterung] Browser-Tab schließen", e);
             }
@@ -400,6 +446,21 @@ public final class Browser {
         Mcef.groesse(t, breite, hoehe);
     }
 
+    /**
+     * @param skala echte Bildpunkte pro Seiten-Pixel. Passt sie genau zur Größe auf dem Monitor, ist die Schrift der Seite so
+     *              scharf wie in einem normalen Browser, egal wie groß das Handy gerade ist.
+     */
+    public static void tabGroesse(Tab t, int breite, int hoehe, float skala) {
+        Mcef.groesse(t, breite, hoehe, skala);
+    }
+
+    /** Skala je Tab, so wie Chromium sie erfragt (siehe {@code ChromiumSkalaMixin}). */
+    private static final java.util.Map<Object, Float> SKALA = new java.util.concurrent.ConcurrentHashMap<>();
+
+    public static float skala(Object cefBrowser) {
+        return SKALA.getOrDefault(cefBrowser, 1f);
+    }
+
     public static void tabSchliessen(Tab t) {
         Mcef.schliessen(t);
     }
@@ -409,12 +470,54 @@ public final class Browser {
         public final net.dimaskama.mcef.api.MCEFBrowser browser;
         int breite;
         int hoehe;
-        String titel = "";
+        float skala = 1;
+        volatile String titel = "";
+        /** Nur beim Browser: die Leitung für das Video-Skript, und ob sie steht. */
+        private SeitenLeitung leitung;
+        private volatile boolean verbunden = true;
+        /** Zeigt die Seite gerade etwas im Vollbild? */
+        private volatile boolean vollbild;
+        private static final java.util.Map<org.cef.browser.CefBrowser, Tab> TABS = new java.util.concurrent.ConcurrentHashMap<>();
+        private static boolean beobachtet;
+
+        /** Titel und Vollbild jedes Tabs mitbekommen (einmal pro Chromium-Client). */
+        static synchronized void beobachten(org.cef.CefClient client) {
+            if (beobachtet) {
+                return;
+            }
+            beobachtet = true;
+            client.addDisplayHandler(new org.cef.handler.CefDisplayHandlerAdapter() {
+                @Override
+                public void onTitleChange(org.cef.browser.CefBrowser b, String titel) {
+                    Tab t = TABS.get(b);
+                    if (t != null && titel != null) {
+                        t.titel = titel;
+                    }
+                }
+
+                @Override
+                public void onFullscreenModeChange(org.cef.browser.CefBrowser b, boolean an) {
+                    Tab t = TABS.get(b);
+                    if (t != null) {
+                        t.vollbild = an;
+                    }
+                }
+            });
+        }
 
         Tab(net.dimaskama.mcef.api.MCEFBrowser browser, int breite, int hoehe) {
             this.browser = browser;
             this.breite = breite;
             this.hoehe = hoehe;
+            TABS.put(browser.getCefBrowser(), this);
+        }
+
+        public boolean vollbild() {
+            return vollbild;
+        }
+
+        public String titel() {
+            return titel;
         }
 
         public int breite() {

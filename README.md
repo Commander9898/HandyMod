@@ -1,7 +1,7 @@
 # HandyMod
 
-Ein Handy in Minecraft: Messenger mit Videoanrufen, Kamera, Pixelgram, TikTok, Browser, Spiele und viele Werkzeuge. Eine reine
-Client-Mod für **Minecraft 1.21.11** mit **Fabric**. Auf dem Minecraft-Server wird nichts installiert.
+Ein Handy in Minecraft: Messenger mit Videoanrufen, Kamera, Pixelgram, YouTube, Twitch, TikTok, Browser, Spiele und viele
+Werkzeuge. Eine reine Client-Mod für **Minecraft 1.21.11** mit **Fabric**. Auf dem Minecraft-Server wird nichts installiert.
 
 **Herunterladen:** [neueste Version](https://github.com/Commander9898/HandyMod/releases/latest)
 
@@ -21,7 +21,7 @@ App „Einstellungen“ ändern.
 | **Messenger** | Chats und Gruppen, Antworten und Reaktionen, Snaps, Storys, Flammen, Sprachnachrichten, Standort auf der Karte, 4 gewinnt und Tic-Tac-Toe gegen Freunde |
 | **Anrufe** | Sprache und Video, einzeln oder mit bis zu 8 Leuten, bis 720×1280 mit 60 Bildern pro Sekunde, möglichst direkt von PC zu PC, **Bildschirm teilen** |
 | **Fotos** | Kamera mit Selfie (dein Arm hält das Handy) und Zoom bis 8×, **Pixelgram** zum Posten, Liken und Kommentieren |
-| **TikTok** | Mit eigenem Konto: Für dich, Folge ich, Entdecken, Suche, Kommentare, Postfach und Profil |
+| **Videos** | **YouTube**, **Twitch** und **TikTok** mit eigenem Konto. Im Vollbild legt sich das Handy quer und lässt sich frei verschieben, beim Wegstecken läuft das Video in einem kleinen Fenster weiter |
 | **Spiele** | Block Blast, Flatterhuhn, Memory, Minesweeper, Snake, 2048 |
 | **Werkzeuge** | Karte mit Wegpunkten und Ziel-Pfeil, Rezepte, Bauliste, Farm-Rechner, Todes-App, Notizen, Server-Info, Uhr, Wetter, Rechner, Zähler, Fuchs-Zähler, Browser (Chromium), Visuals (Effekte und eigenes HUD) |
 | **Unterhaltung** | Musik (alle Schallplatten), Spotify-Anzeige, Soundboard, Würfel, Orakel, Haustier, Keks-Klicker, Mob-Radar, Schrittzähler |
@@ -30,6 +30,14 @@ App „Einstellungen“ ändern.
 | **Addons** | Andere Mods können eigene Apps aufs Handy bringen, mit Modulen, Schaltern und allen Einstellungen |
 
 Alle Funktionen mit Einzelheiten: **[docs/FUNKTIONEN.md](docs/FUNKTIONEN.md)**. `vorschau.html` zeigt einen Teil der Apps im Browser.
+
+## Neu in 0.21.0
+
+- **YouTube und Twitch als Apps:** die echten Seiten im Handyformat, mit deinem Konto. Livestreams, Aufzeichnungen, Shorts, Chat und
+  Kommentare inklusive.
+- **Vollbild quer:** Das Handy dreht sich auf die lange Seite und schwebt frei. Ziehen verschiebt es, das Mausrad ändert die Größe.
+- **Kleines Fenster:** Steckst du das Handy weg, läuft das Video klein weiter. Minecraft wird leiser, solange ein Video Ton hat.
+- **Browser:** Livestreams und Mediatheken laufen jetzt auch dort.
 
 ## Neu in 0.20.1
 
@@ -133,7 +141,7 @@ Was getestet ist und was nicht, steht im [TESTBERICHT.md](TESTBERICHT.md).
 
 | Ordner | Inhalt |
 |---|---|
-| `src/main/java/de/ja45/handy/erweiterung/` | die Mod: `messenger`, `kamera`, `pixelgram`, `spiele`, `werkzeuge`, `spass`, `browser`, `tiktok`, `visuals`, `familylink`, `appstore`, `addons` (Schnittstelle in `api`), `mitteilungen`, `update` … |
+| `src/main/java/de/ja45/handy/erweiterung/` | die Mod: `messenger`, `kamera`, `pixelgram`, `spiele`, `werkzeuge`, `spass`, `browser`, `tiktok`, `webapp` (YouTube und Twitch), `visuals`, `familylink`, `appstore`, `addons` (Schnittstelle in `api`), `mitteilungen`, `update` … |
 | `src/test`, `src/gametest` | JUnit-Tests und Tests im echten Client |
 | `relay/` | Messenger-Server mit eigenen Tests |
 | `libs/handymod-0.3.0.jar` | Grundlage (Handy-Oberfläche), auf die alles aufbaut |

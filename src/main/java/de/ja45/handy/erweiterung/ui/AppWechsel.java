@@ -143,13 +143,27 @@ public final class AppWechsel {
     /** App wurde deinstalliert: auch aus der App-Übersicht nehmen. */
     public static void vergessen(String symbol) {
         LISTE.removeIf(e -> symbol.equals(e.symbol));
+        beenden(symbol);
     }
 
     public static void schliessen(Eintrag e) {
         LISTE.remove(e);
+        beenden(e.symbol);
     }
 
     public static void alleSchliessen() {
+        LISTE.forEach(e -> beenden(e.symbol));
         LISTE.clear();
+    }
+
+    /** Weggewischt heißt beendet: Apps mit einer Webseite schließen ihren Tab, das Video hört auf. */
+    private static void beenden(String symbol) {
+        if (symbol == null) {
+            return;
+        }
+        de.ja45.handy.erweiterung.webapp.WebApps.beenden(symbol);
+        if (symbol.equals(de.ja45.handy.erweiterung.tiktok.TikTok.SYMBOL)) {
+            de.ja45.handy.erweiterung.tiktok.TikTok.schliessen();
+        }
     }
 }

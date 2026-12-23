@@ -13,6 +13,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
@@ -45,8 +46,12 @@ public final class Ffmpeg {
     private static volatile Path pfad;
     private static volatile String videoKodierer;
     private static volatile String tonKodierer;
+    private static final Path NICE = Path.of("/usr/bin/nice");
     private static CompletableFuture<Path> zukunft;
     private static Path ordner;
+    /** Ein ffmpeg auf dem Rechner, das für Livestreams eigentlich zu alt ist. */
+    private static Path vorhandenes;
+    private static volatile boolean alt;
 
     private Ffmpeg() {
     }
@@ -83,9 +88,18 @@ public final class Ffmpeg {
                 try {
                     Path p = finden();
                     if (p == null) {
-                        p = herunterladen();
+                        try {
+                            p = herunterladen();
+                        } catch (Exception e) {
+                            p = vorhandenes; // ein altes ist besser als keins
+                            if (p == null) {
+                                throw e;
+                            }
+                            HandyErweiterung.LOG.warn("[HandyErweiterung] Nehme das alte ffmpeg {}: {}", p, e.toString());
+                        }
                     }
                     kodiererWaehlen(p);
+                    alt = p.equals(vorhandenes);
                     pfad = p;
                     stand = Stand.BEREIT;
                     meldung = "";
@@ -105,6 +119,11 @@ public final class Ffmpeg {
         return pfad;
     }
 
+    /** Älter als 5.1? Dann heißen manche Schalter noch anders. */
+    static boolean alt() {
+        return alt;
+    }
+
     // ------------------------------------------------------------------ suchen
 
     static Path finden() {
@@ -122,14 +141,14 @@ public final class Ffmpeg {
                     continue;
                 }
                 Path p = Path.of(teil).resolve(exe);
-                if (Files.isExecutable(p) && funktioniert(p)) {
+                if (Files.isExecutable(p) && geeignet(p)) {
                     return p;
                 }
             }
         }
         for (String s : List.of("/opt/homebrew/bin/ffmpeg", "/usr/local/bin/ffmpeg", "/usr/bin/ffmpeg")) {
             Path p = Path.of(s);
-            if (!windows() && Files.isExecutable(p) && funktioniert(p)) {
+            if (!windows() && Files.isExecutable(p) && geeignet(p)) {
                 return p;
             }
         }
@@ -137,12 +156,63 @@ public final class Ffmpeg {
     }
 
     private static boolean funktioniert(Path p) {
+        return version(p) != null;
+    }
+
+    /** Läuft es und ist es neu genug? Ein zu altes wird für den Notfall gemerkt. */
+    private static boolean geeignet(Path p) {
+        String v = version(p);
+        if (v != null && !neuGenug(v) && vorhandenes == null) {
+            vorhandenes = p;
+        }
+        return v != null && neuGenug(v);
+    }
+
+    /** Was das Programm über sich sagt, oder null, wenn es nicht läuft. */
+    private static String version(Path p) {
         try {
             Process pr = new ProcessBuilder(p.toString(), "-hide_banner", "-version").redirectErrorStream(true).start();
-            pr.getInputStream().readAllBytes();
-            return pr.waitFor(10, TimeUnit.SECONDS) && pr.exitValue() == 0;
+            String text = new String(pr.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+            return pr.waitFor(10, TimeUnit.SECONDS) && pr.exitValue() == 0 ? text : null;
         } catch (IOException | InterruptedException e) {
-            return false;
+            return null;
+        }
+    }
+
+    /** Ab 5.1 gibt es alle Schalter, die {@link MedienStrom} braucht. Ohne Versionsnummer (Entwicklerstände) gilt es als neu. */
+    static boolean neuGenug(String ausgabe) {
+        var m = java.util.regex.Pattern.compile("^ffmpeg version n?(\\d+)\\.(\\d+)").matcher(ausgabe);
+        if (!m.find()) {
+            return true;
+        }
+        int a = Integer.parseInt(m.group(1));
+        return a > 5 || a == 5 && Integer.parseInt(m.group(2)) >= 1;
+    }
+
+    /**
+     * Bereitet einen Start von ffmpeg vor. Unter Linux erbt es den Vorrang des Fadens, der es startet, und alles, was Chromium anstößt,
+     * hat Vorrang vor dem Spiel. Ohne Ausgleich nehmen ein paar Umwandlungen Minecraft dann alle Kerne weg.
+     */
+    static ProcessBuilder starten(List<String> befehl) {
+        return new ProcessBuilder(gleichrangig(befehl, vorrang()));
+    }
+
+    /** @param vorrang „nice“ des Fadens, negativ = geht vor */
+    static List<String> gleichrangig(List<String> befehl, int vorrang) {
+        if (vorrang >= 0 || !Files.isExecutable(NICE)) {
+            return befehl;
+        }
+        List<String> b = new ArrayList<>(List.of(NICE.toString(), "-n", String.valueOf(-vorrang)));
+        b.addAll(befehl);
+        return b;
+    }
+
+    private static int vorrang() {
+        try {
+            String s = Files.readString(Path.of("/proc/thread-self/stat"));
+            return Integer.parseInt(s.substring(s.lastIndexOf(')') + 2).split(" ")[16]);
+        } catch (IOException | RuntimeException e) {
+            return 0; // nicht Linux
         }
     }
 

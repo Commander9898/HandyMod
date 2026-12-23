@@ -52,8 +52,9 @@ public final class HudPopups {
         return AKTIV.size();
     }
 
+    /** Zeigt das Handy Mitteilungen selbst an? Quer im Vollbild nicht, da soll nichts über dem Video liegen. */
     private static boolean handyOffen() {
-        return HandyMod.anzeige() != null && HandyMod.anzeige().offen();
+        return HandyMod.anzeige() != null && HandyMod.anzeige().offen() && !de.ja45.handy.erweiterung.webapp.QuerHandy.aktiv();
     }
 
     static synchronized void zeichnen(GuiGraphics g) {

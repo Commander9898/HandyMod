@@ -1,0 +1,9 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><title>Shorts</title><style>
+body{margin:0;background:#000;color:#fff;font:16px sans-serif;overflow:hidden}#rolle{height:100vh;overflow-y:scroll;scroll-snap-type:y mandatory}
+section{height:100vh;scroll-snap-align:start;scroll-snap-stop:always;display:grid;place-items:center;font-size:60px}
+</style></head><body><div id="rolle"><section style="background:#a33">1</section><section style="background:#3a3">2</section><section style="background:#33a">3</section><section style="background:#a3a">4</section></div><script>
+function melde(t){fetch('/melde?'+encodeURIComponent(t));}
+melde('seite='+location.pathname);
+var r=document.getElementById('rolle'),alt=0,zeit;r.addEventListener('scroll',function(){clearTimeout(zeit);zeit=setTimeout(function(){var n=Math.round(r.scrollTop/innerHeight);if(n!==alt){alt=n;melde('short='+n);}},120);});
+</script></body></html>
