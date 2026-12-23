@@ -1,7 +1,5 @@
 package de.ja45.handy.erweiterung.browser;
 
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.textures.FilterMode;
 import de.ja45.handy.erweiterung.musik.Symbole;
 import de.ja45.handy.erweiterung.ui.KlickOrt;
 import de.ja45.handy.mod.ui.Eingabe;
@@ -11,11 +9,6 @@ import de.ja45.handy.mod.ui.Seite;
 import de.ja45.handy.mod.ui.Zeichner;
 import java.util.ArrayList;
 import java.util.List;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.render.TextureSetup;
-import net.minecraft.client.gui.render.state.BlitRenderState;
-import net.minecraft.client.renderer.RenderPipelines;
-import org.joml.Matrix3x2f;
 import org.lwjgl.glfw.GLFW;
 
 /**
@@ -40,6 +33,7 @@ public final class BrowserSeite implements Seite {
             new Browser.Lesezeichen("Twitch", "https://m.twitch.tv/"));
 
     private final Eingabe adressleiste = new Eingabe(300, "Suchen oder Adresse");
+    private final TabFlaeche flaeche = new TabFlaeche();
     private boolean seitenFokus;
     // Ziehen/Tippen auf der Webseite
     private boolean druck;
@@ -101,12 +95,7 @@ public final class BrowserSeite implements Seite {
             z.textMitte("Seite wird geöffnet …", bx + bb / 2, by + bh / 2 - 4, Farben.TEXT_GRAU);
             return;
         }
-        var view = t.browser.getTextureView();
-        if (view != null) {
-            z.g.guiRenderState.submitBlitToCurrentLayer(new BlitRenderState(RenderPipelines.GUI_TEXTURED,
-                    TextureSetup.singleTexture(view, RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR)),
-                    new Matrix3x2f(z.g.pose()), bx, by, bx + bb, by + bh, 0f, 1f, 0f, 1f, 0xFFFFFFFF, z.g.scissorStack.peek()));
-        } else {
+        if (!flaeche.zeichnen(z, t, bx, by, bb, bh)) {
             z.rechteck(bx, by, bb, bh, 0xFFFFFFFF);
         }
         if (Browser.Mcef.laedt(t)) {
@@ -132,39 +121,16 @@ public final class BrowserSeite implements Seite {
 
     /** Kleiner Hinweis oben, solange ein H.264-Video umgewandelt wird oder ffmpeg geladen wird. */
     private void videoHinweis(Zeichner z) {
-        String text = null;
-        int farbe = 0xE0000000;
-        switch (Ffmpeg.stand()) {
-            case LAEDT -> {
-                float p = Ffmpeg.prozent();
-                text = "Lade Video-Umwandler" + (p >= 0 ? " " + Math.round(p) + " %" : " …");
-            }
-            case FEHLT -> {
-                if (VideoUmwandler.laufend() > 0 || !Ffmpeg.meldung().isEmpty()) {
-                    text = "Videos: " + Ffmpeg.meldung();
-                    farbe = 0xE0402020;
-                }
-            }
-            default -> {
-                if (VideoUmwandler.laufend() > 0) {
-                    text = "Video wird umgewandelt …";
-                }
-            }
+        if (Ffmpeg.stand() == Ffmpeg.Stand.BEREIT && VideoUmwandler.laufend() > 0) {
+            TabFlaeche.hinweis(z, "Video wird umgewandelt …", 0xE0000000, bx, by + 4, bb);
+        } else {
+            TabFlaeche.umwandlerHinweis(z, bx, by + 4, bb);
         }
-        if (text == null) {
-            return;
-        }
-        String t = z.gekuerzt(text, bb - 20);
-        int w = z.font.width(t) + 12;
-        z.g.nextStratum();
-        z.rund(bx + (bb - w) / 2f, by + 4, w, 13, 6.5f, farbe);
-        z.textMitte(t, bx + bb / 2, by + 7, Farben.WEISS);
     }
 
     /** Ziehen, Loslassen und Mausbewegung über die echte Maustaste abfragen (wie beim Wischen im Messenger). */
     private void maus(Zeichner z, Browser.Tab t) {
-        long fenster = Minecraft.getInstance().getWindow().handle();
-        boolean unten = GLFW.glfwGetMouseButton(fenster, GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS;
+        boolean unten = TabFlaeche.linksGedrueckt();
         boolean mausGueltig = z.mausX >= 0 && z.mausY >= 0;
         if (druck && unten && mausGueltig) {
             float dy = z.mausY - letztesY;
@@ -184,7 +150,7 @@ public final class BrowserSeite implements Seite {
         }
         if (druck && !unten) {
             if (!gezogen) {
-                klick(t, px(druckX), py(druckY));
+                TabFlaeche.klick(t, px(druckX), py(druckY));
             }
             druck = false;
         }
@@ -202,20 +168,12 @@ public final class BrowserSeite implements Seite {
         }
     }
 
-    private static void klick(Browser.Tab t, int x, int y) {
-        t.browser.onMouseMoved(x, y);
-        var info = new net.minecraft.client.input.MouseButtonInfo(GLFW.GLFW_MOUSE_BUTTON_LEFT, 0);
-        var ereignis = new net.minecraft.client.input.MouseButtonEvent(x, y, info);
-        t.browser.onMouseClicked(ereignis, false);
-        t.browser.onMouseReleased(ereignis);
-    }
-
     private int px(float hx) {
-        return Math.round((hx - bx) * pixelB / (float) Math.max(1, bb));
+        return flaeche.px(hx);
     }
 
     private int py(float hy) {
-        return Math.round((hy - by) * pixelH / (float) Math.max(1, bh));
+        return flaeche.py(hy);
     }
 
     // ------------------------------------------------------------------ Startseite und Einrichtung
@@ -422,14 +380,7 @@ public final class BrowserSeite implements Seite {
                 t.browser.setFocus(false);
                 return true;
             }
-            int scan = GLFW.glfwGetKeyScancode(taste);
-            var e = new net.minecraft.client.input.KeyEvent(taste, scan, mods);
-            t.browser.onKeyPressed(e);
-            if (taste == GLFW.GLFW_KEY_ENTER || taste == GLFW.GLFW_KEY_KP_ENTER) {
-                // Chromium schickt Formulare erst mit dem Zeichen-Ereignis ab; GLFW liefert für Enter keins
-                t.browser.onCharTyped(new net.minecraft.client.input.CharacterEvent('\r', mods));
-            }
-            t.browser.onKeyReleased(e);
+            TabFlaeche.taste(t, taste, mods);
             return true;
         }
         return false;
@@ -441,7 +392,7 @@ public final class BrowserSeite implements Seite {
             return adressleiste.zeichen(zeichen);
         }
         if (seitenFokus && Browser.instanz() instanceof Browser.Tab t) {
-            zeichen.codePoints().forEach(c -> t.browser.onCharTyped(new net.minecraft.client.input.CharacterEvent(c, 0)));
+            TabFlaeche.zeichen(t, zeichen);
             return true;
         }
         return false;

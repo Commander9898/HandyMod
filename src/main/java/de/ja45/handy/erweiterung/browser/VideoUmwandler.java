@@ -2,17 +2,12 @@ package de.ja45.handy.erweiterung.browser;
 
 import de.ja45.handy.erweiterung.HandyErweiterung;
 import java.io.IOException;
-import java.io.InputStream;
-import java.io.RandomAccessFile;
 import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
+import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
-import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -20,6 +15,7 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
@@ -27,6 +23,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Consumer;
 import org.cef.browser.CefBrowser;
 import org.cef.browser.CefFrame;
 import org.cef.callback.CefCallback;
@@ -46,9 +43,12 @@ import org.cef.network.CefResponse;
 
 /**
  * Das eingebaute Chromium kann kein H.264/AAC (freie Chromium-Builds enthalten diese Codecs nicht). Videos, die als
- * Datei geladen werden (z. B. bei TikTok), fängt dieser Teil ab: Er lädt die Datei mit den Cookies der Seite, prüft
- * mit ffmpeg die Codecs und wandelt H.264/HEVC/AAC in WebM (VP8 + Opus) um. Chromium bekommt das umgewandelte Video,
- * schon während es entsteht. Fertige Videos werden zwischengespeichert, damit Wiederholen und Spulen gehen.
+ * Datei geladen werden (z. B. bei TikTok), fängt dieser Teil ab und wandelt sie mit ffmpeg in WebM (VP8 + Opus) um.
+ * <p>
+ * Damit es schnell geht, läuft alles gleichzeitig: Was vom Server kommt, geht sofort weiter an ffmpeg, und was ffmpeg
+ * ausgibt, sofort weiter an Chromium. Es wird nur so weit vorausgearbeitet, wie Chromium braucht. Videos, die als Nächstes
+ * drankommen, lassen sich mit {@link #vorbereiten} anwärmen – dann liegt ihr Anfang schon bereit.
+ * Fertige Videos werden zwischengespeichert, damit Wiederholen und Spulen gehen.
  * <p>
  * Videos, die Seiten stückweise über JavaScript nachladen (Media Source, z. B. Twitch), lassen sich so nicht
  * umwandeln.
@@ -56,20 +56,43 @@ import org.cef.network.CefResponse;
 public final class VideoUmwandler {
     private static final long MAX_DATEI = 300L * 1024 * 1024;
     private static final long MAX_CACHE = 600L * 1024 * 1024;
+    /** So weit darf die Umwandlung vor dem liegen, was Chromium schon abgeholt hat (rund 20 Sekunden Video). */
+    private static final long VORSPRUNG = 4L * 1024 * 1024;
+    /** So viel liegt von einem vorbereiteten Video bereit (rund 5 Sekunden). */
+    private static final long VORRAT = 1200L * 1024;
+    /** Weniger Vorsprung heißt: Dieses Video hat Vorrang vor allen, die schon genug haben. */
+    private static final long KNAPP = 500L * 1024;
+    /** Höchstens so viele angefangene Videos gleichzeitig; die am längsten unbenutzten fliegen zuerst raus. */
+    private static final int MAX_OFFEN = 7;
+    /** Ein angefangenes Video, das niemand mehr anschaut, wird nach dieser Zeit verworfen. */
+    private static final long UNBENUTZT_MS = 90_000;
+    /** Hochkant höchstens 576 breit, quer höchstens 1024: Der Handy-Bildschirm zeigt nicht mehr, und es rechnet sich doppelt so schnell. */
+    private static final String GROESSE = "scale='if(gt(iw,ih),min(1024,iw),min(576,iw))':-2";
     /** Sagt Seiten, dass MP4/H.264 geht (wir wandeln es um). Media Source bleibt ehrlich auf „nein“. */
     static final String SHIM = "(function(){try{if(window.__handyShim)return;window.__handyShim=1;var o=HTMLMediaElement.prototype.canPlayType;"
             + "HTMLMediaElement.prototype.canPlayType=function(t){var r=o.call(this,t);"
             + "if(!r&&/^(video|audio)\\/(mp4|quicktime|x-m4v)/i.test(t||''))return 'probably';return r;};}catch(e){}})();";
 
-    private static final ExecutorService ARBEIT = Executors.newFixedThreadPool(3, r -> {
+    static final ExecutorService ARBEIT = Executors.newCachedThreadPool(r -> {
         Thread t = new Thread(r, "HandyMod-Videoumwandlung");
         t.setDaemon(true);
+        t.setPriority(Thread.NORM_PRIORITY - 1);
         return t;
     });
-    private static final HttpClient HTTP = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NORMAL)
-            .connectTimeout(Duration.ofSeconds(20)).build();
     private static final Map<String, Auftrag> AUFTRAEGE = new ConcurrentHashMap<>();
-    private static final AtomicInteger LAUFEND = new AtomicInteger();
+    static final AtomicInteger LAUFEND = new AtomicInteger();
+    /** Andere Fassungen eines vorbereiteten Videos → sein Schlüssel. */
+    private static final Map<String, String> GLEICHES_VIDEO = java.util.Collections.synchronizedMap(new java.util.LinkedHashMap<>() {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<String, String> e) {
+            return size() > 3000;
+        }
+    });
+    /** Tabs, deren Seitenprozess abgestürzt ist. */
+    static final Set<Integer> ABGESTUERZT = ConcurrentHashMap.newKeySet();
+    private static final Map<String, String[]> COOKIES = new ConcurrentHashMap<>();
+    private static volatile Consumer<String> beobachter = u -> { };
+    private static volatile Map<String, String> letzterKopf = Map.of();
     private static Path cacheOrdner;
     private static volatile boolean installiert;
     private static volatile int umgewandelt;
@@ -80,9 +103,17 @@ public final class VideoUmwandler {
     public static void ordner(Path o) {
         cacheOrdner = o.resolve("browser-videos");
         Ffmpeg.ordner(o);
+        resteLoeschen();
+        // ffmpeg überlebt sonst das Spiel und rechnet weiter
+        Runtime.getRuntime().addShutdownHook(new Thread(() -> AUFTRAEGE.values().forEach(Auftrag::abbrechen), "HandyMod-Videos-beenden"));
     }
 
-    /** Wie viele Videos gerade geladen oder umgewandelt werden (für die Anzeige im Browser). */
+    /** Wird mit der Adresse aufgerufen, sobald eine Seite ein Video anfordert (für das Vorladen der nächsten). */
+    public static void beobachter(Consumer<String> b) {
+        beobachter = b;
+    }
+
+    /** Wie viele Videos eine Seite gerade haben will, von denen noch nichts da ist (für die Anzeige im Browser). */
     public static int laufend() {
         return LAUFEND.get();
     }
@@ -99,15 +130,29 @@ public final class VideoUmwandler {
         installiert = true;
         client.addRequestHandler(new CefRequestHandlerAdapter() {
             @Override
+            public void onRenderProcessTerminated(CefBrowser browser, TerminationStatus status, int code, String text) {
+                HandyErweiterung.LOG.warn("[HandyErweiterung] Browser-Seite abgestürzt: {} {}", status, text);
+                ABGESTUERZT.add(browser.getIdentifier());
+            }
+
+            @Override
             public CefResourceRequestHandler getResourceRequestHandler(CefBrowser browser, CefFrame frame, CefRequest request,
                     boolean navigation, boolean download, String initiator, BoolRef standardAus) {
+                if (request.getURL().contains("/.handymod-") && SeitenLeitung.annehmen(request.getURL())) {
+                    return new CefResourceRequestHandlerAdapter() {
+                        @Override
+                        public CefResourceHandler getResourceHandler(CefBrowser b, CefFrame f, CefRequest r) {
+                            return new Leer();
+                        }
+                    };
+                }
                 if (!abfangen(request)) {
                     return null;
                 }
                 return new CefResourceRequestHandlerAdapter() {
                     @Override
                     public CefResourceHandler getResourceHandler(CefBrowser b, CefFrame f, CefRequest r) {
-                        return new Lieferung(r.getURL(), kopfzeilen(r));
+                        return new VideoLieferung(r.getURL(), kopfzeilen(r, initiator));
                     }
                 };
             }
@@ -154,9 +199,33 @@ public final class VideoUmwandler {
         return pfad.endsWith(".mp4") || pfad.endsWith(".m4v") || pfad.endsWith(".mov") || pfad.endsWith(".m4a");
     }
 
-    private static Map<String, String> kopfzeilen(CefRequest r) {
+    /** Leere Antwort („204 kein Inhalt“) für Nachrichten eigener Skripte. */
+    private static final class Leer extends CefResourceHandlerAdapter {
+        @Override
+        public boolean processRequest(CefRequest request, CefCallback callback) {
+            callback.Continue();
+            return true;
+        }
+
+        @Override
+        public void getResponseHeaders(CefResponse response, IntRef laenge, StringRef umleitung) {
+            response.setStatus(204);
+            laenge.set(0);
+        }
+
+        @Override
+        public boolean readResponse(byte[] ziel, int anzahl, IntRef gelesen, CefCallback callback) {
+            gelesen.set(0);
+            return false;
+        }
+    }
+
+    private static Map<String, String> kopfzeilen(CefRequest r, String seite) {
         Map<String, String> m = new HashMap<>();
         r.getHeaderMap(m);
+        if (seite != null && seite.startsWith("http") && !r.getURL().startsWith(seite + "/")) {
+            m.put("Origin", seite); // der Server entscheidet, ob diese Seite das Video verwenden darf
+        }
         String ref = r.getReferrerURL();
         if (ref != null && !ref.isEmpty()) {
             m.put("Referer", ref);
@@ -166,15 +235,31 @@ public final class VideoUmwandler {
 
     // ------------------------------------------------------------------ Aufträge (einmal pro Video)
 
-    /** Ein Video: Download, Prüfen, Umwandeln. Mehrere Anfragen für dieselbe Adresse teilen sich einen Auftrag. */
+    /** Ein Video: Download, Prüfen, Umwandeln. Mehrere Anfragen für dasselbe Video teilen sich einen Auftrag. */
     static final class Auftrag {
         final String schluessel;
         final Path datei;
+        final long angelegt = System.nanoTime();
         volatile String mime = "video/webm";
+        /** Siehe {@link Quelle#freigabe()}. */
+        volatile String freigabe = "";
         volatile boolean fertig;
         volatile boolean fehler;
         volatile boolean wird; // wird gerade geschrieben (Live-Ausgabe von ffmpeg)
+        /** Eine Seite will es sehen (sonst nur auf Vorrat). */
+        volatile boolean gefragt;
+        /** Beim Spulen: so schnell wie möglich fertig werden. */
+        volatile boolean eilig;
+        volatile boolean abgebrochen;
+        volatile long abgeholt;
+        /** So groß ist das Video für Chromium, siehe {@link #zusage}; 0 = so groß wie die Datei. */
+        volatile long gesamt;
+        volatile long benutzt = System.currentTimeMillis();
+        final AtomicInteger leser = new AtomicInteger();
         final CompletableFuture<Void> start = new CompletableFuture<>();
+        volatile Process prozess;
+        volatile CompletableFuture<String> meldungen;
+        volatile Quelle quelle;
 
         Auftrag(String schluessel, Path datei) {
             this.schluessel = schluessel;
@@ -182,18 +267,114 @@ public final class VideoUmwandler {
         }
 
         long laenge() {
-            try {
-                return Files.size(datei);
-            } catch (IOException e) {
-                return 0;
+            return datei.toFile().length();
+        }
+
+        long vorsprung() {
+            return laenge() - abgeholt;
+        }
+
+        /** Hat Chromium genug auf Vorrat? Dann wartet die Umwandlung. */
+        boolean genug() {
+            return !eilig && vorsprung() > (gefragt ? VORSPRUNG : VORRAT);
+        }
+
+        boolean hungrig() {
+            return gefragt && !fertig && !fehler && !abgebrochen && leser.get() > 0 && vorsprung() < KNAPP;
+        }
+
+        /** Zeitablauf fürs Protokoll (Stufe DEBUG), damit man sieht, welcher Schritt dauert. */
+        void schritt(String was) {
+            HandyErweiterung.LOG.debug("[HandyErweiterung] Video {} {} ms: {}", schluessel.substring(0, 6), (System.nanoTime() - angelegt) / 1_000_000, was);
+        }
+
+        void abbrechen() {
+            abgebrochen = true;
+            Quelle q = quelle;
+            if (q != null) {
+                q.close();
+            }
+            Process p = prozess;
+            if (p != null) {
+                p.destroyForcibly();
             }
         }
     }
 
-    /** Schlüssel ohne Abfrageteil (TikTok-Adressen tragen ablaufende Signaturen). */
-    static String schluessel(String url) {
+    /**
+     * Fängt schon mal an: Der Anfang dieses Videos liegt dann bereit, wenn eine Seite eine seiner Adressen anfordert.
+     *
+     * @param seite die Seite, die es zeigen wird, z. B. {@code https://www.tiktok.com} – nur für sie gibt der Server es frei
+     */
+    public static void vorbereiten(String seite, String url, List<String> adressen, long bitrate) {
+        if (cacheOrdner == null) {
+            return;
+        }
+        String k = schluessel(url);
+        for (String a : adressen) {
+            String anderer = schluessel(a);
+            if (!anderer.equals(k)) {
+                GLEICHES_VIDEO.put(anderer, k);
+            }
+        }
+        long happen = Math.clamp(bitrate / 8 * 6 + 150_000, 500_000, 3_000_000);
+        Map<String, String> kopf = new HashMap<>(letzterKopf);
+        kopf.put("Origin", seite);
+        kopf.put("Referer", seite + "/");
+        holen(k, url, kopf, happen);
+    }
+
+    /** Beim Spulen in einem Video, das noch umgewandelt wird. */
+    public static void eilig(String url) {
+        Auftrag a = AUFTRAEGE.get(echter(schluessel(url)));
+        if (a != null) {
+            a.eilig = true;
+        }
+    }
+
+    /** Ist der Anfang dieses Videos schon da? (für Tests und die Anzeige) */
+    public static boolean liegtBereit(String url) {
+        Auftrag a = AUFTRAEGE.get(echter(schluessel(url)));
+        return a != null && !a.fehler && a.start.isDone();
+    }
+
+    /**
+     * Angefangene Videos beenden, die gerade niemand abholt.
+     *
+     * @param auchHalbe auch die, von denen eine Seite schon einen Teil hat – nur, wenn diese Seite geschlossen wird
+     */
+    public static void vorratVerwerfen(boolean auchHalbe) {
+        for (Auftrag a : AUFTRAEGE.values()) {
+            if (!a.fertig && a.leser.get() == 0 && (auchHalbe || a.abgeholt == 0)) {
+                verwerfen(a);
+            }
+        }
+    }
+
+    private static String echter(String schluessel) {
+        return GLEICHES_VIDEO.getOrDefault(schluessel, schluessel);
+    }
+
+    /**
+     * Schlüssel für dieselbe Datei. Ohne Abfrageteil (dort stehen ablaufende Signaturen); bei TikTok steht die Signatur
+     * auch vorne im Pfad, und Abspiel-Adressen tragen die Nummer der Datei in der Abfrage.
+     */
+    public static String schluessel(String url) {
         int q = url.indexOf('?');
         String basis = q < 0 ? url : url.substring(0, q);
+        int tos = basis.indexOf("/video/tos/");
+        if (tos >= 0) {
+            basis = basis.substring(tos);
+        } else if (q >= 0 && basis.contains("/play")) {
+            for (String teil : url.substring(q + 1).split("&")) {
+                if (teil.startsWith("file_id=") || teil.startsWith("video_id=")) {
+                    basis += "?" + teil;
+                }
+            }
+        }
+        while (basis.endsWith("/")) {
+            basis = basis.substring(0, basis.length() - 1);
+        }
         try {
             MessageDigest md = MessageDigest.getInstance("SHA-1");
             return HexFormat.of().formatHex(md.digest(basis.getBytes(StandardCharsets.UTF_8)));
@@ -203,139 +384,344 @@ public final class VideoUmwandler {
     }
 
     static Auftrag auftrag(String url, Map<String, String> kopf) {
+        letzterKopf = Map.copyOf(kopf); // Browser-Kennung und Sprache, für vorbereitete Videos
         String k = schluessel(url);
-        return AUFTRAEGE.compute(k, (key, alt) -> {
-            if (alt != null && !alt.fehler && (alt.fertig || alt.wird || !alt.start.isDone())) {
+        String anderer = echter(k);
+        Auftrag a = anderer.equals(k) ? null : AUFTRAEGE.get(anderer);
+        if (a == null || a.fehler || a.abgebrochen) {
+            a = holen(k, url, kopf, 0);
+        }
+        a.gefragt = true;
+        a.benutzt = System.currentTimeMillis();
+        try {
+            beobachter.accept(url);
+        } catch (RuntimeException e) {
+            HandyErweiterung.LOG.warn("[HandyErweiterung] Vorladen", e);
+        }
+        return a;
+    }
+
+    private static Auftrag holen(String k, String url, Map<String, String> kopf, long ersterHappen) {
+        Auftrag neu = AUFTRAEGE.compute(k, (key, alt) -> {
+            if (alt != null && !alt.fehler && !alt.abgebrochen && (alt.fertig ? alt.laenge() > 0 : alt.wird || !alt.start.isDone())) {
                 return alt;
             }
             Auftrag a = new Auftrag(key, cacheOrdner.resolve(key + ".webm"));
             if (Files.exists(a.datei) && Files.exists(ok(a)) && a.laenge() > 0) {
+                try {
+                    List<String> z = Files.readAllLines(ok(a));
+                    a.mime = z.isEmpty() ? a.mime : z.get(0).strip();
+                    a.freigabe = z.size() < 2 ? "" : z.get(1).strip();
+                    a.gesamt = z.size() < 3 ? 0 : Long.parseLong(z.get(2).strip());
+                } catch (IOException | NumberFormatException e) {
+                    // dann eben WebM
+                }
                 a.fertig = true;
                 a.start.complete(null);
                 return a;
             }
-            ARBEIT.submit(() -> ausfuehren(a, url, kopf));
+            ARBEIT.submit(() -> ausfuehren(a, url, kopf, ersterHappen));
             return a;
         });
+        neu.benutzt = System.currentTimeMillis();
+        platzSchaffen(neu);
+        return neu;
     }
 
-    private static void ausfuehren(Auftrag a, String url, Map<String, String> kopf) {
-        LAUFEND.incrementAndGet();
-        Path roh = null;
+    /** Nicht mehr gebrauchte, angefangene Videos beenden, damit nie zu viele ffmpeg gleichzeitig laufen. */
+    private static void platzSchaffen(Auftrag behalten) {
+        long jetzt = System.currentTimeMillis();
+        List<Auftrag> offen = AUFTRAEGE.values().stream().filter(a -> !a.fertig && !a.fehler && a != behalten && a.leser.get() == 0)
+                .sorted(Comparator.comparingLong(a -> a.benutzt)).toList();
+        long alle = AUFTRAEGE.values().stream().filter(a -> !a.fertig && !a.fehler).count();
+        for (Auftrag a : offen) {
+            if (alle > MAX_OFFEN || jetzt - a.benutzt > UNBENUTZT_MS) {
+                verwerfen(a);
+                alle--;
+            }
+        }
+    }
+
+    private static void verwerfen(Auftrag a) {
+        AUFTRAEGE.remove(a.schluessel, a);
+        a.abbrechen();
+    }
+
+    private static void ausfuehren(Auftrag a, String url, Map<String, String> kopf, long ersterHappen) {
         try {
             Files.createDirectories(cacheOrdner);
             aufraeumen();
-            roh = cacheOrdner.resolve(a.schluessel + ".roh");
-            laden(url, kopf, roh);
             Path ff = Ffmpeg.holen().get(20, TimeUnit.MINUTES);
+            a.schritt("ffmpeg gefunden");
+            // Vorrat erst anlegen, wenn das sichtbare Video versorgt ist
+            for (int i = 0; i < 400 && !a.gefragt && !a.abgebrochen && vorrangFuerAndere(a); i++) {
+                Thread.sleep(20);
+            }
+            Files.deleteIfExists(ok(a));
+            try (Quelle q = new Quelle(url, kopf, VideoUmwandler::cookies, ersterHappen)) {
+                a.quelle = q;
+                byte[] puffer = new byte[1 << 16];
+                byte[] anfang = new byte[1 << 18];
+                int n = 0;
+                Mp4Kopf k = Mp4Kopf.lesen(anfang, 0);
+                while (k.art() == Mp4Kopf.Art.UNKLAR && n < 24 << 20) {
+                    int r = q.lesen(puffer);
+                    if (r < 0) {
+                        break;
+                    }
+                    if (n + r > anfang.length) {
+                        anfang = java.util.Arrays.copyOf(anfang, Math.max(anfang.length * 2, n + r));
+                    }
+                    System.arraycopy(puffer, 0, anfang, n, r);
+                    n += r;
+                    k = Mp4Kopf.lesen(anfang, n);
+                }
+                a.freigabe = q.freigabe();
+                a.schritt("Kopf gelesen: " + k + ", " + n + " von " + q.gesamt() + " Bytes");
+                if (k.art() == Mp4Kopf.Art.VORNE && k.umwandeln()) {
+                    durchreichen(a, ff, q, anfang, n, k.dauer());
+                } else {
+                    ganzeDatei(a, ff, q, anfang, n);
+                }
+            }
+            if (!a.fertig) {
+                throw new IOException("nicht fertig geworden");
+            }
+        } catch (Exception e) {
+            a.fehler = true;
+            a.wird = false;
+            if (!a.abgebrochen) {
+                HandyErweiterung.LOG.warn("[HandyErweiterung] Video konnte nicht umgewandelt werden ({}): {}", kurz(url), e.toString());
+            }
+            a.start.complete(null);
+            loeschen(a);
+        }
+    }
+
+    /** Schneller Weg: Download → ffmpeg → Datei, alles gleichzeitig. */
+    private static void durchreichen(Auftrag a, Path ff, Quelle q, byte[] anfang, int n, double dauer) throws Exception {
+        Process p = starten(a, ff, "pipe:0", dauer);
+        IOException[] schreibfehler = {null};
+        int gewartet = 0;
+        try (var ein = p.getOutputStream()) {
+            ein.write(anfang, 0, n);
+            byte[] puffer = new byte[1 << 16];
+            int r;
+            while ((r = q.lesen(puffer)) > 0) {
+                ein.write(puffer, 0, r);
+                while (a.genug() && !a.abgebrochen && p.isAlive()) {
+                    Thread.sleep(15);
+                }
+                // Andere zuerst: höchstens 1,5 s insgesamt, falls deren Download hängt, und nie gleich am Anfang
+                while (gewartet < 1500 && !a.eilig && !a.abgebrochen && vorrangFuerAndere(a)) {
+                    Thread.sleep(20);
+                    gewartet += 20;
+                }
+                if (q.gelesen() > MAX_DATEI) {
+                    throw new IOException("Video zu groß");
+                }
+            }
+        } catch (IOException e) {
+            // Leitung zu: Entweder ist der Download abgebrochen oder ffmpeg hat aufgegeben – dessen Meldung sagt mehr
+            schreibfehler[0] = e;
+        }
+        abschliessen(a, p, schreibfehler[0]);
+    }
+
+    /**
+     * Soll dieses Video kurz warten, weil ein anderes die Rechenzeit dringender braucht?
+     * Vorrat wartet auf alles, was jemand sehen will. Fehlt noch das erste Bild, geht nur ein früher angefordertes vor,
+     * dem es auch noch fehlt. Wer genug Vorsprung hat, lässt alle vor, bei denen es knapp wird.
+     */
+    private static boolean vorrangFuerAndere(Auftrag a) {
+        for (Auftrag b : AUFTRAEGE.values()) {
+            if (b != a && b.hungrig() && geht(a, b)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean geht(Auftrag a, Auftrag b) {
+        if (!a.gefragt) {
+            return true;
+        }
+        return a.start.isDone() ? !a.hungrig() : !b.start.isDone() && b.angelegt < a.angelegt;
+    }
+
+    /** Langsamer Weg für Dateien, deren Inhaltsverzeichnis hinten steht oder die Chromium selbst abspielen kann. */
+    private static void ganzeDatei(Auftrag a, Path ff, Quelle q, byte[] anfang, int n) throws Exception {
+        Path roh = cacheOrdner.resolve(a.schluessel + ".roh");
+        try {
+            try (var aus = Files.newOutputStream(roh)) {
+                aus.write(anfang, 0, n);
+                byte[] puffer = new byte[1 << 16];
+                int r;
+                while ((r = q.lesen(puffer)) > 0) {
+                    aus.write(puffer, 0, r);
+                    if (q.gelesen() > MAX_DATEI) {
+                        throw new IOException("Video zu groß");
+                    }
+                }
+            }
             String codecs = pruefen(ff, roh);
             if (!umwandelnNoetig(codecs)) {
                 // Chromium kann das selbst – Original durchreichen
-                Path original = cacheOrdner.resolve(a.schluessel + ".original");
-                Files.move(roh, original, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
                 a.mime = codecs.contains("webm") || codecs.contains("matroska") ? "video/webm" : "video/mp4";
-                Files.deleteIfExists(a.datei);
-                Files.move(original, a.datei);
-                Files.writeString(ok(a), a.mime);
+                Files.move(roh, a.datei, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                Files.writeString(ok(a), a.mime + "\n" + a.freigabe + "\n");
                 a.fertig = true;
                 a.start.complete(null);
                 return;
             }
-            // direkt in die endgültige Datei schreiben (unter Windows ließe sich eine offene Datei nicht umbenennen);
-            // fertig ist sie erst mit der .ok-Markierung
-            Path teil = a.datei;
-            Files.deleteIfExists(ok(a));
-            Files.deleteIfExists(teil);
-            Files.createFile(teil);
-            List<String> befehl = new ArrayList<>(List.of(ff.toString(), "-hide_banner", "-loglevel", "error", "-y", "-i", roh.toString(),
-                    "-map", "0:v:0?", "-map", "0:a:0?",
-                    "-c:v", Ffmpeg.videoKodierer(), "-deadline", "realtime", "-cpu-used", "8", "-b:v", "1400k",
-                    "-vf", "scale='min(720,iw)':-2", "-row-mt", "1", "-threads", "4",
-                    "-c:a", Ffmpeg.tonKodierer()));
-            if (Ffmpeg.tonKodierer().equals("opus")) {
-                befehl.addAll(List.of("-strict", "-2"));
-            }
-            befehl.addAll(List.of("-b:a", "96k", "-ac", "2", "-ar", "48000", "-f", "webm", "-cluster_time_limit", "500", teil.toString()));
-            Process p = new ProcessBuilder(befehl).redirectErrorStream(true).start();
-            a.wird = true;
-            a.start.complete(null);
-            String log = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
-            boolean ok = p.waitFor(10, TimeUnit.MINUTES) && p.exitValue() == 0;
-            if (!ok) {
-                p.destroyForcibly();
-                throw new IOException("ffmpeg: " + log.strip());
-            }
-            Files.writeString(ok(a), a.mime);
-            umgewandelt++;
-            a.fertig = true;
-            a.wird = false;
-        } catch (Exception e) {
-            HandyErweiterung.LOG.warn("[HandyErweiterung] Video konnte nicht umgewandelt werden ({}): {}", kurz(url), e.toString());
-            a.fehler = true;
-            a.wird = false;
-            a.start.complete(null);
+            abschliessen(a, starten(a, ff, roh.toString(), 0), null);
         } finally {
-            LAUFEND.decrementAndGet();
-            if (roh != null) {
-                try {
-                    Files.deleteIfExists(roh);
-                } catch (IOException ignored) {
-                    // egal
-                }
-            }
+            Files.deleteIfExists(roh);
         }
+    }
+
+    /** ffmpeg starten. Es schreibt direkt in die endgültige Datei; fertig ist sie erst mit der .ok-Markierung. */
+    private static Process starten(Auftrag a, Path ff, String eingabe, double dauer) throws IOException {
+        Files.deleteIfExists(a.datei);
+        Files.createFile(a.datei);
+        int kerne = Runtime.getRuntime().availableProcessors();
+        List<String> befehl = new ArrayList<>(List.of(ff.toString(), "-hide_banner", "-loglevel", "error", "-y"));
+        if (eingabe.equals("pipe:0")) {
+            // nicht erst lange untersuchen: Was drin ist, steht im Kopf der Datei
+            befehl.addAll(List.of("-probesize", "200000", "-analyzeduration", "0", "-fflags", "+nobuffer"));
+        } else {
+            befehl.add("-nostdin");
+        }
+        befehl.addAll(List.of("-threads", "2", "-i", eingabe, "-map", "0:v:0?", "-map", "0:a:0?", "-sn", "-dn",
+                "-c:v", Ffmpeg.videoKodierer(), "-deadline", "realtime", "-cpu-used", kerne >= 8 ? "8" : "14", "-lag-in-frames", "0",
+                "-b:v", "1600k", "-maxrate", "3200k", "-bufsize", "3200k", "-g", "90",
+                "-vf", GROESSE, "-row-mt", "1", "-threads", String.valueOf(Math.clamp(kerne / 2, 2, 4)),
+                "-c:a", Ffmpeg.tonKodierer()));
+        if (Ffmpeg.tonKodierer().equals("opus")) {
+            befehl.addAll(List.of("-strict", "-2"));
+        }
+        befehl.addAll(List.of("-b:a", "96k", "-ac", "2", "-ar", "48000"));
+        if (dauer > 0) {
+            // Länge gleich in den Kopf schreiben, damit der Player sie kennt, bevor das Video fertig ist
+            befehl.addAll(List.of("-metadata:s:v", "DURATION=" + zeit(dauer)));
+            a.gesamt = zusage(dauer);
+        }
+        befehl.addAll(List.of("-f", "webm", "-cluster_time_limit", "250", "-flush_packets", "1", a.datei.toString()));
+        Process p = new ProcessBuilder(befehl).redirectErrorStream(true).start();
+        a.prozess = p;
+        // Meldungen immer mitlesen, sonst bleibt ffmpeg irgendwann an der vollen Leitung hängen
+        a.meldungen = CompletableFuture.supplyAsync(() -> {
+            try {
+                return new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+            } catch (IOException e) {
+                return e.toString();
+            }
+        }, ARBEIT);
+        if (a.abgebrochen) {
+            p.destroyForcibly();
+        }
+        a.wird = true;
+        // los geht es, sobald das erste Bild da ist – vorher könnte ffmpeg das Video noch ablehnen
+        ARBEIT.submit(() -> {
+            try {
+                while (p.isAlive() && a.laenge() < 2000) {
+                    Thread.sleep(5);
+                }
+            } catch (InterruptedException e) {
+                // dann ohne zu warten
+            }
+            if (a.laenge() >= 2000) {
+                a.schritt("erste Bilder da");
+                a.start.complete(null);
+            }
+        });
+        return p;
+    }
+
+    private static void abschliessen(Auftrag a, Process p, IOException vorher) throws Exception {
+        boolean ok = p.waitFor(10, TimeUnit.MINUTES) && p.exitValue() == 0;
+        if (!ok) {
+            p.destroyForcibly();
+        }
+        if (!ok || vorher != null) {
+            String text = a.meldungen.get(5, TimeUnit.SECONDS).strip();
+            throw new IOException((vorher == null ? "" : vorher.getMessage() + " – ") + "ffmpeg: " + text);
+        }
+        Files.writeString(ok(a), a.mime + "\n" + a.freigabe + "\n" + a.gesamt + "\n");
+        umgewandelt++;
+        a.schritt("fertig");
+        a.fertig = true;
+        a.wird = false;
+        a.start.complete(null);
+    }
+
+    /**
+     * Spulen kann Chromium nur, wenn es die Größe der Datei kennt. Die steht aber erst nach dem Umwandeln fest. Darum
+     * bekommt es gleich eine, die sicher reicht (höchste Bitrate mal Länge); den Rest füllt {@link #fuellung} auf.
+     */
+    static long zusage(double dauer) {
+        return (long) (dauer * 1.15 * (3_200_000 + 96_000) / 8) + (1 << 20);
+    }
+
+    /** Anfang eines leeren WebM-Blocks (Void), der samt Nullen genau {@code laenge} Bytes lang ist. Player überspringen ihn. */
+    static byte[] fuellung(long laenge) {
+        if (laenge < 9) {
+            return laenge < 2 ? new byte[0] : new byte[] {(byte) 0xEC, (byte) (0x80 | laenge - 2)};
+        }
+        byte[] b = ByteBuffer.allocate(9).put((byte) 0xEC).putLong(laenge - 9).array();
+        b[1] = 1; // Länge steht in den folgenden sieben Bytes
+        return b;
+    }
+
+    /** 71.3 → 00:01:11.300000000 (so erwartet es der WebM-Schreiber von ffmpeg). */
+    static String zeit(double sekunden) {
+        long ms = Math.round(sekunden * 1000);
+        return String.format(Locale.ROOT, "%02d:%02d:%02d.%03d000000", ms / 3_600_000, ms / 60_000 % 60, ms / 1000 % 60, ms % 1000);
     }
 
     private static Path ok(Auftrag a) {
         return a.datei.resolveSibling(a.schluessel + ".ok");
     }
 
+    private static void loeschen(Auftrag a) {
+        try {
+            Process p = a.prozess;
+            if (p != null) {
+                p.waitFor(2, TimeUnit.SECONDS); // unter Windows lässt sich eine offene Datei nicht löschen
+            }
+            if (AUFTRAEGE.get(a.schluessel) == a || !AUFTRAEGE.containsKey(a.schluessel)) {
+                Files.deleteIfExists(a.datei);
+            }
+        } catch (IOException | InterruptedException e) {
+            // wird beim nächsten Start aufgeräumt
+        }
+    }
+
+    /** Halbe Videos vom letzten Mal (Absturz, Beenden mitten im Umwandeln) wegwerfen. */
+    private static void resteLoeschen() {
+        try (var s = Files.list(cacheOrdner)) {
+            for (Path p : s.toList()) {
+                String n = p.getFileName().toString();
+                if (n.endsWith(".roh") || n.endsWith(".webm") && !Files.exists(p.resolveSibling(n.replace(".webm", ".ok")))) {
+                    Files.deleteIfExists(p);
+                }
+            }
+        } catch (IOException e) {
+            // Ordner gibt es noch nicht
+        }
+    }
+
     private static String kurz(String url) {
         return url.length() > 80 ? url.substring(0, 80) + "…" : url;
     }
 
-    /** Lädt die Datei mit den Kopfzeilen und Cookies, die Chromium auch schicken würde. */
-    private static void laden(String url, Map<String, String> kopf, Path ziel) throws Exception {
-        HttpRequest.Builder b = HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofMinutes(5)).GET();
-        for (var e : kopf.entrySet()) {
-            String n = e.getKey();
-            String l = n.toLowerCase(Locale.ROOT);
-            if (l.equals("range") || l.equals("host") || l.equals("connection") || l.equals("content-length") || l.equals("expect")
-                    || l.equals("upgrade") || l.startsWith("sec-") || l.equals("accept-encoding")) {
-                continue;
-            }
-            try {
-                b.header(n, e.getValue());
-            } catch (IllegalArgumentException ignored) {
-                // eingeschränkte Kopfzeile
-            }
-        }
-        if (kopf.keySet().stream().noneMatch(k -> k.equalsIgnoreCase("User-Agent"))) {
-            b.header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/146.0 Safari/537.36");
-        }
-        String cookies = cookies(url);
-        if (!cookies.isEmpty()) {
-            b.header("Cookie", cookies);
-        }
-        HttpResponse<InputStream> antwort = HTTP.send(b.build(), HttpResponse.BodyHandlers.ofInputStream());
-        if (antwort.statusCode() / 100 != 2) {
-            throw new IOException("HTTP " + antwort.statusCode());
-        }
-        try (InputStream ein = antwort.body(); var aus = Files.newOutputStream(ziel)) {
-            byte[] puffer = new byte[1 << 16];
-            long n = 0;
-            int r;
-            while ((r = ein.read(puffer)) > 0) {
-                n += r;
-                if (n > MAX_DATEI) {
-                    throw new IOException("Video zu groß");
-                }
-                aus.write(puffer, 0, r);
-            }
-        }
-    }
-
+    /** Cookies, die Chromium an diese Adresse schicken würde; kurz gemerkt, denn das Nachfragen kostet Zeit. */
     private static String cookies(String url) {
+        String host = String.valueOf(URI.create(url).getHost());
+        String[] gemerkt = COOKIES.get(host);
+        if (gemerkt != null && System.currentTimeMillis() - Long.parseLong(gemerkt[0]) < 20_000) {
+            return gemerkt[1];
+        }
         StringBuilder sb = new StringBuilder();
         CountDownLatch fertig = new CountDownLatch(1);
         try {
@@ -352,12 +738,13 @@ public final class VideoUmwandler {
                 return true;
             });
             if (ok) {
-                fertig.await(800, TimeUnit.MILLISECONDS); // ohne Cookies wird der Besucher nie aufgerufen
+                fertig.await(150, TimeUnit.MILLISECONDS); // ohne Cookies wird der Besucher nie aufgerufen
             }
-        } catch (Exception e) {
+        } catch (Exception | LinkageError e) {
             // ohne Cookies versuchen
         }
         synchronized (sb) {
+            COOKIES.put(host, new String[] {String.valueOf(System.currentTimeMillis()), sb.toString()});
             return sb.toString();
         }
     }
@@ -417,147 +804,6 @@ public final class VideoUmwandler {
             }
         } catch (IOException ignored) {
             // egal
-        }
-    }
-
-    // ------------------------------------------------------------------ an Chromium liefern
-
-    /**
-     * Liefert ein umgewandeltes Video. Ist es fertig: mit Länge und Bereichen (Spulen). Wird es noch erzeugt: als
-     * fortlaufender Strom, der wächst, bis ffmpeg fertig ist.
-     */
-    static final class Lieferung extends CefResourceHandlerAdapter {
-        private final String url;
-        private final Map<String, String> kopf;
-        private Auftrag auftrag;
-        private RandomAccessFile datei;
-        private long pos;
-        private long ende = -1; // exklusiv; -1 = bis zum Ende des Stroms
-        private long von;
-        private boolean bereich;
-        private boolean strom;
-        private volatile boolean abgebrochen;
-
-        Lieferung(String url, Map<String, String> kopf) {
-            this.url = url;
-            this.kopf = kopf;
-        }
-
-        @Override
-        public boolean processRequest(CefRequest request, CefCallback callback) {
-            auftrag = auftrag(url, kopf);
-            String range = kopf.entrySet().stream().filter(e -> e.getKey().equalsIgnoreCase("Range")).map(Map.Entry::getValue).findFirst().orElse(null);
-            auftrag.start.whenComplete((v, t) -> {
-                if (abgebrochen) {
-                    return;
-                }
-                try {
-                    if (!auftrag.fehler) {
-                        datei = new RandomAccessFile(auftrag.datei.toFile(), "r");
-                        strom = !auftrag.fertig;
-                        if (!strom && range != null) {
-                            long[] r = bereich(range, datei.length());
-                            if (r != null) {
-                                bereich = true;
-                                von = r[0];
-                                pos = r[0];
-                                ende = r[1] + 1;
-                            }
-                        }
-                        if (!strom && ende < 0) {
-                            ende = datei.length();
-                        }
-                    }
-                } catch (IOException e) {
-                    auftrag.fehler = true;
-                }
-                callback.Continue();
-            });
-            return true;
-        }
-
-        @Override
-        public void getResponseHeaders(CefResponse response, IntRef laenge, StringRef umleitung) {
-            if (auftrag == null || auftrag.fehler || datei == null) {
-                response.setStatus(502);
-                response.setStatusText("Video konnte nicht umgewandelt werden");
-                laenge.set(0);
-                return;
-            }
-            response.setMimeType(auftrag.mime);
-            Map<String, String> h = new HashMap<>();
-            h.put("Access-Control-Allow-Origin", "*");
-            h.put("Cache-Control", "no-store");
-            if (strom) {
-                response.setStatus(200);
-                h.put("Accept-Ranges", "none");
-                laenge.set(-1);
-            } else {
-                long gesamt;
-                try {
-                    gesamt = datei.length();
-                } catch (IOException e) {
-                    gesamt = ende;
-                }
-                h.put("Accept-Ranges", "bytes");
-                if (bereich) {
-                    response.setStatus(206);
-                    h.put("Content-Range", "bytes " + von + "-" + (ende - 1) + "/" + gesamt);
-                } else {
-                    response.setStatus(200);
-                }
-                laenge.set((int) Math.min(Integer.MAX_VALUE, ende - pos));
-            }
-            response.setHeaderMap(h);
-        }
-
-        @Override
-        public boolean readResponse(byte[] ziel, int anzahl, IntRef gelesen, CefCallback callback) {
-            try {
-                if (datei == null) {
-                    gelesen.set(0);
-                    return false;
-                }
-                long grenze = strom ? datei.length() : ende;
-                if (pos >= grenze) {
-                    if (strom && auftrag.wird) {
-                        // ffmpeg schreibt noch: gleich wieder nachsehen
-                        gelesen.set(0);
-                        CompletableFuture.delayedExecutor(60, TimeUnit.MILLISECONDS).execute(callback::Continue);
-                        return true;
-                    }
-                    if (strom && datei.length() > pos) {
-                        grenze = datei.length();
-                    } else {
-                        gelesen.set(0);
-                        return false; // fertig
-                    }
-                }
-                datei.seek(pos);
-                int n = datei.read(ziel, 0, (int) Math.min(anzahl, grenze - pos));
-                if (n <= 0) {
-                    gelesen.set(0);
-                    return false;
-                }
-                pos += n;
-                gelesen.set(n);
-                return true;
-            } catch (IOException e) {
-                gelesen.set(0);
-                return false;
-            }
-        }
-
-        @Override
-        public void cancel() {
-            abgebrochen = true;
-            try {
-                if (datei != null) {
-                    datei.close();
-                }
-            } catch (IOException ignored) {
-                // egal
-            }
         }
     }
 

@@ -215,6 +215,11 @@ public final class ErweiterungClientTest implements FabricClientGameTest {
                 bericht();
                 return;
             }
+            if (System.getenv("HANDY_NUR_TIKTOK") != null) {
+                new de.ja45.handy.erweiterung.tiktok.TikTokClientTest(ctx, this::pruefen, this::ergebnisZeile).test();
+                bericht();
+                return;
+            }
             if (System.getenv("HANDY_NUR_BROWSER") != null) {
                 browserTest(ctx);
                 bericht();
@@ -981,6 +986,7 @@ public final class ErweiterungClientTest implements FabricClientGameTest {
 
             // 5q) Browser
             browserTest(ctx);
+            new de.ja45.handy.erweiterung.tiktok.TikTokClientTest(ctx, this::pruefen, this::ergebnisZeile).test();
 
             // 5g) Handy im Inventar
             ctx.runOnClient(mc -> {

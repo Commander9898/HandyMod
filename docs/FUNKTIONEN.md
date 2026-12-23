@@ -3,6 +3,26 @@
 Neueste zuerst. Ältere Abschnitte beschreiben den Stand der Version, in der etwas dazukam; vieles wurde danach verbessert.
 Eine kurze Übersicht steht in der [README](../README.md).
 
+## TikTok (0.20.0)
+
+- **Eigene App** auf dem Startbildschirm: das Video im Vollbild, unten Start, Entdecken, Hochladen, Postfach und Profil, oben
+  „Folge ich“, „Für dich“ und die Suche.
+- **Bedienen:** hoch- oder runterwischen (oder Mausrad, Pfeiltasten) wechselt das Video, einmal tippen oder die Leertaste hält es
+  an, zweimal tippen gibt ein Herz. Herz, Kommentare, Merken und Teilen liegen rechts am Video.
+- **Anmelden:** unten auf „Profil“ tippen. Am schnellsten geht „QR-Code nutzen“ mit der TikTok-App auf dem echten Handy, das klappt
+  mit jedem Konto. Telefon, E-Mail und Nutzername gehen auch. Google, Facebook und Apple brauchen ein eigenes Fenster, das es im
+  Handy nicht gibt; diese Knöpfe sind ausgeblendet. Die Anmeldung läuft auf der Seite von TikTok, die Mod sieht und speichert kein
+  Passwort. Man bleibt angemeldet, auch nach einem Neustart.
+- **Ohne Konto** zeigt TikTok nach wenigen Sekunden sein Anmeldefenster.
+- **Schnell:** Die nächsten drei Videos werden im Voraus vorbereitet. Verlässt man die App, hält das Video an und geht beim
+  Zurückkommen an derselben Stelle weiter.
+- **Beim allerersten Mal** lädt die Mod einmalig Chromium (falls der Browser noch nie offen war) und einen kleinen Video-Umwandler
+  (rund 26 MB).
+
+Technik: `tiktok` zeigt die normale TikTok-Seite in eigenem Aufbau. Videos laufen durch `browser/VideoUmwandler`: Download, ffmpeg
+und Anzeige gleichzeitig statt nacheinander. Davon hat auch der Browser etwas: Videos starten dort früher, Spulen geht, und
+Seiten mit strengen Freigaben (wie TikTok) spielen ihre Videos ab.
+
 ## Apps aus anderen Mods (0.19.0)
 
 - **Addon-Apps:** Hängt sich eine andere Mod an die HandyMod, liegt ihre App von selbst auf dem Startbildschirm. Ohne die andere Mod

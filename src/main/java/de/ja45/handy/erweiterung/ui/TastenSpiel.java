@@ -34,6 +34,9 @@ public interface TastenSpiel extends Seite {
         if (handy == null || !handy.offen() || taste == GLFW.GLFW_KEY_ESCAPE || !(handy.aktuelle() instanceof TastenSpiel spiel)) {
             return false;
         }
+        if (spiel.textAktiv()) {
+            return false; // beim Schreiben gilt der normale Weg, dort zählt auch Festhalten (z. B. Löschen)
+        }
         if (GEHALTEN.contains(taste)) {
             return true;
         }

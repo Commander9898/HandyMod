@@ -66,6 +66,8 @@ redistributed to you under the same terms of the general Opus license dictated a
 
 ## ffmpeg (wird nur bei Bedarf heruntergeladen)
 
-Für das Umwandeln von H.264-Videos lädt die Browser-App beim ersten Bedarf ffmpeg (LGPL-Build, `ffmpeg-master-latest-*-lgpl`)
-von https://github.com/BtbN/FFmpeg-Builds herunter und prüft die SHA-256-Prüfsumme. ffmpeg ist nicht in der HandyMod-JAR
+Für das Umwandeln von H.264-Videos laden Browser und TikTok-App beim ersten Bedarf ffmpeg herunter. Unter Windows und Linux (x64) ist
+das FFmpeg 7.1.1 aus den JavaCPP Presets von Bytedeco (LGPL-Variante, `org.bytedeco:ffmpeg:7.1.1-1.5.12` aus Maven Central, feste
+SHA-256-Prüfsumme, Quelltext: https://github.com/bytedeco/javacpp-presets). Geht das nicht, ist es der LGPL-Build
+`ffmpeg-master-latest-*-lgpl` von https://github.com/BtbN/FFmpeg-Builds, ebenfalls mit Prüfung der SHA-256-Prüfsumme. ffmpeg ist nicht in der HandyMod-JAR
 enthalten. Lizenz: GNU LGPL 2.1 oder neuer, Quelltext: https://ffmpeg.org. Ein vorhandenes ffmpeg im PATH wird bevorzugt.

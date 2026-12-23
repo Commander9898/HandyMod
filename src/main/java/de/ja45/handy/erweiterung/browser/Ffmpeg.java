@@ -23,11 +23,19 @@ import java.util.zip.ZipInputStream;
 
 /**
  * Findet ffmpeg (für das Umwandeln von H.264-Videos, die das eingebaute Chromium nicht abspielen kann) oder lädt es
- * beim ersten Bedarf herunter: Windows und Linux von den FFmpeg-Builds auf GitHub (LGPL-Variante, Prüfsumme wird
- * geprüft), macOS nur ein vorhandenes ffmpeg (z. B. über Homebrew).
+ * beim ersten Bedarf herunter: Windows und Linux zuerst das kleine Paket von Bytedeco aus Maven Central (rund 26 MB, feste
+ * Version und Prüfsumme), sonst die großen FFmpeg-Builds auf GitHub. Beides sind LGPL-Varianten. macOS nur ein
+ * vorhandenes ffmpeg (z. B. über Homebrew).
  */
 public final class Ffmpeg {
     private static final String QUELLE = "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/";
+
+    private static final String KLEIN = "org/bytedeco/ffmpeg/7.1.1-1.5.12/";
+    private static final List<String> KLEIN_SERVER = List.of("https://repo1.maven.org/maven2/", "https://maven-central.storage-download.googleapis.com/maven2/");
+
+    /** Ein Paket mit fester Version: Dateiname und erwartete Prüfsumme. */
+    record Paket(String name, String sha256) {
+    }
 
     public enum Stand { UNBEKANNT, SUCHT, LAEDT, BEREIT, FEHLT }
 
@@ -165,7 +173,108 @@ public final class Ffmpeg {
         return null;
     }
 
+    /** Das kleine Paket für dieses System, oder null. */
+    static Paket kleinesPaket(String os, String arch) {
+        String o = os.toLowerCase(Locale.ROOT);
+        String a = arch.toLowerCase(Locale.ROOT);
+        if (!a.equals("amd64") && !a.equals("x86_64")) {
+            return null;
+        }
+        if (o.contains("win")) {
+            return new Paket("ffmpeg-7.1.1-1.5.12-windows-x86_64.jar", "6a393c77e158d2d32aff3f985c4a8d2e7650cea7cc425cce703f90b3b3cf6cd5");
+        }
+        if (o.contains("linux")) {
+            return new Paket("ffmpeg-7.1.1-1.5.12-linux-x86_64.jar", "cd1a18c46127f983d7cf14a41e6161c73bcafb1b985e350d06e73213ed6854fa");
+        }
+        return null;
+    }
+
     private static Path herunterladen() throws Exception {
+        Paket klein = kleinesPaket(System.getProperty("os.name"), System.getProperty("os.arch"));
+        if (klein != null && ordner != null) {
+            for (String server : KLEIN_SERVER) {
+                try {
+                    return kleinesHolen(server + KLEIN + klein.name(), klein);
+                } catch (IOException e) {
+                    HandyErweiterung.LOG.warn("[HandyErweiterung] Kleines ffmpeg-Paket nicht von {}: {}", server, e.toString());
+                }
+            }
+        }
+        return grossesHolen();
+    }
+
+    static Path kleinesHolen(String url, Paket klein) throws IOException, InterruptedException {
+        stand = Stand.LAEDT;
+        meldung = "Lade Video-Umwandler herunter";
+        Path ziel = ordner.resolve("ffmpeg");
+        Files.createDirectories(ziel);
+        Path paket = ziel.resolve(klein.name() + ".teil");
+        try {
+            HttpClient http = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NORMAL).connectTimeout(Duration.ofSeconds(15)).build();
+            HttpResponse<InputStream> antwort = http.send(HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofMinutes(5)).build(),
+                    HttpResponse.BodyHandlers.ofInputStream());
+            if (antwort.statusCode() != 200) {
+                antwort.body().close();
+                throw new IOException("HTTP " + antwort.statusCode());
+            }
+            if (!speichern(antwort, paket).equals(klein.sha256())) {
+                throw new IOException("Prüfsumme stimmt nicht – Download verworfen.");
+            }
+            prozent = -1;
+            meldung = "Entpacke Video-Umwandler";
+            Path fertig = null;
+            try (ZipInputStream zip = new ZipInputStream(Files.newInputStream(paket))) {
+                ZipEntry e;
+                while ((e = zip.getNextEntry()) != null) {
+                    String n = e.getName().substring(e.getName().lastIndexOf('/') + 1);
+                    boolean programm = n.equals("ffmpeg") || n.equals("ffmpeg.exe");
+                    boolean bibliothek = n.matches("(av|sw)[a-z]+-\\d+\\.dll|lib(av|sw|va|drm)[a-z-]*\\.so(\\.\\d+)*");
+                    if (e.isDirectory() || !programm && !bibliothek) {
+                        continue;
+                    }
+                    Path p = ziel.resolve(n);
+                    Files.copy(zip, p, StandardCopyOption.REPLACE_EXISTING);
+                    if (programm) {
+                        p.toFile().setExecutable(true);
+                        fertig = p;
+                    }
+                }
+            }
+            if (fertig == null || !funktioniert(fertig)) {
+                throw new IOException("ffmpeg aus dem kleinen Paket startet nicht.");
+            }
+            return fertig;
+        } finally {
+            Files.deleteIfExists(paket);
+        }
+    }
+
+    /** Speichert eine Antwort, meldet den Fortschritt und liefert die SHA-256-Prüfsumme. */
+    private static String speichern(HttpResponse<InputStream> antwort, Path ziel) throws IOException {
+        long gesamt = antwort.headers().firstValueAsLong("content-length").orElse(-1);
+        MessageDigest md;
+        try {
+            md = MessageDigest.getInstance("SHA-256");
+        } catch (java.security.NoSuchAlgorithmException e) {
+            throw new IOException(e);
+        }
+        try (InputStream ein = antwort.body(); var aus = Files.newOutputStream(ziel)) {
+            byte[] puffer = new byte[1 << 16];
+            long gelesen = 0;
+            int n;
+            while ((n = ein.read(puffer)) > 0) {
+                aus.write(puffer, 0, n);
+                md.update(puffer, 0, n);
+                gelesen += n;
+                if (gesamt > 0) {
+                    prozent = 100f * gelesen / gesamt;
+                }
+            }
+        }
+        return HexFormat.of().formatHex(md.digest());
+    }
+
+    private static Path grossesHolen() throws Exception {
         String name = paketName(System.getProperty("os.name"), System.getProperty("os.arch"));
         if (name == null) {
             throw new IOException("Für macOS bitte ffmpeg installieren (Terminal: brew install ffmpeg), dann den Browser neu öffnen.");
@@ -197,22 +306,7 @@ public final class Ffmpeg {
         if (antwort.statusCode() != 200) {
             throw new IOException("Download fehlgeschlagen (HTTP " + antwort.statusCode() + ").");
         }
-        long gesamt = antwort.headers().firstValueAsLong("content-length").orElse(-1);
-        MessageDigest md = MessageDigest.getInstance("SHA-256");
-        try (InputStream ein = antwort.body(); var aus = Files.newOutputStream(paket)) {
-            byte[] puffer = new byte[1 << 16];
-            long gelesen = 0;
-            int n;
-            while ((n = ein.read(puffer)) > 0) {
-                aus.write(puffer, 0, n);
-                md.update(puffer, 0, n);
-                gelesen += n;
-                if (gesamt > 0) {
-                    prozent = 100f * gelesen / gesamt;
-                }
-            }
-        }
-        String ist = HexFormat.of().formatHex(md.digest());
+        String ist = speichern(antwort, paket);
         if (!ist.equals(erwartet)) {
             Files.deleteIfExists(paket);
             throw new IOException("Prüfsumme von ffmpeg stimmt nicht – Download verworfen.");

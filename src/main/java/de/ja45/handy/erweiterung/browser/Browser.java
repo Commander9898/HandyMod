@@ -389,9 +389,24 @@ public final class Browser {
         }
     }
 
+    // ------------------------------------------------------------------ weitere Tabs (für Apps, die eine Webseite zeigen)
+
+    /** Öffnet einen eigenen Tab, unabhängig vom Browser. {@code null}, solange Chromium nicht bereit ist. */
+    public static Tab tabErzeugen(String url, int breite, int hoehe) {
+        return bereit() && Mcef.erzeugen(url, breite, hoehe) instanceof Tab t ? t : null;
+    }
+
+    public static void tabGroesse(Tab t, int breite, int hoehe) {
+        Mcef.groesse(t, breite, hoehe);
+    }
+
+    public static void tabSchliessen(Tab t) {
+        Mcef.schliessen(t);
+    }
+
     /** Ein Chromium-Tab mit seiner aktuellen Pixelgröße. */
-    static final class Tab {
-        final net.dimaskama.mcef.api.MCEFBrowser browser;
+    public static final class Tab {
+        public final net.dimaskama.mcef.api.MCEFBrowser browser;
         int breite;
         int hoehe;
         String titel = "";
@@ -400,6 +415,19 @@ public final class Browser {
             this.browser = browser;
             this.breite = breite;
             this.hoehe = hoehe;
+        }
+
+        public int breite() {
+            return breite;
+        }
+
+        public int hoehe() {
+            return hoehe;
+        }
+
+        /** Ist der Prozess dieser Seite abgestürzt? Dann hilft nur ein neuer Tab. */
+        public boolean abgestuerzt() {
+            return VideoUmwandler.ABGESTUERZT.contains(browser.getCefBrowser().getIdentifier());
         }
     }
 }

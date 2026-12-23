@@ -1,13 +1,38 @@
 # Testbericht
 
-Drei Testebenen, alle grün (Stand 0.19.0):
+Drei Testebenen, alle grün (Stand 0.20.0):
 
-- **205 JUnit-Tests** der Mod (`./gradlew test`, einer davon übersprungen), darunter nachgestelltes gutes und schlechtes Internet für Anrufe.
-- **61 Tests des Messenger-Servers** (`./gradlew -p relay test`).
-- **362 Prüfungen im echten Minecraft-Client** (`./gradlew runClientGameTest`, mit Relay und Browser) in einer Testwelt, mit Screenshots. Ergebnis in
+- **228 JUnit-Tests** der Mod (`./gradlew test`, einer davon übersprungen), darunter nachgestelltes gutes und schlechtes Internet für Anrufe.
+- **63 Tests des Messenger-Servers** (`./gradlew -p relay test`).
+- **390 Prüfungen im echten Minecraft-Client** (`./gradlew runClientGameTest`, mit Relay und Browser) in einer Testwelt, mit Screenshots. Ergebnis in
   `kompiliert/ingame-testergebnis.txt`.
 
 Dazu kommen **59 Prüfungen mit einem Test-Addon** (`HANDY_NUR_ADDONS=1`, eigener Durchlauf).
+
+## TikTok und schnelle Videos (0.20.0)
+
+Zum Bedienen dient eine nachgebaute TikTok-Seite mit echten H.264-Videos (`src/gametest/resources/tiktok-nachbau`), weil TikTok
+Gäste nach wenigen Sekunden sperrt. Das echte TikTok wurde ohne Konto angesehen (`HANDY_TIKTOK_ECHT=1`).
+
+| Prüfung | Wo | Ergebnis |
+|---|---|---|
+| App liegt nach dem Update von selbst auf dem Handy, das Video füllt den Schirm | In-Game `tiktok_01` | ✅ |
+| Wischen vor und zurück, Tippen, Doppeltipp, Pfeiltasten, Leertaste | In-Game `tiktok_02`–`03` | ✅ |
+| Pause beim Verlassen der App, weiter beim Zurückkommen | In-Game | ✅ |
+| Anmeldeseite: E-Mail eintippen, Puzzle ziehen, Knöpfe ohne Funktion sind ausgeblendet | In-Game `tiktok_04`–`05` | ✅ |
+| Echtes TikTok: Video spielt mit Ton im Handyformat, Anmeldefenster erscheint | In-Game `tiktok_echt_*` | ✅ |
+| Spulen vor und zurück, auch während der Umwandlung; Schleife; Weiterlaufen nach langer Pause | von Hand im Prüfstand | ✅ |
+| Download: weiter nach vielen Abbrüchen und bei überlastetem Server, Cookies nie an fremde Server | JUnit `QuelleTest` | ✅ |
+| Kopf der MP4-Datei, Videolisten, feste Größe mit leerem Block am Ende | JUnit `Mp4KopfTest`, `VideoListeTest`, `VideoUmwandlerTest` | ✅ |
+| Kleines ffmpeg-Paket laden, prüfen, entpacken und starten | von Hand, Linux | ✅ |
+| Dasselbe Paket unter Windows starten | – | nicht ausführbar; startet es nicht, lädt die Mod das bisherige große Paket |
+| Mit echtem Konto: Feed, Liken, Kommentieren, Hochladen | – | nicht geprüft, dafür braucht es ein Konto |
+
+Gemessen auf einem langsamen Rechner mit 2 Kernen (Nachbau): erstes Video nach 1,7 bis 4,9 s, jedes weitere beim Wischen nach 1 bis 13 ms.
+
+Der alte Fehler im Browser hatte drei Ursachen: Die Mod gab Videos pauschal für alle Seiten frei, was TikToks Player ablehnt. Ein Video
+wurde erst ganz geladen, dann umgewandelt und erst danach gezeigt. Und Teilabrufe, die Chromium zum Spulen und Weiterladen braucht,
+brachen immer ab.
 
 ## Apps aus anderen Mods (0.19.0)
 

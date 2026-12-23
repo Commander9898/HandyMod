@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html><head><title>Nachbau</title><style>
+body{margin:0;background:#000;color:#fff;font:15px sans-serif}
+.a-DivSideNavPlaceholderContainer{position:fixed;left:0;top:0;width:72px;height:100vh;background:#333}
+main{margin-left:72px;width:420px}
+#column-list-container{position:relative;overflow:hidden;width:404px;height:100vh}
+article{position:absolute;left:0;width:380px;height:90vh;transition:transform .2s}
+section{position:relative;height:100%}video{background:#222}
+[data-e2e="anchoring-chrome-host"]{position:absolute;left:72px;top:0;width:380px;height:100vh;pointer-events:none}
+[data-e2e="like-icon"]{position:absolute;right:10px;bottom:220px;width:44px;height:44px;border-radius:22px;background:#0008;pointer-events:auto}
+[data-e2e="anchoring-player-column"]{position:relative}
+</style></head><body>
+<script id="__UNIVERSAL_DATA_FOR_REHYDRATION__" type="application/json">{"itemList":[__LISTE__]}</script>
+<div id="app">
+<div class="a-DivSideNavPlaceholderContainer"><a data-e2e="nav-foryou" href="/foryou">F</a><a data-e2e="nav-profile" href="/login">P</a><button data-e2e="top-login-button">Anmelden</button></div>
+<main id="main-content-homepage_hot"><div data-e2e="anchoring-player-column"><div id="column-list-container"></div>
+<div data-e2e="anchoring-chrome-host"><div data-e2e="like-icon"><button aria-pressed="false" style="width:44px;height:44px;background:none;border:0;color:#fff">♥</button></div></div>
+<div data-e2e="anchoring-scroll-controls"><button data-e2e="feed-navigation-prev">↑</button><button data-e2e="feed-navigation-next">↓</button></div>
+</div></main></div>
+<script>
+function melde(t){fetch('/melde?'+encodeURIComponent(t));}
+var i=0,seit=performance.now(),liste=document.getElementById('column-list-container'),teile=[];
+for(var n=0;n<5;n++){var a=document.createElement('article');a.setAttribute('data-e2e','recommend-list-item-container');
+ a.innerHTML='<section data-e2e="feed-video"><video loop playsinline crossorigin="use-credentials"></video></section>';liste.appendChild(a);teile.push(a);}
+function v(n){return teile[n]&&teile[n].querySelector('video');}
+// wie TikTok: Das sichtbare Video und das nächste werden geladen
+function lade(n){var e=v(n);if(e&&!e.src)e.src='http://localhost:__PORT__/video/tos/t/b/v'+n+'.mp4?a='+Date.now();}
+function zeige(n){if(n<0||n>4)return;if(v(i))v(i).pause();i=n;seit=performance.now();teile.forEach(function(a,k){a.style.transform='translateY('+(k-i)*100+'vh)'});
+ lade(i);v(i).play().catch(function(e){melde('fehler='+e)});setTimeout(function(){lade(i+1)},300);}
+document.addEventListener('playing',function(e){if(e.target===v(i)&&seit){melde('spielt='+i+' nach '+Math.round(performance.now()-seit)+' ms, Länge '+e.target.duration.toFixed(1)+' s');seit=0;}},true);
+document.addEventListener('error',function(e){if(e.target.error)melde('fehler='+e.target.error.code+' '+e.target.error.message)},true);
+liste.addEventListener('click',function(){var e=v(i);if(e.paused){e.play();melde('weiter');}else{e.pause();melde('pause');}});
+document.addEventListener('pause',function(e){if(e.target===v(i)&&!seit)melde('pause');},true);
+document.addEventListener('play',function(e){if(e.target===v(i)&&!seit)melde('weiter');},true);
+document.querySelector('[data-e2e=feed-navigation-next]').onclick=function(){zeige(i+1)};
+document.querySelector('[data-e2e=feed-navigation-prev]').onclick=function(){zeige(i-1)};
+document.querySelector('[data-e2e=like-icon] button').onclick=function(){var an=this.getAttribute('aria-pressed')!=='true';this.setAttribute('aria-pressed',an);this.style.color=an?'#f36':'#fff';melde('herz='+an);};
+setTimeout(function(){var r=v(0).getBoundingClientRect(),l=document.querySelector('.a-DivSideNavPlaceholderContainer').getBoundingClientRect();melde('aussehen= b='+Math.round(r.width)+' h='+Math.round(r.height)+' leiste='+Math.round(l.width));},1500);
+zeige(0);
+</script></body></html>

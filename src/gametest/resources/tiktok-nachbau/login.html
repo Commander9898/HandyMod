@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html><head><title>Anmelden</title><style>
+body{margin:0;background:#121212;color:#fff;font:16px sans-serif}h2{margin:0;padding-top:70px;text-align:center}
+input{position:absolute;left:30px;top:190px;width:320px;height:36px;font-size:18px}
+#captcha-kasten{position:absolute;left:20px;top:380px;width:350px;height:50px;background:#333;border-radius:25px}
+#griff{position:absolute;left:0;top:0;width:60px;height:50px;border-radius:25px;background:#fe2c55}
+[data-e2e="channel-item"]{position:absolute;top:260px;left:30px;width:320px;padding:12px;background:#333}
+</style></head><body><div id="app"><h2>Anmelden</h2><button data-e2e="top-login-button" style="display:none"></button>
+<input id="f" placeholder="E-Mail"><div data-e2e="channel-item" id="tot">Weiter mit Google</div>
+<div id="captcha-kasten"><div id="griff"></div></div></div>
+<script>
+function melde(t){fetch('/melde?'+encodeURIComponent(t));}
+melde('seite='+location.pathname);
+document.getElementById('f').oninput=function(){melde('text='+this.value)};
+var g=document.getElementById('griff'),ab=null;
+g.onmousedown=function(e){ab=e.clientX;e.preventDefault()};
+document.onmousemove=function(e){if(ab!==null&&e.buttons===1)g.style.left=Math.max(0,e.clientX-ab)+'px'};
+document.onmouseup=function(){if(ab!==null){ab=null;melde('puzzle='+parseInt(g.style.left||0));}};
+setTimeout(function(){melde('tot='+getComputedStyle(document.getElementById('tot')).display)},1200);
+</script></body></html>

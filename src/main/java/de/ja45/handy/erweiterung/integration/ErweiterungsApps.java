@@ -96,6 +96,15 @@ public final class ErweiterungsApps {
                 de.ja45.handy.erweiterung.pixelgram.Pixelgram.SYMBOL, HandyErweiterung.version(), "2,6 MB", "Freunde", 1800,
                 () -> oeffnen(de.ja45.handy.erweiterung.pixelgram.Pixelgram.APP_ID)),
                 de.ja45.handy.erweiterung.pixelgram.PixelgramSeite::new);
+        app(new de.ja45.handy.erweiterung.appstore.NeueApp(de.ja45.handy.erweiterung.tiktok.TikTok.APP_ID, "TikTok", "TikTok mit deinem eigenen Konto",
+                "TikTok im Handyformat: Videos im Vollbild, wischen zum nächsten, Doppeltipp für ein Herz, Kommentare, Suche, Postfach "
+                        + "und Profil. Du meldest dich auf TikToks eigener Seite an, am schnellsten per QR-Code mit der TikTok-App. Die "
+                        + "HandyMod sieht dein Passwort nicht. Die nächsten Videos werden schon vorbereitet, damit sie sofort laufen. Beim "
+                        + "ersten Öffnen lädt die App einmalig Chromium herunter (einige hundert MB). Nicht auf Android. Inoffiziell, "
+                        + "nicht von TikTok.",
+                de.ja45.handy.erweiterung.tiktok.TikTok.SYMBOL, HandyErweiterung.version(), "0,3 MB", "Freunde", 1500,
+                () -> oeffnen(de.ja45.handy.erweiterung.tiktok.TikTok.APP_ID)),
+                de.ja45.handy.erweiterung.tiktok.TikTokSeite::new);
         app(new EinfacheApp("musik", "Musik", "Alle Schallplatten-Lieder, nur für dich",
                 "Spielt die Lieder aller Minecraft-Schallplatten ab – nur auf deinem Client, mit Pause, Weiter, Zufall und "
                         + "Wiederholen. Lautstärke über den Regler „Plattenspieler“. Die Hintergrundmusik macht solange Pause.",

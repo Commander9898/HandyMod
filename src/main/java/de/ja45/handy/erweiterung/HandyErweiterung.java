@@ -98,6 +98,7 @@ public final class HandyErweiterung implements ClientModInitializer {
             de.ja45.handy.erweiterung.visuals.VisualsStart.tick();
             de.ja45.handy.erweiterung.werkzeuge.fuchs.FuchsZaehler.tick();
             de.ja45.handy.erweiterung.browser.Browser.tick();
+            de.ja45.handy.erweiterung.tiktok.TikTok.tick();
             de.ja45.handy.erweiterung.update.AutoUpdate.tick();
             de.ja45.handy.erweiterung.update.Neuigkeiten.tick();
             de.ja45.handy.erweiterung.werkzeuge.karte.ZielAnzeige.tick();

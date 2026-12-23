@@ -16,6 +16,11 @@ public final class Neuigkeiten {
 
     /** Neueste zuerst. */
     public static final List<Ausgabe> ALLE = List.of(
+            new Ausgabe("0.20.0", "TikTok", List.of(
+                    new Punkt("app_tiktok", "TikTok als App", "Liegt schon auf deinem Startbildschirm. Hochwischen zeigt das nächste Video, zweimal tippen gibt ein Herz."),
+                    new Punkt("app_tiktok", "Mit deinem Konto", "Unten auf „Profil“ tippen. Am schnellsten: den QR-Code mit der TikTok-App auf deinem echten Handy scannen."),
+                    new Punkt("app_tiktok", "Videos sind sofort da", "Die nächsten Videos laden schon, während du noch schaust."),
+                    new Punkt("app_browser", "Videos im Browser", "Sie starten viel früher, Spulen geht, und TikTok zeigt dort keine Fehler mehr."))),
             new Ausgabe("0.19.0", "Apps aus anderen Mods", List.of(
                     new Punkt("app_appstore", "Addons", "Andere Mods können jetzt eigene Apps aufs Handy bringen. Sie erscheinen von selbst, sobald die Mod installiert ist."),
                     new Punkt("app_einstellungen", "Module steuern", "In einer Addon-App schaltest du Module an und aus und änderst alle Einstellungen."),
