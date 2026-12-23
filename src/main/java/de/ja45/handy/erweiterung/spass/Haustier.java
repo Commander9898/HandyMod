@@ -165,8 +165,7 @@ public final class Haustier implements Seite {
     }
 
     private static void balken(Zeichner z, int x, int y, int b, String titel, double wert, int farbe) {
-        z.text(titel, x + 2, y, Farben.TEXT);
-        z.textRechts(Math.round(wert) + " %", x + b, y, Farben.TEXT_GRAU);
+        Bausteine.linksRechts(z, titel, x + 2, Math.round(wert) + " %", x + b, y, Farben.TEXT, Farben.TEXT_GRAU);
         Bausteine.fortschritt(z, x, y + 11, b, 5, (float) (wert / 100), wert < 20 ? Farben.ROT : farbe);
     }
 

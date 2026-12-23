@@ -105,11 +105,11 @@ public final class WetterSeite implements Seite {
         y = zeile(z, x, y, b, "Wetter", wetter, oberwelt ? wetterFarbe : Farben.TEXT_GRAU);
         if (oberwelt) {
             String wechsel = (zeit.nacht() ? "Tag in " : "Nacht in ") + SpielZeit.dauer(zeit.ticksBisWechsel());
-            y = zeile(z, x, y, b, zeit.nacht() ? "Sonnenaufgang" : "Sonnenuntergang", wechsel.substring(wechsel.indexOf(" in ") + 4), Farben.TEXT);
+            y = zeile(z, x, y, b, zeit.nacht() ? "Sonnenaufgang|Aufgang" : "Sonnenuntergang|Untergang", wechsel.substring(wechsel.indexOf(" in ") + 4), Farben.TEXT);
             boolean bett = zeit.schlafenMoeglich(gewitter);
             y = zeile(z, x, y, b, "Schlafen", bett ? "möglich" : "noch nicht", bett ? Farben.GRUEN : Farben.TEXT_GRAU);
             boolean monster = zeit.monsterImFreien(regen);
-            y = zeile(z, x, y, b, "Monster im Freien", monster ? "ja – Vorsicht" : "kaum", monster ? Farben.ROT : Farben.GRUEN);
+            y = zeile(z, x, y, b, "Monster im Freien|Monster", monster ? "ja – Vorsicht" : "kaum", monster ? Farben.ROT : Farben.GRUEN);
             y = zeile(z, x, y, b, "Mondphase", zeit.mondphaseName(), Farben.TEXT);
         } else {
             y = Bausteine.absatz(z, Navigation.NETHER.equals(dim) ? "Im Nether gibt es weder Tag noch Wetter. Betten explodieren hier!"
@@ -117,7 +117,7 @@ public final class WetterSeite implements Seite {
             y += 4;
         }
         LocalTime echt = LocalTime.now();
-        y = zeile(z, x, y, b, "Echte Uhrzeit", String.format("%d:%02d", echt.getHour(), echt.getMinute()), Farben.TEXT_GRAU);
+        y = zeile(z, x, y, b, "Echte Uhrzeit|Echtzeit", String.format("%d:%02d", echt.getHour(), echt.getMinute()), Farben.TEXT_GRAU);
         y = Bausteine.absatz(z, "Ein Minecraft-Tag dauert 20 Minuten. Die Wetterdauer schickt der Server nicht mit – "
                 + "deshalb gibt es keine Vorhersage.", x + 4, y + 4, b - 8, Farben.mitAlpha(Farben.TEXT_GRAU, 0xB0));
         scroll.beenden(z, y + 6);
@@ -125,8 +125,7 @@ public final class WetterSeite implements Seite {
 
     private static int zeile(Zeichner z, int x, int y, int b, String links, String rechts, int farbe) {
         Bausteine.karte(z, x, y, b, 18);
-        z.text(links, x + 8, y + 5, Farben.TEXT);
-        z.textRechts(rechts, x + b - 8, y + 5, farbe);
+        Bausteine.linksRechts(z, links, x + 8, rechts, x + b - 8, y + 5, Farben.TEXT, farbe);
         return y + 21;
     }
 

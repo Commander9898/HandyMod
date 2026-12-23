@@ -84,6 +84,14 @@ public final class ErweiterungClientTest implements FabricClientGameTest {
             }
         });
         Path ordner = FabricLoader.getInstance().getConfigDir().resolve("handymod-erweiterung");
+        if (System.getenv("HANDY_FLACH") != null) {
+            // Nur zum Durchsehen der Bilder: Handy immer gerade und ohne Hand (die Hand-Prüfungen schlagen dann fehl).
+            net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(mc -> {
+                if (de.ja45.handy.erweiterung.hand.HandHalter.an()) {
+                    de.ja45.handy.erweiterung.hand.HandHalter.setzen(false);
+                }
+            });
+        }
 
         // Kleines Fenster und kleine Sichtweite beim Laden: auf Rechnern ohne Grafikkarte (Software-Rendering)
         // braucht sonst das Zeichnen so viel CPU, dass die Welt nicht rechtzeitig fertig wird.

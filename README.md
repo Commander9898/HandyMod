@@ -31,6 +31,11 @@ App „Einstellungen“ ändern.
 
 Alle Funktionen mit Einzelheiten: **[docs/FUNKTIONEN.md](docs/FUNKTIONEN.md)**. `vorschau.html` zeigt einen Teil der Apps im Browser.
 
+## Neu in 0.20.1
+
+- **Feinschliff an der Darstellung:** Arm und Handy verdecken den Chat nicht mehr, kleine Schrift ist scharf, nichts läuft mehr über
+  Widgets und Knöpfe, und der Ziel-Pfeil weicht zwei Bossleisten aus.
+
 ## Neu in 0.20.0
 
 - **TikTok als eigene App:** mit deinem Konto anmelden, wischen, liken, kommentieren, suchen, Profil und Postfach.

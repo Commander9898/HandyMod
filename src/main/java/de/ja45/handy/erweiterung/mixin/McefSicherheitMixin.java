@@ -22,5 +22,7 @@ public abstract class McefSicherheitMixin {
         builder.addJcefArgs(gefiltert);
         // Sprache von Chromium (Fehlerseiten, Accept-Language) wie in Minecraft eingestellt
         builder.addJcefArgs("--lang=" + de.ja45.handy.erweiterung.browser.Browser.sprache());
+        // Wie am Handy keine Desktop-Bildlaufleisten (vorher stand rechts auf jeder langen Seite ein weißer Balken)
+        builder.addJcefArgs("--hide-scrollbars");
     }
 }

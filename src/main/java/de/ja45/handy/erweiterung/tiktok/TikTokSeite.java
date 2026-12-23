@@ -1,5 +1,6 @@
 package de.ja45.handy.erweiterung.tiktok;
 
+import de.ja45.handy.erweiterung.ui.Bausteine;
 import de.ja45.handy.erweiterung.browser.Browser;
 import de.ja45.handy.erweiterung.browser.BrowserSeite;
 import de.ja45.handy.erweiterung.browser.TabFlaeche;
@@ -137,9 +138,11 @@ public final class TikTokSeite implements TastenSpiel {
 
     private static void anmeldeHinweis(Zeichner z, int unten) {
         z.g.nextStratum();
-        z.rechteck(z.x, unten - 24, z.b, 24, 0xF0202024);
-        z.textKleinMitte("Am schnellsten: „QR-Code nutzen“ und mit der", z.x + z.b / 2, unten - 20, 0.72f, Farben.WEISS);
-        z.textKleinMitte("TikTok-App auf deinem Handy scannen.", z.x + z.b / 2, unten - 11, 0.72f, Farben.WEISS);
+        // umgebrochen statt fester Zeilen: bei scharfer kleiner Schrift lief die erste Zeile über den Rand
+        String t = "Am schnellsten: „QR-Code nutzen“ und mit der TikTok-App auf deinem Handy scannen.";
+        int h = 6 + 9 * Bausteine.kleinZeilen(z, t, z.b - 8, 0.72f);
+        z.rechteck(z.x, unten - h, z.b, h, 0xF0202024);
+        Bausteine.kleinAbsatzMitte(z, t, z.x + z.b / 2, unten - h + 4, z.b - 8, 9, 0.72f, Farben.WEISS);
     }
 
     private static void laden(Zeichner z, int bh, String text) {
@@ -377,7 +380,7 @@ public final class TikTokSeite implements TastenSpiel {
                 // Video, Anmeldung: der letzte Reiter bleibt markiert
             }
         }
-        String[][] r = {{"start", "Start"}, {"entdecken", "Entdecken"}, {"hochladen", ""}, {"postfach", "Postfach"}, {"profil", "Profil"}};
+        String[][] r = {{"start", "Start"}, {"entdecken", "Entdecken|Suche"}, {"hochladen", ""}, {"postfach", "Postfach|Post"}, {"profil", "Profil"}};
         int w = z.b / 5;
         for (int i = 0; i < 5; i++) {
             int x = z.x + i * w;
@@ -386,7 +389,7 @@ public final class TikTokSeite implements TastenSpiel {
             int f = an || z.ueber(x, y, w, 24) ? Farben.WEISS : 0xFF8E8E93;
             symbol(z, id, x + w / 2, y + 9, f, an);
             if (!r[i][1].isEmpty()) {
-                z.textKleinMitte(r[i][1], x + w / 2, y + 17, 0.6f, f);
+                Bausteine.kleinMitte(z, x + w / 2, y + 17, w - 2, 0.6f, f, r[i][1].split("\\|"));
             }
             z.klickbar(x, y, w, 25, () -> gehe(id));
         }

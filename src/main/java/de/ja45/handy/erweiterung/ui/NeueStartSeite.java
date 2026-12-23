@@ -211,10 +211,14 @@ public final class NeueStartSeite {
                 int wx = z.x + RAND - 4 + dx;
                 Widgets.zeichnen(z, wx, y0, z.b - 2 * RAND + 8, widgetH, aktiv && loeschenFrage == null, bearbeiten);
                 if (bearbeiten && aktiv) {
-                    z.kreis(wx + 2, y0 + 2, 6.5f, 0xFF000000);
-                    z.kreis(wx + 2, y0 + 2, 6f, 0xE08E8E93);
-                    z.rund(wx - 1.5f, y0 + 1.4f, 7, 1.4f, 0.6f, Farben.WEISS);
-                    z.klickbar(wx - 6, y0 - 6, 16, 16, () -> widgetsSetzen(false));
+                    // Minus etwas tiefer: an der Ecke lag es über „+ Seite“ und schnappte dessen Klicks weg.
+                    // Links neben dem Widget ist Platz, so bleibt die Beschriftung frei.
+                    float mx = wx - 0.5f;
+                    float my = y0 + 6.5f;
+                    z.kreis(mx, my, 6.5f, 0xFF000000);
+                    z.kreis(mx, my, 6f, 0xE08E8E93);
+                    z.rund(mx - 3.5f, my - 0.6f, 7, 1.4f, 0.6f, Farben.WEISS);
+                    z.klickbar(wx - 8, y0 + 1, 15, 13, () -> widgetsSetzen(false));
                 }
                 y0 += widgetPlatz;
             }

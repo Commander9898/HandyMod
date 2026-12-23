@@ -47,6 +47,7 @@ public final class HandyErweiterung implements ClientModInitializer {
         Bestwerte.initialisieren(ordner);
         de.ja45.handy.erweiterung.hand.HandHalter.initialisieren(ordner);
         de.ja45.handy.erweiterung.hand.HandyInHand.registrieren();
+        handyUnterDenChat();
         de.ja45.handy.erweiterung.werkzeuge.uhr.Uhr.initialisieren(ordner);
         de.ja45.handy.erweiterung.mitteilungen.Mitteilungen.initialisieren(ordner);
         de.ja45.handy.erweiterung.messenger.Relay.initialisieren(ordner);
@@ -142,5 +143,27 @@ public final class HandyErweiterung implements ClientModInitializer {
         de.ja45.handy.mod.HandyMod.zustand().beiBenachrichtigung(n -> net.minecraft.client.Minecraft.getInstance().execute(() ->
                 de.ja45.handy.erweiterung.mitteilungen.Mitteilungen.hinzufuegen("Nachrichten", "app_nachrichten", n.name(), n.vorschau(),
                         () -> de.ja45.handy.erweiterung.integration.HandyIntegration.oeffnen(new de.ja45.handy.mod.ui.seiten.ChatSeite(n.chat())))));
+    }
+
+    /**
+     * Die HandyMod hängt das Handy als letzte HUD-Ebene an, also über den Chat: Arm und Handy verdeckten Chat-Nachrichten
+     * („Hallo, ga…richt“). Wie ein Gegenstand in der Hand liegt es jetzt unter Chat, Spielerliste und Untertiteln.
+     */
+    private static void handyUnterDenChat() {
+        // Erst, wenn alle Mods geladen sind: Die Reihenfolge der Start-Einträge ist nicht fest.
+        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents.CLIENT_STARTED.register(mc -> {
+            var id = de.ja45.handy.mod.HandyMod.id("handy");
+            try {
+                net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry.removeElement(id);
+            } catch (IllegalArgumentException e) {
+                LOG.warn("[HandyErweiterung] Handy-Ebene nicht gefunden, bleibt über dem Chat");
+                return;
+            }
+            // Fabric merkt sich entfernte Namen, darum unter eigenem Namen neu einhängen
+            net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry.attachElementBefore(
+                    net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements.CHAT,
+                    net.minecraft.resources.Identifier.fromNamespaceAndPath("handymod_erweiterung", "handy"),
+                    (g, t) -> de.ja45.handy.mod.HandyMod.anzeige().zeichnenHud(g, t));
+        });
     }
 }

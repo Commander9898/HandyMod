@@ -95,7 +95,7 @@ public final class ZielAnzeige {
         String name = z.gekuerzt(w.name, 110);
         int b = 20 + z.font.width(name) + 6 + z.font.width(weit) + 7;
         int x = (g.guiWidth() - b) / 2;
-        int y = art == OBEN ? 24 : g.guiHeight() - 92; // oben: Platz für eine Bossleiste lassen
+        int y = art == OBEN ? obenY(g.guiHeight()) : g.guiHeight() - 92;
         z.rund(x, y, b, 15, 7.5f, 0xB0101418);
         int farbe = Navigation.FARBEN[Math.floorMod(w.farbe, Navigation.FARBEN.length)];
         if (pos != null) {
@@ -105,5 +105,31 @@ public final class ZielAnzeige {
         }
         z.text(name, x + 20, y + 4, 0xFFFFFFFF);
         z.text(weit, x + 26 + z.font.width(name), y + 4, 0xFFB0B8C4);
+    }
+
+    /**
+     * Oben unter den Bossleisten: Eine passt immer darüber. Bei zwei und mehr (Raid und Wither zugleich) lag der Pfeil
+     * sonst auf der zweiten Leiste. Minecraft zeichnet eine Leiste alle 19 Einheiten, höchstens bis zu einem Drittel.
+     */
+    static int obenY(int hoehe) {
+        int n = 0;
+        try {
+            var mc = net.minecraft.client.Minecraft.getInstance();
+            n = ((de.ja45.handy.erweiterung.mixin.BossleistenZugriff) mc.gui.getBossOverlay()).handyErweiterung$leisten().size();
+        } catch (RuntimeException e) {
+            // ohne Zugriff wie bisher
+        }
+        return obenY(hoehe, n);
+    }
+
+    static int obenY(int hoehe, int leisten) {
+        if (leisten <= 1) {
+            return 24;
+        }
+        int sichtbar = 0;
+        for (int y = 12; sichtbar < leisten && y < hoehe / 3; y += 19) {
+            sichtbar++;
+        }
+        return 5 + 19 * sichtbar;
     }
 }

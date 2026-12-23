@@ -16,6 +16,11 @@ public final class Neuigkeiten {
 
     /** Neueste zuerst. */
     public static final List<Ausgabe> ALLE = List.of(
+            new Ausgabe("0.20.1", "Feinschliff", List.of(
+                    new Punkt("app_einstellungen", "Schärfere kleine Schrift", "Kleine Beschriftungen verlieren bei kleiner GUI-Größe keine Buchstabenteile mehr."),
+                    new Punkt("app_messenger", "Chat bleibt lesbar", "Arm und Handy verdecken keine Chat-Nachrichten mehr."),
+                    new Punkt("app_uhr", "Widgets und Knöpfe", "Nichts läuft mehr über den Rand, und durch „Neu“ bei Block Blast geht kein Strich mehr."),
+                    new Punkt("app_karte", "Ziel-Pfeil", "Bei zwei Bossleisten rutscht er darunter, statt sie zu verdecken."))),
             new Ausgabe("0.20.0", "TikTok", List.of(
                     new Punkt("app_tiktok", "TikTok als App", "Liegt schon auf deinem Startbildschirm. Hochwischen zeigt das nächste Video, zweimal tippen gibt ein Herz."),
                     new Punkt("app_tiktok", "Mit deinem Konto", "Unten auf „Profil“ tippen. Am schnellsten: den QR-Code mit der TikTok-App auf deinem echten Handy scannen."),

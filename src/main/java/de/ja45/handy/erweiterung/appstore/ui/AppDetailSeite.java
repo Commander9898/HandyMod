@@ -68,7 +68,10 @@ public final class AppDetailSeite implements Seite {
 
         // Infos
         String statusText = status == AppStatus.INSTALLIERT ? "Installiert" : status == AppStatus.WIRD_GELADEN ? "Lädt" : "Verfügbar";
-        if (b >= 150) {
+        int spaltenPlatz = b / 3 - 4;
+        boolean dreiSpalten = b >= 150 && z.font.width(statusText) <= spaltenPlatz && z.font.width(app.version()) <= spaltenPlatz
+                && z.font.width(app.groesse()) <= spaltenPlatz; // sonst stand dort „Installie…“
+        if (dreiSpalten) {
             Bausteine.linie(z, x, y, b);
             y += 5;
             int spalte = b / 3;

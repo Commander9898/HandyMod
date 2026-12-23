@@ -1,5 +1,6 @@
 package de.ja45.handy.erweiterung.messenger;
 
+import de.ja45.handy.erweiterung.ui.Bausteine;
 import de.ja45.handy.erweiterung.integration.HandyIntegration;
 import de.ja45.handy.mod.ui.Farben;
 import de.ja45.handy.mod.ui.HandyAnzeige;
@@ -65,13 +66,14 @@ public final class AnrufSeite implements Seite {
             case VERBUNDEN -> {
                 boolean dazu = Anrufe.dazuschaltenMoeglich();
                 int sp = z.b / (dazu ? 8 : 4);
+                int kb = 2 * sp - 2; // Platz für die Beschriftung zwischen den Knöpfen
                 knopf(z, z.x + sp, by, Anrufe.stumm() ? 0xFFFFFFFF : 0x50FFFFFF, Anrufe.stumm() ? "Stumm an" : "Stumm",
-                        Anrufe::stummUmschalten);
+                        Anrufe::stummUmschalten, kb);
                 if (dazu) {
-                    knopf(z, z.x + 3 * sp, by, 0x50FFFFFF, "Kamera", Anrufe::kameraUmschalten);
-                    knopf(z, z.x + 5 * sp, by, 0x50FFFFFF, "Teilen", () -> teilen.fragen(Anrufe.bildschirmHindernis()));
+                    knopf(z, z.x + 3 * sp, by, 0x50FFFFFF, "Kamera", Anrufe::kameraUmschalten, kb);
+                    knopf(z, z.x + 5 * sp, by, 0x50FFFFFF, "Teilen", () -> teilen.fragen(Anrufe.bildschirmHindernis()), kb);
                 }
-                knopf(z, z.x + z.b - sp, by, 0xFFFF3B30, "Auflegen", Anrufe::auflegen);
+                knopf(z, z.x + z.b - sp, by, 0xFFFF3B30, "Auflegen", Anrufe::auflegen, kb);
                 // Pegel
                 float pi = Anrufe.pegelIch();
                 z.rund(z.x + 20, by - 26, z.b - 40, 3, 1.5f, 0x40FFFFFF);
@@ -408,11 +410,28 @@ public final class AnrufSeite implements Seite {
             default -> de.ja45.handy.erweiterung.musik.Symbole.mikrofon(z, cx, y + 12, 13, f, text.equals("Stumm an"));
         }
         // „Kamera aus“ zeigt schon das durchgestrichene Symbol; der lange Text stieße an den Nachbarn
-        z.textKleinMitte(text.equals("Kamera aus") ? "Kamera" : text, cx, y + 28, 0.65f, 0xFFD0D6DE);
+        // fünf Knöpfe nebeneinander: Beschriftung passt in ihre Spalte (scharfe kleine Schrift ist etwas breiter)
+        String t = text.equals("Kamera aus") ? "Kamera" : text;
+        Bausteine.kleinMitte(z, cx, y + 28, (z.b - 8) / 5 - 2, 0.65f, 0xFFD0D6DE, t, kurz(t));
         z.klickbar(cx - 14, y - 2, 28, 28, aktion);
     }
 
+    /** Kurzform, wenn die Beschriftung nicht unter den Knopf passt. */
+    static String kurz(String text) {
+        return switch (text) {
+            case "Auflegen" -> "Ende";
+            case "Stumm an" -> "Stumm";
+            case "Annehmen" -> "Ran";
+            case "Ablehnen" -> "Nein";
+            default -> text;
+        };
+    }
+
     static void knopf(Zeichner z, int cx, int y, int farbe, String text, Runnable aktion) {
+        knopf(z, cx, y, farbe, text, aktion, z.b / 2 - 4);
+    }
+
+    static void knopf(Zeichner z, int cx, int y, int farbe, String text, Runnable aktion, int breite) {
         z.kreis(cx, y + 14, 15f, farbe);
         int textFarbe = farbe == 0xFFFFFFFF ? 0xFF000000 : Farben.WEISS;
         switch (text) {
@@ -425,7 +444,7 @@ public final class AnrufSeite implements Seite {
             }
             default -> de.ja45.handy.erweiterung.musik.Symbole.mikrofon(z, cx, y + 14, 16, textFarbe, text.equals("Stumm an"));
         }
-        z.textKleinMitte(text, cx, y + 33, 0.75f, 0xFFD0D6DE);
+        Bausteine.kleinMitte(z, cx, y + 33, breite, 0.75f, 0xFFD0D6DE, text, kurz(text));
         z.klickbar(cx - 16, y - 2, 32, 32, aktion);
     }
 

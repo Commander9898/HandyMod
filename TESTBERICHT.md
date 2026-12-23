@@ -1,13 +1,31 @@
 # Testbericht
 
-Drei Testebenen, alle grün (Stand 0.20.0):
+Drei Testebenen, alle grün (Stand 0.20.1):
 
-- **228 JUnit-Tests** der Mod (`./gradlew test`, einer davon übersprungen), darunter nachgestelltes gutes und schlechtes Internet für Anrufe.
+- **239 JUnit-Tests** der Mod (`./gradlew test`, einer davon übersprungen), darunter nachgestelltes gutes und schlechtes Internet für Anrufe.
 - **63 Tests des Messenger-Servers** (`./gradlew -p relay test`).
 - **390 Prüfungen im echten Minecraft-Client** (`./gradlew runClientGameTest`, mit Relay und Browser) in einer Testwelt, mit Screenshots. Ergebnis in
   `kompiliert/ingame-testergebnis.txt`.
 
 Dazu kommen **59 Prüfungen mit einem Test-Addon** (`HANDY_NUR_ADDONS=1`, eigener Durchlauf).
+
+## Darstellungsfehler (0.20.1)
+
+Alle Bilder des In-Game-Tests wurden einzeln durchgesehen, dazu ein Durchlauf mit geradem Handy ohne Hand (`HANDY_FLACH=1`,
+nur zum Ansehen: die Hand-Prüfungen schlagen dann absichtlich fehl). Gefunden und behoben:
+
+| Fehler | Ursache | Prüfung |
+|---|---|---|
+| Arm und Handy verdeckten Chat-Nachrichten | Das Handy war die letzte HUD-Ebene | In-Game `schmal_*`: Chat liegt über dem Arm |
+| Heller Strich quer durch halbdurchsichtige Pillen („Neu“ bei Block Blast) | Bei krummen Pixelgrößen überlappten sich die Zeilen runder Flächen | JUnit `RundeEckenTest`, In-Game `bb_01` |
+| Kleine Schrift verlor Pixelspalten („Wikiped a“, „linecraft“, „Visua.s“) | Schrift kleiner als ein Pixel pro Schrift-Pixel | JUnit `KleineSchriftTest`, In-Game Suche, Browser, Anruf |
+| „Echte Uhrzeit“ lief über das Uhr-Widget, „Spotify“ neben das Cover | Text ohne Kürzung | In-Game Startbildschirm |
+| „Sonnenuntergang“ lief in den Wert, ebenso lange Namen in Statistik, Haustier und Reglern | Beschriftung nicht auf den Platz neben dem Wert gekürzt | In-Game `wz_10` |
+| Minus zum Entfernen der Widgets lag über „+ Seite“ und fing dessen Tipps ab | Feste Position an der Ecke | In-Game `bearbeiten_01` |
+| App-Details zeigten „Installie…“ | Drei Spalten auch, wenn der Text nicht passt | In-Game `05_app_details` |
+| Weiße Bildlaufleiste rechts auf langen Webseiten | Desktop-Bildlaufleisten von Chromium | In-Game `browser_02` |
+| Ziel-Pfeil lag bei zwei Bossleisten auf der zweiten | Platz nur für eine Leiste | JUnit `ZielAnzeigeTest` |
+| Anmeldehinweis und Leiste in TikTok, Knöpfe im Anruf: Beschriftungen zu breit | Feste Zeilen und Breiten | In-Game `tiktok_04`, `anruf17_01` |
 
 ## TikTok und schnelle Videos (0.20.0)
 

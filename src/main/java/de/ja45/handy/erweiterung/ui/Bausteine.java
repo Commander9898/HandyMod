@@ -93,9 +93,11 @@ public final class Bausteine {
             z.text(text, x, y, farbe);
             return;
         }
+        float f = KleineSchrift.skala(skala, z.nativ());
+        text = KleineSchrift.passend(text, z.font.width(text), skala, f, z::gekuerzt);
         z.g.pose().pushMatrix();
         z.g.pose().translate(x, y);
-        z.g.pose().scale(skala, skala);
+        z.g.pose().scale(f, f);
         z.text(text, 0, 0, farbe);
         z.g.pose().popMatrix();
     }
@@ -122,6 +124,48 @@ public final class Bausteine {
             }
         }
         return z.gekuerzt(varianten[varianten.length - 1], breite);
+    }
+
+    /**
+     * Beschriftung links, Wert rechtsbündig bis {@code xRechts}. Der Wert bleibt ganz; die Beschriftung nimmt die erste
+     * passende Variante (mit „|“ getrennt) oder wird gekürzt – vorher liefen lange Beschriftungen in den Wert hinein.
+     */
+    public static void linksRechts(Zeichner z, String links, int x, String rechts, int xRechts, int y, int farbeLinks,
+            int farbeRechts) {
+        int platz = xRechts - x - z.font.width(rechts) - 6;
+        z.text(passend(z, platz, links.split("\\|")), x, y, farbeLinks);
+        z.textRechts(rechts, xRechts, y, farbeRechts);
+    }
+
+    /**
+     * Kleiner Text, mittig, in höchstens {@code breite} Einheiten: nimmt die erste Variante, die bei scharfer Schrift
+     * (siehe {@link KleineSchrift}) hineinpasst, sonst die letzte gekürzt.
+     */
+    public static void kleinMitte(Zeichner z, int mitteX, int y, int breite, float skala, int farbe, String... varianten) {
+        float f = KleineSchrift.skala(skala, z.nativ());
+        z.textKleinMitte(passend(z, (int) (breite / f), varianten), mitteX, y, f, farbe);
+    }
+
+    /** Wie viele Zeilen {@link #kleinAbsatzMitte} bräuchte. */
+    public static int kleinZeilen(Zeichner z, String text, int breite, float skala) {
+        float f = KleineSchrift.skala(skala, z.nativ());
+        return z.font.split(net.minecraft.network.chat.Component.literal(text), (int) (breite / f)).size();
+    }
+
+    /** Kleiner Absatz, mittig umgebrochen auf {@code breite} Einheiten. Liefert die Zahl der Zeilen. */
+    public static int kleinAbsatzMitte(Zeichner z, String text, int mitteX, int y, int breite, int zeilenHoehe, float skala,
+            int farbe) {
+        float f = KleineSchrift.skala(skala, z.nativ());
+        List<FormattedCharSequence> zeilen = z.font.split(net.minecraft.network.chat.Component.literal(text), (int) (breite / f));
+        for (int i = 0; i < zeilen.size(); i++) {
+            FormattedCharSequence s = zeilen.get(i);
+            z.g.pose().pushMatrix();
+            z.g.pose().translate(mitteX - z.font.width(s) * f / 2f, y + i * zeilenHoehe);
+            z.g.pose().scale(f, f);
+            z.g.drawString(z.font, s, 0, 0, farbe, false);
+            z.g.pose().popMatrix();
+        }
+        return zeilen.size();
     }
 
     public static void karte(Zeichner z, int x, int y, int b, int h) {

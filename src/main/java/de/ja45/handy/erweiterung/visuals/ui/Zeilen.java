@@ -80,8 +80,7 @@ public final class Zeilen {
     /** Regler: Name + Wert oben, ziehbare Leiste darunter (Höhe 2 Zeilen). */
     public static void regler(Zeichner z, Rollbereich r, int x, int y, int b, String schluessel, String name, double wert,
             double min, double max, String text, DoubleConsumer setzen) {
-        z.text(z.gekuerzt(name, b - 60), x + 8, y + 6, Farben.TEXT);
-        z.textRechts(text, x + b - 8, y + 6, Farben.TEXT_GRAU);
+        Bausteine.linksRechts(z, name, x + 8, text, x + b - 8, y + 6, Farben.TEXT, Farben.TEXT_GRAU);
         int lx = x + 10;
         int lb = b - 20;
         int ly = y + 26;

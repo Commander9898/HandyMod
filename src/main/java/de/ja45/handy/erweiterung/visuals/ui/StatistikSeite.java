@@ -31,8 +31,7 @@ public final class StatistikSeite implements Seite {
                 {"Sprünge", String.valueOf(s.spruenge)}};
         Zeilen.gruppe(z, x, y, b, zeilen.length);
         for (String[] r : zeilen) {
-            z.text(r[0], x + 8, y + 7, Farben.TEXT);
-            z.textRechts(r[1], x + b - 8, y + 7, Farben.TEXT_GRAU);
+            de.ja45.handy.erweiterung.ui.Bausteine.linksRechts(z, r[0], x + 8, r[1], x + b - 8, y + 7, Farben.TEXT, Farben.TEXT_GRAU);
             y += Zeilen.H;
         }
         y += 8;

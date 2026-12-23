@@ -57,7 +57,7 @@ final class Widgets {
             z.rund(x, y + i, w, Math.min(3, h - i) + 0.5f, 0f, Bausteine.mischen(oben, unten, i / (float) h));
         }
         // Ecken abrunden: dunkle Kappen wären auf dem Hintergrund sichtbar – stattdessen dünner Rahmen
-        z.text(z.gekuerzt("Minecraft", w - 28), x + 6, y + 5, 0xD0FFFFFF);
+        z.text(z.gekuerzt(z.font.width("Minecraft") <= w - 26 ? "Minecraft" : "Welt", w - 26), x + 6, y + 5, 0xD0FFFFFF);
         Bausteine.textSkaliert(z, zeit.uhrzeit(), x + 6, y + 15, 1.7f, Farben.WEISS);
         // Sonne / Mond / Regen
         float sx = x + w - 12;
@@ -107,7 +107,9 @@ final class Widgets {
         if (sp != null && sp.hatLied()) {
             z.rund(x, y, w, h, 12f, 0xF0182A1F);
             de.ja45.handy.erweiterung.spotify.SpotifyKarte.cover(z, x + 6, y + 6, 22);
-            z.text("Spotify", x + 32, y + 8, de.ja45.handy.erweiterung.spotify.SpotifyKarte.GRUEN);
+            if (z.font.width("Spotify") <= w - 38) { // neben dem Cover nur, wenn es ganz passt
+                z.text("Spotify", x + 32, y + 8, de.ja45.handy.erweiterung.spotify.SpotifyKarte.GRUEN);
+            }
             z.text(z.gekuerzt(sp.titel(), w - 12), x + 6, y + h - 24, Farben.WEISS);
             z.text(z.gekuerzt(sp.kuenstler(), w - 30), x + 6, y + h - 13, 0xB0FFFFFF);
             float px = x + w - 12;
@@ -136,7 +138,7 @@ final class Widgets {
                 float rel = Navigation.relativ(p.getYRot(), p.getX(), p.getZ(), pos[0] + 0.5, pos[1] + 0.5);
                 pfeil(z, x + w - 14, y + h - 14, rel);
             } else {
-                z.text(Navigation.dimensionName(wp.dimension), x + 6, y + h - 14, 0xC0FFFFFF);
+                z.text(z.gekuerzt(Navigation.dimensionName(wp.dimension), w - 12), x + 6, y + h - 14, 0xC0FFFFFF);
             }
             if (klick) {
                 z.klickbar(x, y, w, h, () -> HandyIntegration.oeffnen(new de.ja45.handy.erweiterung.werkzeuge.karte.KarteSeite()));
@@ -149,7 +151,7 @@ final class Widgets {
         long jetzt = System.currentTimeMillis();
         if (Uhr.TIMER.laeuft() || Uhr.TIMER.pausiert()) {
             Bausteine.textSkaliert(z, Timer.format(Uhr.TIMER.rest(jetzt)), x + 6, y + 16, 1.7f, Farben.WEISS);
-            z.text(Uhr.TIMER.laeuft() ? "Timer läuft" : "Timer pausiert", x + 6, y + h - 13, 0xB0FFFFFF);
+            z.text(z.gekuerzt(Uhr.TIMER.laeuft() ? "Timer läuft" : "Pausiert", w - 12), x + 6, y + h - 13, 0xB0FFFFFF);
         } else {
             Wecker naechster = Uhr.wecker().stream().filter(wk -> wk.an).findFirst().orElse(null);
             if (naechster != null) {
@@ -158,7 +160,7 @@ final class Widgets {
             } else {
                 java.time.LocalTime t = java.time.LocalTime.now();
                 Bausteine.textSkaliert(z, String.format("%d:%02d", t.getHour(), t.getMinute()), x + 6, y + 16, 1.7f, Farben.WEISS);
-                z.text("Echte Uhrzeit", x + 6, y + h - 13, 0xB0FFFFFF);
+                z.text(z.gekuerzt("Echtzeit", w - 12), x + 6, y + h - 13, 0xB0FFFFFF);
             }
         }
         if (klick && installiert("uhr")) {
