@@ -1,13 +1,49 @@
 # Testbericht
 
-Drei Testebenen, alle grün (Stand 0.21.0):
+Drei Testebenen, alle grün (Stand 0.21.1):
 
-- **271 JUnit-Tests** der Mod (`./gradlew test`, einer davon übersprungen), darunter nachgestelltes gutes und schlechtes Internet für Anrufe.
+- **281 JUnit-Tests** der Mod (`./gradlew test`, einer davon übersprungen), darunter nachgestelltes gutes und schlechtes Internet für Anrufe.
 - **63 Tests des Messenger-Servers** (`./gradlew -p relay test`).
-- **481 Prüfungen im echten Minecraft-Client** (`./gradlew runClientGameTest`, mit Relay und Browser) in einer Testwelt, mit Screenshots. Ergebnis in
+- **518 Prüfungen im echten Minecraft-Client** (`./gradlew runClientGameTest`, mit Relay und Browser) in einer Testwelt, mit Screenshots. Ergebnis in
   `kompiliert/ingame-testergebnis.txt`.
 
 Dazu kommen **59 Prüfungen mit einem Test-Addon** (`HANDY_NUR_ADDONS=1`, eigener Durchlauf).
+
+## TikTok: Bild, Ton und Start (0.21.1)
+
+Neu ist der Browser-Prüfstand (`./gradlew browserPruefstand`): das echte Chromium der Mod ohne Minecraft, gegenüber eine nachgebaute
+TikTok-Seite. Die Testvideos wechseln jede Sekunde die Farbe. So lässt sich am gezeichneten Bild ablesen, welche Sekunde gerade zu sehen
+ist, und mit dem Ton vergleichen. Er läuft auch auf einem echten Windows-Rechner (`.github/workflows/windows.yml`), dort einmal normal und
+einmal mit `-Plast=4`: Dann rechnen nebenher so viele Fäden, wie der PC Kerne hat.
+
+| Prüfung | Wo | Ergebnis |
+|---|---|---|
+| Bild kommt mit dem Ton und läuft mit: beim Öffnen, Wischen, Zurückwischen, nach dem Wegstecken | Prüfstand Linux und Windows, In-Game `tiktok_neu_01`–`04` | ✅ |
+| Dasselbe, wenn alle Kerne ausgelastet sind | Prüfstand Windows, `-Plast=4` | ✅ |
+| Video ohne Bild: Die App setzt neu an und lässt es neu umwandeln | Prüfstand Linux und Windows | ✅ |
+| Umgewandelte Videos anderer Fassungen werden verworfen; neuer Anlauf, während Chromium die alte Datei noch liest | JUnit `VideoUmwandlerTest`, auch unter Windows | ✅ |
+| TikToks neue und alte Seite: Video füllt den Schirm, Knöpfe im Bild, Kommentare als Blatt, Entdecken, Suche | In-Game `tiktok_01`–`05`, `tiktok_neu_*` | ✅ |
+| Chromium startet beim Spielen von selbst, auch direkt nach dem Update, aber nie, wenn man es nicht benutzt | In-Game | ✅ |
+| TikTok lädt, sobald das Handy in der Hand ist: stumm und angehalten. Beim Antippen läuft es | In-Game `tiktok_neu_07` | ✅ |
+| Echtes TikTok ohne Konto: Videos und Fotobeiträge mit Bild und Ton, Seite passt aufs Handy, Anmeldefenster | In-Game `HANDY_TIKTOK_ECHT=1`, von Hand im Prüfstand | ✅ |
+| Echtes TikTok mit Konto (wischen, Herz, Kommentare) | – | nicht geprüft, dafür braucht es ein Konto |
+| Vollbild 1920×1080 mit 60 Bildern pro Sekunde, gezeichnet vom Prozessor (2 Kerne, 2,8 GHz) | von Hand im Prüfstand | ✅ 60 Bilder/s |
+| PC mit echter Grafikkarte | – | nicht ausführbar |
+
+Gefunden und behoben:
+
+| Fehler | Ursache |
+|---|---|
+| Lastete Minecraft den PC aus, lud TikTok unter Windows ewig: 37 bis 43 Sekunden bis zum ersten Bild, jetzt 0,4 bis 1,2 | Die Fäden für Videos hatten weniger Vorrang als das Spiel. Windows gibt ihnen dann nichts ab, solange andere rechnen wollen. Linux beachtet die Angabe nicht, darum fiel es im Test nie auf |
+| Auf einem ausgelasteten PC kam die Umwandlung kaum voran | Mehrere Fäden des VP8-Kodierers warten aufeinander. Einer allein schafft ein Vielfaches |
+| Nur der Ton lief, auch noch mit 0.21.0 | Die fehlerhaften Videos aus 0.20 lagen im Zwischenspeicher und wurden weiter abgespielt |
+| Bei jedem Antippen und Laden stockte das Bild, im Log stand `StackOverflowError` | JCEF setzt den Fokus, Chromium meldet das, JCEF setzt ihn wieder, und das hunderte Male |
+| Knöpfe abgeschnitten, Seitenleiste sichtbar | TikTok liefert seit Dezember 2026 eine umgebaute Seite aus |
+| Jedes Video wurde doppelt geladen | TikTok versuchte es erst in Häppchen, scheiterte am fehlenden H.264 und nahm dann die ganze Datei |
+| „Lädt einige hundert MB“ bei jedem Spielstart | Der Text erschien auch, wenn Chromium nur startete |
+
+Vorsorglich geändert, hier nicht nachzustellen: Seiten zeichnet jetzt der Prozessor. Vorher musste Chromium auf die Grafikkarte warten,
+die Minecraft auslastet.
 
 ## YouTube und Twitch (0.21.0)
 

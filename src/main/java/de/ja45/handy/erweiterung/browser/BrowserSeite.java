@@ -233,6 +233,10 @@ public final class BrowserSeite implements Seite {
         z.rechteck(bx, by, bb, bh, 0xFF1C1C1E);
         int y = by + bh / 2 - 30;
         boolean fehler = Browser.fehlgeschlagen() || !Browser.verfuegbar();
+        if (!fehler && Browser.eingerichtet()) {
+            z.textMitte("Seite wird geöffnet …", bx + bb / 2, by + bh / 2 - 4, Farben.TEXT_GRAU); // Chromium startet nur
+            return;
+        }
         z.textMitte(fehler ? "Browser nicht verfügbar" : "Browser wird eingerichtet", bx + bb / 2, y, Farben.WEISS);
         y += 16;
         for (var zeile : z.umbrechen(stand, bb - 20)) {

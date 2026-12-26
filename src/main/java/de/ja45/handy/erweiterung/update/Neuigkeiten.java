@@ -16,6 +16,12 @@ public final class Neuigkeiten {
 
     /** Neueste zuerst. */
     public static final List<Ausgabe> ALLE = List.of(
+            new Ausgabe("0.21.1", "TikTok läuft richtig", List.of(
+                    new Punkt("app_tiktok", "Bild und Ton von Anfang an", "Oft lief nur der Ton, und wenn Minecraft den PC auslastete, lud es ewig. Beides ist behoben."),
+                    new Punkt("app_tiktok", "Kein Warten beim Öffnen", "Sobald du das Handy in der Hand hast, lädt TikTok schon, still im Hintergrund."),
+                    new Punkt("app_tiktok", "Passt wieder aufs Handy", "TikTok hat seine Seite umgebaut. Knöpfe, Kommentare und Profil sitzen wieder richtig, alles in Dunkel."),
+                    new Punkt("app_tiktok", "Suchen", "Die Lupe öffnet eine eigene Suchleiste, du kannst gleich lostippen."),
+                    new Punkt("app_youtube", "YouTube und Twitch", "Livestreams kommen besser mit, wenn Minecraft den PC auslastet."))),
             new Ausgabe("0.21.0", "YouTube und Twitch", List.of(
                     new Punkt("app_youtube", "YouTube als App", "Liegt schon auf deinem Startbildschirm: Videos, Shorts, Livestreams, Abos und Kommentare, mit deinem Konto."),
                     new Punkt("app_twitch", "Twitch als App", "Streams mit Chat, Aufzeichnungen, Clips und deine gefolgten Kanäle."),

@@ -280,6 +280,8 @@ class MedienStromTest {
         assertEquals("video/webm; codecs=\"vp8\"", MedienStrom.typ(List.of(bild)));
         assertFalse(MedienStrom.befehl("ffmpeg", List.of(ton), 8, "libopus").contains("libvpx"));
         List<String> b = MedienStrom.befehl("ffmpeg", List.of(bild, ton), 16, "libopus");
+        assertEquals("1", b.get(b.lastIndexOf("-threads") + 1), "mehr Fäden brechen ein, sobald das Spiel den Prozessor auslastet");
+        assertTrue(b.lastIndexOf("-threads") > b.indexOf("-c:v"));
         assertTrue(b.contains("libvpx") && b.contains("libopus"));
         assertFalse(b.contains("+nobuffer"), "damit fehlt der Anfang");
         // auf schwachen Rechnern kleiner

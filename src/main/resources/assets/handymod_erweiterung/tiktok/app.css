@@ -1,15 +1,19 @@
-/* TikToks PC-Seite im Handyformat. Nur stabile Merkmale (data-e2e, ids, sprechende Klassenteile), keine Hash-Klassen. */
-:root { --handy-oben: 36px; }
+/* TikToks PC-Seite im Handyformat. Nur stabile Merkmale (data-e2e, ids, sprechende Klassenteile), keine Hash-Klassen.
+   TikTok liefert zwei Fassungen aus: Die ältere hat sprechende Klassen, die neue (seit Dezember 2026) nur noch Hash-Klassen. */
+:root { --handy-oben: 36px; --handy-suche: 48px; }
 html, body { overflow-x: hidden !important; }
 ::-webkit-scrollbar { width: 0 !important; height: 0 !important; }
 
-/* Leisten, die das Handy selbst zeichnet */
+/* Leisten, die das Handy selbst zeichnet. In der neuen Fassung zählt, was im Kasten steckt: das Menü, aber nicht der Inhalt */
+#app > div > div:has([data-e2e="tiktok-logo"], [data-e2e="nav-foryou"], [data-e2e="nav-search"]):not(:has(main, [id^="main-content"], [data-e2e="user-page"], video)),
+[data-handy-weg],
 [class*="DivSideNavPlaceholderContainer"], [class*="DivSideNavContainer"], #app-header, [data-e2e="side-nav-skeleton"], [class*="DivSkeletonSideNav"],
 [class*="DivTopRightFixed"], [class*="DivFloatButtonContainer"], [class*="DivFixedBottomContainer"],
 [data-e2e="anchoring-scroll-controls"], [class*="DivFeedNavigationContainer"] { display: none !important; }
 
-main[id^="main-content"], [class*="BaseBodyContainer"], [class*="DivMainContainer"] {
+main[id^="main-content"], #main-content-video_detail, #app > div > div:has(> [id^="main-content"]), [class*="BaseBodyContainer"], [class*="DivMainContainer"] {
   width: 100% !important; max-width: 100% !important; min-width: 0 !important; margin: 0 !important; padding-left: 0 !important; padding-right: 0 !important; }
+div[id^="main-content"] { width: 100% !important; max-width: 100% !important; min-width: 0 !important; margin: 0 !important; box-sizing: border-box !important; }
 
 /* Feed: jedes Video füllt den ganzen Bildschirm */
 [data-e2e="anchoring-player-column"] { width: 100vw !important; max-width: none !important; min-width: 0 !important; height: 100vh !important; padding: 0 !important; flex: 1 1 100% !important; }
@@ -18,20 +22,42 @@ article[data-e2e="recommend-list-item-container"] { width: 100vw !important; max
 article[data-e2e="recommend-list-item-container"] > div, section[data-e2e="feed-video"], section[data-e2e="feed-video"] > div,
 [data-e2e="anchoring-ambient"], [data-e2e="anchoring-ambient"] > div {
   width: 100% !important; max-width: none !important; height: 100% !important; margin: 0 !important; border-radius: 0 !important; }
+#column-list-container, [data-e2e="anchoring-player-column"], [data-e2e="anchoring-player-column"] > div { border-radius: 0 !important; }
 section[data-e2e="feed-video"] canvas { width: 100% !important; height: 100% !important; }
 section[data-e2e="feed-video"] video { width: 100% !important; height: 100% !important; object-fit: contain !important; }
+/* TikTok legt manchmal eine eigene Zeichenfläche über das Video und macht es unsichtbar. Hier soll immer das Video selbst zu sehen sein */
+.xgplayer-container canvas { display: none !important; }
+.xgplayer-container video { opacity: 1 !important; visibility: visible !important; }
 [data-e2e="anchoring-chrome-host"] { left: 0 !important; top: 0 !important; width: 100vw !important; max-width: none !important; height: 100vh !important; border-radius: 0 !important; }
 [data-e2e="anchoring-playback-chrome"] { width: 100% !important; }
 
 /* Andere Seiten beginnen unter der Statusleiste des Handys */
 body.handy-seite #app { padding-top: var(--handy-oben) !important; }
 
+/* Profil: Die Knopfreihe ist sonst ein paar Punkte breiter als der Bildschirm */
+.user-profile-header > div, .user-profile-header > div > div { max-width: 100% !important; box-sizing: border-box !important; }
+[data-e2e="user-page"] div:has(> div > [data-e2e="follow-button"]), [data-e2e="user-page"] div:has(> div > [data-e2e="edit-profile-entrance"]) { zoom: .9; }
+
+/* Entdecken und Suche: eigene Suchleiste oben */
+body.handy-mit-suche #app { padding-top: calc(var(--handy-oben) + var(--handy-suche)) !important; }
+#handy-suche { all: unset; position: fixed; z-index: 90; left: 0; top: 0; width: 100vw; height: calc(var(--handy-oben) + var(--handy-suche)); box-sizing: border-box;
+  padding: calc(var(--handy-oben) + 4px) 12px 6px; display: flex; gap: 10px; align-items: center; background: #000; font: 600 15px/1 TikTokFont, Arial, sans-serif; }
+#handy-suche input { all: unset; flex: 1; min-width: 0; height: 36px; box-sizing: border-box; padding: 0 14px; border-radius: 18px; background: #2a2a2e; color: #fff;
+  font: 400 15px/36px TikTokFont, Arial, sans-serif; caret-color: #fe2c55; }
+#handy-suche input::placeholder { color: #9a9aa0; }
+#handy-suche button { all: unset; color: #fe2c55; cursor: pointer; }
+#handy-suche .zurueck { display: none; color: #fff; font-size: 34px; line-height: 30px; width: 22px; height: 36px; text-align: center; }
+#handy-suche.mit-zurueck .zurueck { display: block; }
+body.handy-mit-suche div:has(> #category-list-container) { left: 0 !important; width: 100vw !important; top: calc(var(--handy-oben) + var(--handy-suche)) !important; }
+body.handy-mit-suche #grid-main { height: calc(100vh - var(--handy-oben) - var(--handy-suche)) !important; }
+body.handy-mit-suche #grid-main #search-tabs { top: 0 !important; }
+
 /* Kommentare als Blatt von unten, das Video bleibt darüber sichtbar */
-[class*="DivCommentSidebarTransitionWrapper"] { position: fixed !important; left: 0 !important; right: 0 !important; bottom: 0 !important; top: auto !important;
+[class*="DivCommentSidebarTransitionWrapper"], [class*="comment-sidebar-transition"] { position: fixed !important; left: 0 !important; right: 0 !important; bottom: 0 !important; top: auto !important;
   width: 100vw !important; height: 66vh !important; z-index: 60 !important; }
-[class*="SectionCommentSidebarContainer"] { position: static !important; width: 100% !important; max-width: none !important; height: 100% !important; margin: 0 !important;
+[class*="SectionCommentSidebarContainer"], section[data-e2e="comment-sidebar"] { position: static !important; width: 100% !important; max-width: none !important; height: 100% !important; margin: 0 !important;
   border-radius: 16px 16px 0 0 !important; }
-[class*="AsideOneColumnSidebar"] { width: 0 !important; min-width: 0 !important; }
+[class*="AsideOneColumnSidebar"], aside:has(> [class*="comment-sidebar-transition"]) { width: 0 !important; min-width: 0 !important; }
 
 /* Zweites Layout (einzelne Videos, teils auch im Feed): Knöpfe über das Video statt daneben */
 [class*="DivVideoDetailContainer"], [class*="DivVideoDetailContainer"] > [class*="DivContentContainer"], [class*="DivLeftContainer"] {

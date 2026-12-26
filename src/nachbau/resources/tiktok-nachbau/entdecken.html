@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html><head><title>Nachbau Entdecken</title><style>
+body{margin:0;background:#fff;color:#000;font:15px sans-serif}@media(prefers-color-scheme:dark){body{background:#000;color:#fff}}
+.css-1w5o2is{width:72px;height:100vh;position:relative}.css-xp52n1{position:fixed;left:0;top:0;width:72px;height:100vh;background:#888}
+.css-1cyxzg0{margin-left:72px;padding:0 12px}.css-1vqg81s{position:fixed;left:240px;top:0;width:150px;height:60px;background:inherit;z-index:1}
+#category-list-container{display:flex;gap:8px;padding:14px 12px;overflow:hidden}#category-list-container div{flex:none;padding:6px 10px;border-radius:14px;background:#8884}
+[data-e2e="explore-item-list"]{padding-top:70px;display:grid;grid-template-columns:1fr 1fr;gap:10px}[data-e2e="explore-item-list"] div{height:220px;border-radius:8px;background:#8886}
+</style></head><body><div id="app"><div class="css-16h7wod">
+<div class="css-1w5o2is"><div class="css-xp52n1"><a data-e2e="tiktok-logo" href="/">T</a><a data-e2e="nav-foryou" href="/foryou">F</a><a data-e2e="nav-explore" href="/explore">E</a><a data-e2e="nav-profile" href="/login">P</a></div></div>
+<div id="main-content-explore_page" class="css-1cyxzg0"><div class="css-1vqg81s"><div id="category-list-container"><div>Alle</div><div>Angesagt</div><div>Shows</div><div>Comedy</div><div>Sport</div></div></div>
+<div data-e2e="explore-item-list"><div></div><div></div><div></div><div></div><div></div><div></div></div></div></div></div>
+<script>
+function melde(t){fetch('/melde?'+encodeURIComponent(t));}
+var f=new URLSearchParams(location.search).get('q');melde('seite='+location.pathname+(f?' suche='+f:''));
+setTimeout(function(){var r=document.querySelector('.css-1vqg81s').getBoundingClientRect(),s=document.querySelector('#handy-suche'),l=document.querySelector('.css-1w5o2is').getBoundingClientRect();
+ melde('entdecken= x='+Math.round(r.x)+' b='+Math.round(r.width)+' leiste='+Math.round(l.width)+' suchleiste='+(s?Math.round(s.getBoundingClientRect().height):0)+' darunter='+(s&&r.y>=s.getBoundingClientRect().bottom)
+ +' dunkel='+(getComputedStyle(document.body).backgroundColor==='rgb(0, 0, 0)'));},1200);
+</script></body></html>

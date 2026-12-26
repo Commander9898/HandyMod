@@ -31,6 +31,12 @@ App „Einstellungen“ ändern.
 
 Alle Funktionen mit Einzelheiten: **[docs/FUNKTIONEN.md](docs/FUNKTIONEN.md)**. `vorschau.html` zeigt einen Teil der Apps im Browser.
 
+## Neu in 0.21.1
+
+- **TikTok zeigt Bild und Ton von Anfang an.** Oft lief nur der Ton, und auf ausgelasteten PCs lud es ewig.
+- **Kein Warten beim Öffnen:** Chromium startet schon beim Spielen, und TikTok lädt still, sobald das Handy in der Hand ist.
+- **TikToks neue Webseite** passt wieder aufs Handy, mit eigener Suchleiste.
+
 ## Neu in 0.21.0
 
 - **YouTube und Twitch als Apps:** die echten Seiten im Handyformat, mit deinem Konto. Livestreams, Aufzeichnungen, Shorts, Chat und

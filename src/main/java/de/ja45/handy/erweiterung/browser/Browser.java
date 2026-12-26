@@ -29,6 +29,11 @@ public final class Browser {
         public List<Lesezeichen> verlauf = new ArrayList<>();
         public boolean desktop;
         public String suche = "duckduckgo";
+        /** Seiten über die Grafikkarte zeichnen (siehe {@link ChromiumSchalter}). Gilt ab dem nächsten Spielstart. */
+        public boolean grafikkarte;
+        /** Wann zuletzt eine Webseite auf dem Handy zu sehen war, und wann TikTok. */
+        public long benutzt;
+        public long tiktok;
     }
 
     public record Lesezeichen(String titel, String url) {
@@ -39,6 +44,12 @@ public final class Browser {
     private static Object instanz; // MCEFBrowser – als Object, damit ohne MCEF keine Klasse geladen wird
     private static String adresse = STARTSEITE;
     private static long zuletztAngezeigt;
+    private static final long STUNDE = 3_600_000;
+    private static final int VORSTART_TICKS = 5 * 20;
+    private static final int VORSTART_TAGE = 14;
+    private static int inWelt;
+    private static boolean vorgestartet;
+    private static boolean eingerichtet;
 
     private Browser() {
     }
@@ -55,6 +66,19 @@ public final class Browser {
         if (daten.verlauf == null) {
             daten.verlauf = new ArrayList<>();
         }
+        if (daten.benutzt == 0 && zuletztGelaufen(mcefOrdner()) > 0) { // Fassungen vor 0.21.1 haben das nicht mitgeschrieben
+            daten.benutzt = zuletztGelaufen(mcefOrdner());
+            speichern();
+        }
+    }
+
+    private static Path mcefOrdner() {
+        return FabricLoader.getInstance().getConfigDir().resolve("mcef-modern");
+    }
+
+    /** Wann Chromium zuletzt lief (diese Datei schreibt es jedes Mal neu), oder 0. */
+    static long zuletztGelaufen(Path mcef) {
+        return mcef.resolve("cache/Local State").toFile().lastModified();
     }
 
     public static Daten daten() {
@@ -84,6 +108,54 @@ public final class Browser {
     }
 
     // ------------------------------------------------------------------ Start von Chromium
+
+    /** Ist Chromium schon heruntergeladen? Dann dauert der Start nur ein paar Sekunden. */
+    public static boolean eingerichtet() {
+        if (!eingerichtet) {
+            eingerichtet = java.nio.file.Files.exists(mcefOrdner().resolve("jcef/install.lock"));
+        }
+        return eingerichtet;
+    }
+
+    /** Läuft Chromium schon oder startet es gerade? */
+    public static boolean laeuft() {
+        return verfuegbar() && Mcef.gestartet();
+    }
+
+    /** Nur für Tests: als wäre das Spiel neu gestartet. */
+    public static void wieNachNeustart() {
+        vorgestartet = false;
+        inWelt = 0;
+    }
+
+    /** Eine Webseite ist zu sehen. Wer das öfter macht, soll beim nächsten Mal nicht mehr auf Chromium warten. */
+    public static void benutzt() {
+        long jetzt = System.currentTimeMillis();
+        if (jetzt - daten.benutzt > STUNDE) {
+            daten.benutzt = jetzt;
+            speichern();
+        }
+    }
+
+    /**
+     * Startet Chromium schon beim Spielen, kurz nachdem man eine Welt betreten hat: Sonst dauert das erste Öffnen einer App mit
+     * Webseite jedes Mal ein paar Sekunden. Nur, wenn so eine App in letzter Zeit benutzt wurde und nichts mehr zu laden ist.
+     */
+    private static void vorstarten() {
+        var mc = net.minecraft.client.Minecraft.getInstance();
+        inWelt = mc.level == null || mc.player == null ? 0 : inWelt + 1;
+        if (vorgestartet || inWelt < VORSTART_TICKS) {
+            return;
+        }
+        vorgestartet = true;
+        if (System.currentTimeMillis() - daten.benutzt < VORSTART_TAGE * 24 * STUNDE && verfuegbar() && eingerichtet()) {
+            HandyErweiterung.LOG.info("[HandyErweiterung] Chromium startet schon im Hintergrund");
+            stand();
+            if (Ffmpeg.geladen()) {
+                Ffmpeg.holen();
+            }
+        }
+    }
 
     /** Startet MCEF (beim ersten Mal mit Download) und liefert einen Text zum Stand, oder null, wenn fertig. */
     public static String stand() {
@@ -152,6 +224,7 @@ public final class Browser {
         if (aufStartseite() || !bereit()) {
             return null;
         }
+        benutzt();
         if (instanz == null) {
             instanz = Mcef.erzeugen("about:blank", breite, hoehe);
             if (instanz != null) {
@@ -168,6 +241,7 @@ public final class Browser {
     }
 
     public static void tick() {
+        vorstarten();
         if (instanz != null && System.currentTimeMillis() - zuletztAngezeigt > OFFEN_OHNE_ANZEIGE_MS) {
             String a = adresse();
             Mcef.schliessen(instanz);
@@ -341,7 +415,19 @@ public final class Browser {
             return net.dimaskama.mcef.api.MCEFApi.initialize().getFuture().isCompletedExceptionally();
         }
 
+        /** Nur nachsehen: {@code MCEFApi} selbst würde Chromium schon beim Fragen starten und beim ersten Mal herunterladen. */
+        static boolean gestartet() {
+            try {
+                return net.dimaskama.mcef.impl.MCEFApiImpl.getInitialization() != null;
+            } catch (LinkageError e) {
+                return true; // eine andere Fassung von MCEF: dann eben wie früher
+            }
+        }
+
         static boolean bereit() {
+            if (!gestartet()) {
+                return false;
+            }
             var f = zukunft();
             return f.isDone() && !f.isCompletedExceptionally();
         }
@@ -503,6 +589,15 @@ public final class Browser {
                     }
                 }
             });
+        }
+
+        /**
+         * Flüssig, solange jemand hinschaut (Streams und Wischen mit 60 Bildern pro Sekunde), sonst fast gar nicht zeichnen. JCEFs
+         * {@code setWindowVisibility} tut ohne echtes Fenster nichts. Erst aufrufen, wenn die Leitung zum Tab steht: Vorher gibt es
+         * ihn in Chromium noch nicht, und die Bildrate bliebe bei 30.
+         */
+        public static void bildrate(org.cef.browser.CefBrowser b, boolean zeigen) {
+            b.setWindowlessFrameRate(zeigen ? 60 : 4);
         }
 
         Tab(net.dimaskama.mcef.api.MCEFBrowser browser, int breite, int hoehe) {

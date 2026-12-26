@@ -3,7 +3,12 @@ package de.ja45.handy.erweiterung.browser;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.attribute.FileTime;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 class BrowserAdresseTest {
     @Test
@@ -31,6 +36,15 @@ class BrowserAdresseTest {
     void gefaehrlicheSchemataWerdenNichtAusgefuehrt() {
         assertEquals("https://duckduckgo.com/?q=javascript%3Aalert%281%29", Browser.zuAdresse("javascript:alert(1)", "duckduckgo"));
         assertEquals("https://duckduckgo.com/?q=file%3A%2F%2F%2Fetc%2Fpasswd", Browser.zuAdresse("file:///etc/passwd", "duckduckgo"));
+    }
+
+    @Test
+    void wannChromiumZuletztLief(@TempDir Path mcef) throws IOException {
+        assertEquals(0, Browser.zuletztGelaufen(mcef), "noch nie");
+        Path datei = Files.createDirectories(mcef.resolve("cache")).resolve("Local State");
+        Files.writeString(datei, "{}");
+        Files.setLastModifiedTime(datei, FileTime.fromMillis(1_700_000_000_000L));
+        assertEquals(1_700_000_000_000L, Browser.zuletztGelaufen(mcef));
     }
 
     @Test
