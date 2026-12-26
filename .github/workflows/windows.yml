@@ -25,6 +25,9 @@ jobs:
       - name: Browser-Prüfstand mit Zeichnen über die Grafikkarte
         run: .\gradlew.bat --no-daemon browserPruefstand -Pgrafikkarte=true
         continue-on-error: true
+      - name: Messung
+        run: python messung/messen.py build/browserpruefstand/mod/ffmpeg/ffmpeg.exe
+        continue-on-error: true
       - uses: actions/upload-artifact@v4
         if: always()
         with:

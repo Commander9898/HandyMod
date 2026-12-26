@@ -1,7 +1,5 @@
 package de.ja45.handy.erweiterung.tiktok;
 
-import com.sun.net.httpserver.HttpExchange;
-import com.sun.net.httpserver.HttpServer;
 import de.ja45.handy.erweiterung.browser.Browser;
 import de.ja45.handy.erweiterung.browser.VideoUmwandler;
 import de.ja45.handy.erweiterung.integration.ErweiterungsApps;
@@ -11,17 +9,10 @@ import de.ja45.handy.mod.HandyMod;
 import de.ja45.handy.mod.ui.BedienScreen;
 import de.ja45.handy.mod.ui.HandyAnzeige;
 import java.io.IOException;
-import java.io.InputStream;
-import java.net.InetSocketAddress;
-import java.net.URLDecoder;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.concurrent.Executors;
 import java.util.function.BiConsumer;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
@@ -29,8 +20,8 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import org.lwjgl.glfw.GLFW;
 
 /**
- * Die TikTok-App im echten Spiel mit echtem Chromium. Gegenüber steht eine nachgebaute Seite mit denselben Merkmalen wie
- * TikToks Webseite (data-e2e-Namen, Videoliste im HTML, Videos auf einem anderen Server, die nur mit Freigabe spielen).
+ * Die TikTok-App im echten Spiel mit echtem Chromium. Gegenüber steht eine nachgebaute Seite ({@link TikTokNachbau}) in beiden
+ * Fassungen, die TikTok ausliefert.
  * Mit HANDY_TIKTOK_ECHT=1 wird stattdessen das echte TikTok geöffnet (nur Bilder, keine Prüfungen).
  */
 @SuppressWarnings("UnstableApiUsage")
@@ -39,9 +30,8 @@ public final class TikTokClientTest {
     private final ClientGameTestContext ctx;
     private final BiConsumer<String, Boolean> pruefen;
     private final Consumer<String> info;
-    private final List<String> gemeldet = new CopyOnWriteArrayList<>();
-    private final Map<String, String> freigabe = new ConcurrentHashMap<>();
-    private int port;
+    private TikTokNachbau nachbau;
+    private List<String> gemeldet;
 
     public TikTokClientTest(ClientGameTestContext ctx, BiConsumer<String, Boolean> pruefen, Consumer<String> info) {
         this.ctx = ctx;
@@ -61,27 +51,27 @@ public final class TikTokClientTest {
             echt();
             return;
         }
-        HttpServer server = null;
         try {
-            Path[] videos = new Path[VIDEOS];
+            List<byte[]> videos = new ArrayList<>();
             for (int i = 0; i < VIDEOS; i++) {
-                videos[i] = video(i);
+                videos.add(Files.readAllBytes(video(i)));
             }
-            server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
-            server.setExecutor(Executors.newCachedThreadPool());
-            port = server.getAddress().getPort();
-            server.createContext("/", ex -> antworten(ex, videos));
-            server.start();
-            System.setProperty("handymod.tiktok.adresse", "http://127.0.0.1:" + port);
-            ablauf();
+            mitSeite("feed.html", videos, this::ablauf);
+            mitSeite("feed-neu.html", TikTokNachbau.farbvideos(), this::neueSeite);
         } catch (Exception e) {
             info.accept("TikTok-Test abgebrochen: " + e);
             pruefen.accept("TikTok: Test läuft durch", false);
+        }
+    }
+
+    private void mitSeite(String feed, List<byte[]> videos, Runnable ablauf) throws IOException {
+        try (TikTokNachbau n = new TikTokNachbau(feed, videos)) {
+            nachbau = n;
+            gemeldet = n.gemeldet;
+            System.setProperty("handymod.tiktok.adresse", n.adresse());
+            ablauf.run();
         } finally {
             ctx.runOnClient(mc -> TikTok.schliessen());
-            if (server != null) {
-                server.stop(0);
-            }
         }
     }
 
@@ -94,7 +84,7 @@ public final class TikTokClientTest {
         ctx.takeScreenshot("tiktok_01_feed");
         String css = zeile("aussehen=");
         pruefen.accept("TikTok: Video füllt den Schirm, Seitenleiste ist weg (" + css + ")", css.contains("b=390") && css.contains("leiste=0"));
-        pruefen.accept("TikTok: Freigabe geht genau an diese Seite", freigabe.values().stream().allMatch(o -> o.equals("http://127.0.0.1:" + port)) && !freigabe.isEmpty());
+        pruefen.accept("TikTok: Freigabe geht genau an diese Seite", nachbau.freigabe.values().stream().allMatch(o -> o.equals(nachbau.adresse())) && !nachbau.freigabe.isEmpty());
 
         // Wischen nach oben: genau ein Video weiter, und zwar sofort
         for (int i = 1; i < 4; i++) {
@@ -154,6 +144,139 @@ public final class TikTokClientTest {
         pruefen.accept("TikTok: Puzzle lässt sich ziehen (" + zeile("puzzle=") + ")", puzzleWeg() > 100);
         pruefen.accept("TikTok: Anmelden über Google/Facebook ist ausgeblendet", hat("tot=none"));
         pruefen.accept("TikTok: Anmeldefeld wird nirgends gespeichert", ctx.computeOnClient(mc -> TikTok.seite().zustand().toString()).indexOf("spieler") < 0);
+    }
+
+    /** TikToks neue Seite: Sitzt alles richtig, und bewegt sich das Bild vom ersten Moment an mit dem Ton? */
+    private void neueSeite() {
+        ctx.runOnClient(mc -> TikTok.schliessen());
+        oeffnen();
+        pruefen.accept("TikTok neu: erstes Video spielt", warten(60, () -> hat("spielt=0")));
+        info.accept("TikTok neu: " + zeile("spielt=0"));
+        pruefen.accept("TikTok neu: Bild läuft vom ersten Moment an mit", bildLaeuft("tiktok_neu_01_start", 5));
+        String css = zeile("aussehen=");
+        pruefen.accept("TikTok neu: Video füllt den Schirm, Knöpfe sind im Bild (" + css + ")",
+                css.contains("x=0 b=390") && css.contains("leiste=0") && css.contains("knopf=true"));
+        pruefen.accept("TikTok neu: gleich die ganze Datei statt Häppchen", hat("mse=false"));
+        pruefen.accept("TikTok neu: kein HEVC versprochen (" + zeile("codecs=") + ", " + zeile("hevc=") + ")",
+                hat("codecs= h264=probably hevc=nein") && hat("hevc=spielt nicht"));
+        for (int i = 1; i < 4; i++) {
+            int nr = i;
+            wischen(-60);
+            pruefen.accept("TikTok neu: Wischen zeigt Video " + i, warten(20, () -> hat("spielt=" + nr)));
+            info.accept("TikTok neu: " + zeile("spielt=" + i));
+            pruefen.accept("TikTok neu: Bild von Video " + i + " läuft mit", bildLaeuft("tiktok_neu_02_video" + i, 3));
+        }
+
+        // Kommentare: ein Blatt von unten, darin rollen wischt nicht zum nächsten Video
+        gemeldet.clear();
+        klickKnopf("comment-icon");
+        pruefen.accept("TikTok neu: Kommentare öffnen sich", warten(5, () -> hat("kommentare=")));
+        String k = zeile("kommentare=");
+        pruefen.accept("TikTok neu: Kommentare kommen als Blatt von unten (" + k + ")", k.contains("x=0 b=390 unten=0") && !k.contains("oben=0"));
+        ctx.waitTicks(10);
+        ctx.takeScreenshot("tiktok_neu_03_kommentare");
+        double[] p = punkt(0.4f, 0.7f);
+        ziehen(p[0], p[1], 0, -50 * p[2]);
+        pruefen.accept("TikTok neu: Kommentare lassen sich rollen (" + zeile("gerollt=") + ")", warten(4, () -> hat("gerollt=")) && !hat("spielt="));
+
+        // Handy weg und wieder da
+        gemeldet.clear();
+        ctx.runOnClient(mc -> HandyMod.anzeige().home());
+        pruefen.accept("TikTok neu: Pause beim Verlassen der App", warten(6, () -> hat("pause")));
+        ctx.waitTicks(40);
+        oeffnen();
+        pruefen.accept("TikTok neu: Läuft beim Zurückkommen weiter", warten(8, () -> hat("weiter")));
+        pruefen.accept("TikTok neu: Bild läuft danach mit", bildLaeuft("tiktok_neu_04_zurueck", 3));
+
+        // Lupe: eigene Suchleiste, gleich lostippen
+        gemeldet.clear();
+        klick(0.93f, 0.075f);
+        pruefen.accept("TikTok neu: Die Lupe führt zu Entdecken", warten(10, () -> hat("seite=/explore")));
+        pruefen.accept("TikTok neu: Suchfeld ist gleich aktiv", warten(5, () -> ctx.computeOnClient(mc -> TikTok.seite().zustand().tippt())));
+        warten(5, () -> hat("entdecken="));
+        String e = zeile("entdecken=");
+        pruefen.accept("TikTok neu: Entdecken passt aufs Handy (" + e + ")",
+                e.contains("x=0 b=390 leiste=0") && e.contains("suchleiste=84") && e.contains("darunter=true") && e.contains("dunkel=true"));
+        ctx.getInput().typeChars("minecraft häuser");
+        ctx.waitTicks(10);
+        ctx.takeScreenshot("tiktok_neu_05_entdecken");
+        ctx.getInput().pressKey(GLFW.GLFW_KEY_ENTER);
+        pruefen.accept("TikTok neu: Suche schickt den Text ab (" + zeile("seite=/search") + ")", warten(10, () -> hat("seite=/search suche=minecraft häuser")));
+        ctx.waitTicks(30);
+        ctx.takeScreenshot("tiktok_neu_06_suche");
+
+        // Im Voraus laden: Handy einstecken, App zu, Handy wieder herausholen – TikTok lädt still, beim Antippen läuft es sofort
+        ctx.runOnClient(mc -> {
+            TikTok.schliessen();
+            HandyMod.anzeige().home();
+            HandyMod.anzeige().umschalten();
+            TikTok.wieNachNeustart();
+        });
+        gemeldet.clear();
+        ctx.waitTicks(20);
+        pruefen.accept("TikTok neu: Handy in der Tasche lädt nichts", ctx.computeOnClient(mc -> TikTok.tab() == null));
+        ctx.runOnClient(mc -> HandyMod.anzeige().umschalten());
+        pruefen.accept("TikTok neu: Handy in der Hand lädt TikTok schon", warten(20, () -> hat("seite=/foryou")));
+        ctx.waitTicks(60);
+        pruefen.accept("TikTok neu: Im Voraus geladen spielt nichts", ctx.computeOnClient(mc -> !TikTok.hoerbar()) && !uhr().endsWith("spielt"));
+        gemeldet.clear();
+        long t = System.nanoTime();
+        oeffnen();
+        boolean spielt = warten(5, () -> uhr().endsWith("spielt"));
+        long ms = (System.nanoTime() - t) / 1_000_000;
+        pruefen.accept("TikTok neu: Beim Antippen läuft das Video sofort (" + ms + " ms)", spielt && ms < 2500);
+        pruefen.accept("TikTok neu: auch dann mit Bild", bildLaeuft("tiktok_neu_07_vorab", 3));
+    }
+
+    private void klickKnopf(String name) {
+        String o = auswerten("(function(){var r=document.querySelector('[data-e2e=\"" + name + "\"] button').getBoundingClientRect();"
+                + "return (r.x+r.width/2)/innerWidth+'|'+(r.y+r.height/2)/innerHeight})()");
+        String[] t = o.split("\\|");
+        klick(Float.parseFloat(t[0]), Float.parseFloat(t[1]));
+    }
+
+    private String auswerten(String skript) {
+        TikTokTab s = ctx.computeOnClient(mc -> TikTok.seite());
+        try {
+            String r = s == null ? null : s.leitung.auswerten(skript).get(2, java.util.concurrent.TimeUnit.SECONDS);
+            return r == null ? "" : r;
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    private String uhr() {
+        return auswerten(TikTokNachbau.UHR);
+    }
+
+    /** Fotografiert den Schirm mehrmals und vergleicht: Zeigt das Handy die Sekunde des Videos, die gerade zu hören ist? */
+    private boolean bildLaeuft(String name, int anzahl) {
+        int gut = 0;
+        StringBuilder was = new StringBuilder();
+        for (int i = 0; i < anzahl; i++) {
+            String[] vorher = uhr().split("\\|");
+            Path datei = ctx.takeScreenshot(i == 0 ? name : name + "_" + i);
+            String[] nachher = uhr().split("\\|");
+            if (vorher.length == 3 && nachher.length == 3) {
+                try {
+                    var bild = javax.imageio.ImageIO.read(datei.toFile());
+                    double[] p = punkt(0.5f, 0.25f);
+                    int rgb = bild.getRGB((int) p[0], (int) p[1]);
+                    double von = Double.parseDouble(vorher[0]);
+                    double bis = Double.parseDouble(nachher[0]);
+                    boolean ok = nachher[2].equals("spielt") && TikTokNachbau.passt(rgb, Integer.parseInt(vorher[1]), von, bis < von ? bis + 12 : bis);
+                    gut += ok ? 1 : 0;
+                    was.append(String.format(java.util.Locale.ROOT, " %.2f–%.2f s #%06x %s;", von, bis, rgb & 0xFFFFFF, ok ? "passt" : "PASST NICHT"));
+                } catch (IOException e) {
+                    was.append(' ').append(e);
+                }
+            } else {
+                was.append(" keine Uhr;");
+            }
+            ctx.waitTicks(9);
+        }
+        info.accept("TikTok neu, " + name + ":" + was);
+        return gut == anzahl;
     }
 
     /** Das echte TikTok: nur anschauen, nichts anklicken. */
@@ -306,73 +429,5 @@ public final class TikTokClientTest {
             }
         }
         return p;
-    }
-
-    private void antworten(HttpExchange ex, Path[] videos) throws IOException {
-        try {
-            String pfad = ex.getRequestURI().getPath();
-            String frage = ex.getRequestURI().getRawQuery();
-            if (pfad.startsWith("/video/tos/")) {
-                videoSenden(ex, videos[pfad.charAt(pfad.lastIndexOf(".mp4") - 1) - '0']);
-                return;
-            }
-            if (pfad.equals("/melde")) {
-                gemeldet.add(URLDecoder.decode(frage, StandardCharsets.UTF_8));
-                senden(ex, 200, "text/plain", "ok");
-                return;
-            }
-            String datei = pfad.startsWith("/login") ? "login.html" : "feed.html";
-            try (InputStream ein = TikTokClientTest.class.getResourceAsStream("/tiktok-nachbau/" + datei)) {
-                String html = new String(ein.readAllBytes(), StandardCharsets.UTF_8);
-                StringBuilder liste = new StringBuilder();
-                for (int i = 0; i < VIDEOS; i++) {
-                    String url = "http://localhost:" + port + "/video/tos/t/b/v" + i + ".mp4";
-                    liste.append(i == 0 ? "" : ",").append("{\"id\":\"n").append(i).append("\",\"video\":{\"playAddr\":\"").append(url)
-                            .append("\",\"bitrateInfo\":[{\"CodecType\":\"h264\",\"Bitrate\":1000000,\"PlayAddr\":{\"Width\":576,\"Height\":1024,\"UrlList\":[\"")
-                            .append(url).append("?a=1\"]}}]}}");
-                }
-                senden(ex, 200, "text/html; charset=utf-8", html.replace("__LISTE__", liste).replace("__PORT__", String.valueOf(port)));
-            }
-        } finally {
-            ex.close();
-        }
-    }
-
-    private static void senden(HttpExchange ex, int status, String typ, String text) throws IOException {
-        byte[] b = text.getBytes(StandardCharsets.UTF_8);
-        ex.getResponseHeaders().add("Content-Type", typ);
-        ex.sendResponseHeaders(status, b.length);
-        ex.getResponseBody().write(b);
-    }
-
-    /** Wie TikToks Videoserver: Teilbereiche, Freigabe nur für die anfragende Seite, und so schnell wie eine normale Leitung. */
-    private void videoSenden(HttpExchange ex, Path datei) throws IOException {
-        byte[] d = Files.readAllBytes(datei);
-        String herkunft = ex.getRequestHeaders().getFirst("Origin");
-        if (herkunft != null) {
-            freigabe.put(ex.getRequestURI().toString(), herkunft);
-            ex.getResponseHeaders().add("Access-Control-Allow-Origin", herkunft);
-            ex.getResponseHeaders().add("Access-Control-Allow-Credentials", "true");
-        }
-        String r = ex.getRequestHeaders().getFirst("Range");
-        int von = 0;
-        int bis = d.length - 1;
-        if (r != null) {
-            String[] t = r.substring(6).split("-", 2);
-            von = Integer.parseInt(t[0]);
-            bis = t[1].isEmpty() ? bis : Math.min(bis, Integer.parseInt(t[1]));
-            ex.getResponseHeaders().add("Content-Range", "bytes " + von + "-" + bis + "/" + d.length);
-        }
-        ex.getResponseHeaders().add("Content-Type", "video/mp4");
-        ex.sendResponseHeaders(r == null ? 200 : 206, bis - von + 1);
-        try (var aus = ex.getResponseBody()) {
-            Thread.sleep(60);
-            for (int p = von; p <= bis; p += 32768) { // rund 16 MBit/s
-                aus.write(d, p, Math.min(32768, bis - p + 1));
-                Thread.sleep(16);
-            }
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-        }
     }
 }

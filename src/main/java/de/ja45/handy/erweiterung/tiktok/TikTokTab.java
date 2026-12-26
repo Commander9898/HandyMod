@@ -4,6 +4,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.google.gson.JsonPrimitive;
 import de.ja45.handy.erweiterung.HandyErweiterung;
+import de.ja45.handy.erweiterung.browser.Browser;
 import de.ja45.handy.erweiterung.browser.SeitenLeitung;
 import de.ja45.handy.erweiterung.browser.VideoUmwandler;
 import java.io.IOException;
@@ -25,16 +26,18 @@ final class TikTokTab {
     private static final int VORAUS = 3;
 
     /** Was die Seite zuletzt gemeldet hat. */
-    record Zustand(String art, String bereich, boolean video, boolean tippt, boolean gast, boolean da, boolean dialog, boolean ton) {
-        static final Zustand LEER = new Zustand("liste", "", false, false, false, false, false, false);
+    record Zustand(String art, String bereich, boolean video, boolean tippt, boolean gast, boolean da, boolean dialog, boolean ton, boolean suche) {
+        static final Zustand LEER = new Zustand("liste", "", false, false, false, false, false, false, false);
     }
 
     final VideoListe videos = new VideoListe();
     private final CefBrowser browser;
-    private final SeitenLeitung leitung;
+    final SeitenLeitung leitung;
     private volatile Zustand zustand = Zustand.LEER;
     private volatile boolean verbunden;
-    private volatile boolean pausiert;
+    /** Soll gerade nichts spielen (App verlassen, Handy weg oder im Voraus geladen)? */
+    private boolean pausiert;
+    private boolean ersteSeite = true;
     private volatile String fremd;
 
     TikTokTab(CefBrowser browser) {
@@ -45,9 +48,16 @@ final class TikTokTab {
     /** Verbindet den Tab und öffnet die Adresse. Dauert einen Moment, nicht auf dem Spiel-Thread aufrufen. */
     void starten(String url) {
         VideoUmwandler.beobachter(this::angefordert);
-        verbunden = leitung.verbinden(skript());
+        verbunden = leitung.verbinden(skript(), List.of(DUNKEL));
+        synchronized (this) {
+            Browser.Tab.bildrate(browser, !pausiert);
+        }
         browser.loadURL(url);
     }
+
+    /** Dunkle Ansicht wie in der App: Uhr und Akku des Handys sind weiß und wären auf hellen Seiten nicht zu lesen. */
+    private static final SeitenLeitung.Befehl DUNKEL = new SeitenLeitung.Befehl("Emulation.setEmulatedMedia",
+            JsonParser.parseString("{\"features\":[{\"name\":\"prefers-color-scheme\",\"value\":\"dark\"}]}").getAsJsonObject());
 
     void beenden() {
         leitung.trennen();
@@ -68,7 +78,15 @@ final class TikTokTab {
         switch (text(o, "t")) {
             case "start" -> {
                 zustand = Zustand.LEER;
-                pausiert = false;
+                if (ersteSeite) {
+                    ersteSeite = false;
+                    leitung.befehl("Page.resetNavigationHistory", new JsonObject()); // „Zurück“ soll nicht auf die leere Seite davor führen
+                }
+                synchronized (this) {
+                    if (pausiert) {
+                        ruf("pause()"); // neue Seite, weiß davon noch nichts
+                    }
+                }
                 // Den Anfang des Feeds merkt sich TikTok vom letzten Mal – der ist da, bevor die Seite geladen ist
                 leitung.auswerten("/^\\/(foryou)?$/.test(location.pathname)&&localStorage.getItem('fyp-feed-cache')||''")
                         .thenAcceptAsync(this::antwort);
@@ -78,7 +96,7 @@ final class TikTokTab {
             case "zustand" -> {
                 boolean vorherGast = zustand.gast();
                 zustand = new Zustand(text(o, "art"), text(o, "bereich"), ja(o, "video"), ja(o, "tippt"), ja(o, "gast"), ja(o, "da"), ja(o, "dialog"),
-                        ja(o, "ton"));
+                        ja(o, "ton"), ja(o, "suche"));
                 if (vorherGast && !zustand.gast() && zustand.da()) {
                     sichern(); // gerade angemeldet
                 }
@@ -90,6 +108,12 @@ final class TikTokTab {
                 }
             }
             case "spulen" -> VideoUmwandler.eilig(text(o, "src"));
+            case "haengt" -> {
+                HandyErweiterung.LOG.warn("[HandyErweiterung] TikTok: Der Ton läuft, das Bild steht: {}", json);
+                if (!text(o, "stufe").equals("1")) {
+                    VideoUmwandler.verwerfen(text(o, "src"));
+                }
+            }
             default -> {
                 // unbekannt
             }
@@ -121,13 +145,16 @@ final class TikTokTab {
     }
 
     private void angefordert(String url) {
+        synchronized (this) {
+            if (pausiert) {
+                return;
+            }
+        }
         vorbereiten(videos.nach(url, VORAUS));
     }
 
-    private void vorbereiten(List<VideoListe.Video> l) {
-        if (!pausiert) {
-            l.forEach(v -> VideoUmwandler.vorbereiten(basis(), v.url(), v.adressen(), v.bitrate()));
-        }
+    private static void vorbereiten(List<VideoListe.Video> l) {
+        l.forEach(v -> VideoUmwandler.vorbereiten(basis(), v.url(), v.adressen(), v.bitrate()));
     }
 
     // ------------------------------------------------------------------ App → Seite
@@ -149,10 +176,11 @@ final class TikTokTab {
         ruf("gehe('" + ziel + "')");
     }
 
-    void pause(boolean an) {
+    synchronized void pause(boolean an) {
         if (pausiert != an) {
             pausiert = an;
             ruf(an ? "pause()" : "spiel()");
+            Browser.Tab.bildrate(browser, !an);
             if (an) {
                 sichern();
             }

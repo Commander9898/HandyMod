@@ -371,6 +371,13 @@ public final class VideoUmwandler {
         }
     }
 
+    /** Dieses umgewandelte Video zeigt kein Bild: vergessen, die nächste Anfrage wandelt es neu um. */
+    public static void verwerfen(String url) {
+        String k = echter(schluessel(url));
+        entfernen(cacheOrdner.resolve(k + MARKE));
+        AUFTRAEGE.computeIfPresent(k, (key, a) -> a.fertig ? null : a);
+    }
+
     /** Nur für Tests: alles vergessen, wie nach einem Neustart des Spiels. */
     static void vergessen() {
         AUFTRAEGE.values().stream().filter(a -> !a.fertig).forEach(Auftrag::abbrechen);
@@ -702,7 +709,7 @@ public final class VideoUmwandler {
     private static final String MARKE = ".ok";
 
     /** Fertig: Erst mit dieser Markierung zählt die Datei beim nächsten Mal. */
-    private static void speichern(Auftrag a) throws IOException {
+    static void speichern(Auftrag a) throws IOException {
         Files.write(cacheOrdner.resolve(a.schluessel + MARKE), List.of(FASSUNG, a.datei.getFileName().toString(), a.mime, a.freigabe, String.valueOf(a.gesamt)));
     }
 

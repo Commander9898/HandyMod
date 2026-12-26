@@ -175,6 +175,13 @@ fabricApi {
     }
 }
 
+// Nachgebaute TikTok-Seite samt Videos: für den Test im Spiel und den Browser-Prüfstand
+sourceSets {
+    [test, gametest].each {
+        it.java.srcDir 'src/nachbau/java'
+        it.resources.srcDir 'src/nachbau/resources'
+    }
+}
 
 // Fabric lädt eingebettete JARs nur, wenn sie sich als Mod ausweisen – Concentus bekommt deshalb eine fabric.mod.json
 tasks.register('opusModJar', Zip) {

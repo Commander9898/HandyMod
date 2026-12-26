@@ -31,6 +31,31 @@
     try { delete window[n]; } catch (e) { /* bleibt */ }
   });
 
+  // ---------------------------------------------------------------- Anhalten
+  // Ist die App zu oder die Seite nur im Voraus geladen, darf nichts spielen. Das gilt auch für die Musik unter Fotos, die TikTok
+  // nicht in die Seite hängt; darum hier mitzählen, was gerade läuft.
+  var angehalten = document.visibilityState === 'hidden', laeuft = new Set(), gleich = new Set();
+  function merken(e) {
+    laeuft.add(e);
+    if (e.handyMerkt) return;
+    e.handyMerkt = 1;
+    e.addEventListener('play', function () { laeuft.add(e); });
+    ['pause', 'ended', 'emptied'].forEach(function (n) { e.addEventListener(n, function () { laeuft.delete(e); }); });
+  }
+  function anhalten(e) { gleich.add(e); e.pause(); }
+  var abspielen = HTMLMediaElement.prototype.play;
+  HTMLMediaElement.prototype.play = function () {
+    merken(this);
+    var p = abspielen.apply(this, arguments);
+    if (angehalten) anhalten(this);
+    return p;
+  };
+  document.addEventListener('play', function (ev) {
+    if (!(ev.target instanceof HTMLMediaElement)) return;
+    merken(ev.target);
+    if (angehalten) anhalten(ev.target);
+  }, true);
+
   function q(s, w) { return (w || document).querySelector(s); }
   function sichtbar(e) { if (!e) return false; var r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; }
 
@@ -129,20 +154,21 @@
   function bildPruefen() {
     var v = aktivesVideo();
     if (!v || v.paused || v.seeking || v.readyState < 3 || !v.videoWidth || document.visibilityState !== 'visible') { wacht.v = null; return; }
-    var n = v.getVideoPlaybackQuality().totalVideoFrames;
-    if (v !== wacht.v || v.currentSrc !== wacht.src || n !== wacht.bilder || v.currentTime < wacht.zeit) {
-      wacht = { v: v, src: v.currentSrc, bilder: n, zeit: v.currentTime, stufe: v.currentSrc === wacht.src ? wacht.stufe : 0 };
+    var n = v.getVideoPlaybackQuality().totalVideoFrames, src = v.currentSrc.replace(/#.*$/, '');
+    if (v !== wacht.v || src !== wacht.src || n !== wacht.bilder || v.currentTime < wacht.zeit) {
+      wacht = { v: v, src: src, bilder: n, zeit: v.currentTime, stufe: src === wacht.src ? wacht.stufe : 0 };
       return;
     }
     if (v.currentTime - wacht.zeit < 1.2 || wacht.stufe > 1) return;
     wacht.stufe++;
     wacht.v = null;
-    melde({ t: 'haengt', src: String(v.currentSrc), stufe: wacht.stufe, zeit: Math.round(v.currentTime * 10) / 10, bilder: n, breite: v.videoWidth });
-    if (wacht.stufe === 1) v.currentTime = v.currentTime; else setTimeout(function () { neuLaden(v); }, 200);
+    melde({ t: 'haengt', src: src, stufe: wacht.stufe, zeit: Math.round(v.currentTime * 10) / 10, bilder: n, breite: v.videoWidth });
+    if (wacht.stufe === 1) v.currentTime = v.currentTime; else setTimeout(function () { neuLaden(v, src); }, 200);
   }
-  function neuLaden(v) {
+  // Mit src fragt Chromium wirklich neu an: Eine bekannte Adresse nimmt es minutenlang aus seinem eigenen Speicher
+  function neuLaden(v, src) {
     var stelle = v.currentTime, lief = !v.paused;
-    v.load();
+    if (src) v.src = src + '#' + Date.now(); else v.load();
     if (stelle > 1) v.addEventListener('loadedmetadata', function () { v.currentTime = stelle; }, { once: true });
     if (lief) v.play().catch(function () { });
   }
@@ -184,7 +210,7 @@
       gast: gast, da: !!q('#app') && (vollbild || gast || !!q('[data-e2e="nav-profile"]') || b === 'anmelden'),
       suche: mitSuche,
       dialog: [].some.call(document.querySelectorAll('[role="dialog"],[data-e2e="login-modal"],[id*="captcha" i]'), sichtbar),
-      ton: [].some.call(document.querySelectorAll('video'), function (v) { return !v.paused && !v.ended && !v.muted && v.volume > 0; })
+      ton: Array.from(laeuft).some(function (v) { return !v.paused && !v.muted && v.volume > 0; })
     };
     var s = JSON.stringify(o);
     if (s !== letzter) { letzter = s; melde(o); }
@@ -238,7 +264,6 @@
     });
     return best;
   }
-  var pausiert = null;
   window.__handyTikTok = {
     weiter: function (richtung) {
       if (richtung > 0 ? druecke('[data-e2e="feed-navigation-next"],[data-e2e="arrow-right"]')
@@ -260,8 +285,13 @@
       if (u) location.href = u;
     },
     pausieren: function () { var v = aktivesVideo(); if (v) { if (v.paused) v.play().catch(function () { }); else v.pause(); } },
-    pause: function () { var v = aktivesVideo(); pausiert = v && !v.paused ? v : null; [].forEach.call(document.querySelectorAll('video,audio'), function (e) { e.pause(); }); },
-    spiel: function () { if (pausiert && pausiert.isConnected) pausiert.play().catch(function () { }); pausiert = null; }
+    pause: function () { angehalten = true; Array.from(laeuft).forEach(anhalten); },
+    spiel: function () {
+      angehalten = false;
+      var l = Array.from(gleich);
+      gleich.clear();
+      l.forEach(function (e) { if (e.isConnected || e instanceof HTMLAudioElement) e.play().catch(function () { }); });
+    }
   };
   melde({ t: 'start' });
   // Die ersten Videos stehen schon im HTML – sofort Bescheid geben, damit ihr Anfang bereitliegt, wenn TikTok sie braucht
