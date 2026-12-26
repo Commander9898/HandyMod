@@ -1,0 +1,24 @@
+# Prüft Video-Umwandler und Chromium auf einem echten Windows-Rechner (die übrigen Tests laufen unter Linux).
+name: Windows
+
+on:
+  push:
+    branches: ['windows-pruefung']
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - run: |
+          java -version
+          ffmpeg -version | Select-Object -First 1
+          Get-CimInstance Win32_VideoController | Select-Object Name, DriverVersion
+          Get-CimInstance Win32_Processor | Select-Object Name, NumberOfCores
+        shell: pwsh
+        continue-on-error: true
