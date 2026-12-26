@@ -110,7 +110,7 @@ public final class VideoUmwandler {
     private static Thread faden(Runnable r) {
         Thread t = new Thread(r, "HandyMod-Videoumwandlung");
         t.setDaemon(true);
-        t.setPriority(Thread.NORM_PRIORITY + 2);
+        t.setPriority(Thread.NORM_PRIORITY - 1);
         return t;
     }
 
