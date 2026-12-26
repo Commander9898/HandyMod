@@ -72,6 +72,8 @@ public final class VideoUmwandler {
             + "HTMLMediaElement.prototype.canPlayType=function(t){var r=o.call(this,t);"
             + "if(!r&&/^(video|audio)\\/(mp4|quicktime|x-m4v)/i.test(t||''))return 'probably';return r;};}catch(e){}})();";
 
+    private static final String SPERRE = SeitenLeitung.sperre("");
+
     static final ExecutorService ARBEIT = Executors.newCachedThreadPool(r -> {
         Thread t = new Thread(r, "HandyMod-Videoumwandlung");
         t.setDaemon(true);
@@ -168,6 +170,9 @@ public final class VideoUmwandler {
             @Override
             public void onLoadStart(CefBrowser browser, CefFrame frame, CefRequest.TransitionType typ) {
                 frame.executeJavaScript(SHIM, frame.getURL(), 0);
+                if (Browser.aufnahme() && !frame.isMain()) {
+                    frame.executeJavaScript(SPERRE, frame.getURL(), 0); // eingebettete fremde Seiten laufen in eigenen Prozessen
+                }
             }
 
             @Override

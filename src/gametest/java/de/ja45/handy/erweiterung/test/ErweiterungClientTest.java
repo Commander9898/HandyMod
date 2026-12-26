@@ -233,6 +233,13 @@ public final class ErweiterungClientTest implements FabricClientGameTest {
                 bericht();
                 return;
             }
+            if (System.getenv("HANDY_NUR_DISCORD") != null) {
+                var discord = new de.ja45.handy.erweiterung.webapp.DiscordClientTest(ctx, this::pruefen, this::ergebnisZeile);
+                discord.laden();
+                discord.test();
+                bericht();
+                return;
+            }
             if (System.getenv("HANDY_NUR_VIDEOAPPS") != null) {
                 new de.ja45.handy.erweiterung.webapp.WebAppsClientTest(ctx, this::pruefen, this::ergebnisZeile).test();
                 bericht();
@@ -1002,10 +1009,13 @@ public final class ErweiterungClientTest implements FabricClientGameTest {
             anruf17Test(ctx, welt);
             armTest(ctx, welt);
 
-            // 5q) Browser
+            // 5q) Browser; Discord muss schon da sein, wenn Chromium startet
+            var discord = new de.ja45.handy.erweiterung.webapp.DiscordClientTest(ctx, this::pruefen, this::ergebnisZeile);
+            discord.laden();
             browserTest(ctx);
             new de.ja45.handy.erweiterung.tiktok.TikTokClientTest(ctx, this::pruefen, this::ergebnisZeile).test();
             new de.ja45.handy.erweiterung.webapp.WebAppsClientTest(ctx, this::pruefen, this::ergebnisZeile).test();
+            discord.test();
 
             // 5g) Handy im Inventar
             ctx.runOnClient(mc -> {

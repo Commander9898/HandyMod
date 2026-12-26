@@ -144,6 +144,15 @@ public final class SeitenLeitung {
         return s.replace("'__HANDY_ICH__'", new JsonPrimitive(s.replace("__HANDY_ICH__", "")).toString());
     }
 
+    /**
+     * Sperrt Mikrofon, Kamera und Bildschirm für die Seiten eines Tabs; gehört vor alle anderen Skripte.
+     *
+     * @param erlaubt Rechnername, der sie trotzdem bekommt (Discord in seiner eigenen App), sonst leer
+     */
+    public static String sperre(String erlaubt) {
+        return datei("/assets/handymod_erweiterung/browser/sperre.js").replace("'__HANDY_ERLAUBT__'", new JsonPrimitive(erlaubt).toString()) + "\n";
+    }
+
     /** Eine Textdatei aus der Mod. */
     public static String datei(String pfad) {
         try (java.io.InputStream ein = SeitenLeitung.class.getResourceAsStream(pfad)) {

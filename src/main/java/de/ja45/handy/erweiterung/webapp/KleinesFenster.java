@@ -244,7 +244,7 @@ public final class KleinesFenster {
         if (!drauf) {
             if (v.wartet()) {
                 Bausteine.laden(z, Math.round(cx), Math.round(cy), Farben.WEISS);
-            } else if (!v.laeuft()) {
+            } else if (!v.laeuft() && !app.chat) {
                 z.kreis(cx, cy, k * 1.2f, 0xA0000000);
                 Symbole.abspielen(z, cx, cy, k * 1.1f, Farben.WEISS);
             }
@@ -253,11 +253,19 @@ public final class KleinesFenster {
         }
         z.g.nextStratum();
         z.rund(x, y, b, h, 4, 0x60000000);
-        knopf(z, m, cx, cy, k * 1.4f, app.seite()::umschalten);
-        if (v.laeuft()) {
-            Symbole.pause(z, cx, cy, k * 1.3f, Farben.WEISS);
+        if (app.chat) { // einen Stream hält man nicht an; praktischer ist das eigene Mikrofon
+            boolean stumm = app.zustand().stumm();
+            if (app.zustand().sprache()) {
+                knopf(z, m, cx, cy, k * 1.4f, () -> SprachPille.mikrofon(app));
+                Symbole.mikrofon(z, cx, cy, k * 1.7f, stumm ? 0xFFFF6961 : Farben.WEISS, stumm);
+            }
         } else {
-            Symbole.abspielen(z, cx, cy, k * 1.3f, Farben.WEISS);
+            knopf(z, m, cx, cy, k * 1.4f, app.seite()::umschalten);
+            if (v.laeuft()) {
+                Symbole.pause(z, cx, cy, k * 1.3f, Farben.WEISS);
+            } else {
+                Symbole.abspielen(z, cx, cy, k * 1.3f, Farben.WEISS);
+            }
         }
         if (!v.live() && b > k * 9) {
             knopf(z, m, cx - k * 3.2f, cy, k, () -> app.seite().spulen(-10));

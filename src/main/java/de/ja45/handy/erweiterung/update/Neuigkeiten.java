@@ -16,6 +16,13 @@ public final class Neuigkeiten {
 
     /** Neueste zuerst. */
     public static final List<Ausgabe> ALLE = List.of(
+            new Ausgabe("0.22.0", "Discord", List.of(
+                    new Punkt("app_discord", "Discord als App", "Im AppStore unter „Freunde“ laden. Das echte Discord mit deinem Konto: Server, Nachrichten, Sprachkanäle und Streams."),
+                    new Punkt("app_discord", "Anmelden per QR-Code", "Auf der Anmeldeseite unten antippen und mit der Discord-App auf deinem echten Handy scannen."),
+                    new Punkt("app_discord", "Hochkant oder quer", "Unten auf die drei Punkte. Im Vollbild erscheint links ein Knopf zum Drehen."),
+                    new Punkt("app_discord", "Handy weg, Gespräch bleibt", "Du bleibst im Sprachkanal, Streams laufen klein weiter, neue Nachrichten kommen als Mitteilung."),
+                    new Punkt("app_discord", "Selbst übertragen", "Nur Minecraft oder den ganzen Bildschirm. Das Handy fragt vorher."),
+                    new Punkt("app_einstellungen", "Tasten für Mikrofon und Ton", "In den Tasteneinstellungen von Minecraft unter „Handy – Erweiterung“."))),
             new Ausgabe("0.21.0", "YouTube und Twitch", List.of(
                     new Punkt("app_youtube", "YouTube als App", "Liegt schon auf deinem Startbildschirm: Videos, Shorts, Livestreams, Abos und Kommentare, mit deinem Konto."),
                     new Punkt("app_twitch", "Twitch als App", "Streams mit Chat, Aufzeichnungen, Clips und deine gefolgten Kanäle."),

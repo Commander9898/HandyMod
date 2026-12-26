@@ -16,16 +16,17 @@ import java.util.Map;
 import org.cef.browser.CefBrowser;
 
 /**
- * Die Webseite einer Video-App in ihrem Chromium-Tab: Handy-Ansicht mit echten Berührungen, Umwandlung von Livestreams,
+ * Die Webseite einer App in ihrem Chromium-Tab: Handy-Ansicht mit echten Berührungen, Umwandlung von Livestreams,
  * und was die Seite meldet. Kennt weder Minecraft noch das Handy.
  */
 final class WebAppTab {
     /**
      * Das Video, um das es gerade geht.
      *
-     * @param ort wo das Bild auf der Seite liegt, ohne schwarze Ränder: x, y, Breite, Höhe in Seiten-Pixeln
+     * @param ort   wo das Bild auf der Seite liegt, ohne schwarze Ränder: x, y, Breite, Höhe in Seiten-Pixeln
+     * @param strom kommt live von einem anderen Menschen (Stream oder Kamera in Discord), keine Datei
      */
-    record Video(boolean laeuft, boolean stumm, boolean zuEnde, boolean wartet, int b, int h, float[] ort, boolean live) {
+    record Video(boolean laeuft, boolean stumm, boolean zuEnde, boolean wartet, int b, int h, float[] ort, boolean live, boolean strom) {
         boolean hochkant() {
             return b > 0 && h > b;
         }
@@ -40,9 +41,14 @@ final class WebAppTab {
      *
      * @param regler Leisten zum Ziehen (Fortschritt, Lautstärke), nur im Vollbild
      * @param video  oder null
+     * @param sprache mit einem Sprachkanal verbunden (nur Discord, ebenso die nächsten)
+     * @param stumm   eigenes Mikrofon aus
+     * @param teilt   überträgt gerade den Bildschirm
+     * @param tiefe   was „Zurück“ noch schließen kann: 2 = Menü oder Fenster, 1 = Chat (dahinter liegt die Kanalliste), 0 = nichts
      */
-    record Zustand(String pfad, boolean daheim, boolean tippt, boolean da, List<float[]> regler, Video video) {
-        static final Zustand LEER = new Zustand("", true, false, false, List.of(), null);
+    record Zustand(String pfad, boolean daheim, boolean tippt, boolean da, List<float[]> regler, Video video, boolean sprache, boolean stumm,
+            boolean teilt, int tiefe) {
+        static final Zustand LEER = new Zustand("", true, false, false, List.of(), null, false, true, false, 0);
     }
 
     private final WebApp app;
@@ -68,7 +74,7 @@ final class WebAppTab {
 
     /** Verbindet den Tab und öffnet die Adresse. Dauert einen Moment, nicht auf dem Spiel-Thread aufrufen. */
     void starten(String url, boolean pc) {
-        verbunden = leitung.verbinden(skript(app, laut), ansicht(pc));
+        verbunden = leitung.verbinden(skript(app, laut), ansicht(app, pc));
         browser.loadURL(url);
     }
 
@@ -126,13 +132,18 @@ final class WebAppTab {
                 }
             }
             default -> {
-                // unbekannt
+                if (app.chat) {
+                    ChatNachrichten.annehmen(app, this, text(o, "t"), o);
+                }
             }
         }
     }
 
     private void neueSeite() {
         zustand = Zustand.LEER;
+        if (app.chat) {
+            net.minecraft.client.Minecraft.getInstance().execute(() -> app.frage(null)); // die alte Seite wartet nicht mehr auf Antwort
+        }
         leerSeit = System.currentTimeMillis();
         if (ersteSeite) {
             ersteSeite = false;
@@ -146,7 +157,7 @@ final class WebAppTab {
         Video v = null;
         if (o.get("v") instanceof JsonObject j) {
             float[] r = zahlen(j.get("r"));
-            v = new Video(ja(j, "l"), ja(j, "s"), ja(j, "e"), ja(j, "w"), ganz(j, "b"), ganz(j, "h"), r.length == 4 ? r : new float[4], ja(j, "live"));
+            v = new Video(ja(j, "l"), ja(j, "s"), ja(j, "e"), ja(j, "w"), ganz(j, "b"), ganz(j, "h"), r.length == 4 ? r : new float[4], ja(j, "live"), ja(j, "strom"));
         }
         List<float[]> regler = new ArrayList<>();
         if (o.get("regler") instanceof JsonArray a) {
@@ -157,7 +168,8 @@ final class WebAppTab {
                 }
             }
         }
-        return new Zustand(text(o, "pfad"), ja(o, "daheim"), ja(o, "tippt"), ja(o, "da"), List.copyOf(regler), v);
+        return new Zustand(text(o, "pfad"), ja(o, "daheim"), ja(o, "tippt"), ja(o, "da"), List.copyOf(regler), v, ja(o, "sprache"), !o.has("stumm") || ja(o, "stumm"),
+                ja(o, "teilt"), ganz(o, "tiefe"));
     }
 
     // ------------------------------------------------------------------ App → Seite
@@ -191,6 +203,33 @@ final class WebAppTab {
         ruf("insBild()");
     }
 
+    void zurueck() {
+        ruf("zurueck()");
+    }
+
+    /** Antwort auf eine Rückfrage der Seite. @param a true, false oder das Fenster, das übertragen werden soll */
+    void antwort(int frage, Object a) {
+        ruf("antwort(" + frage + "," + new Gson().toJson(a) + ")");
+    }
+
+    /** Die Mitteilung wurde angetippt: Discord springt zur Nachricht. */
+    void mitteilung(int nummer) {
+        ruf("mitteilung(" + nummer + ")");
+    }
+
+    /** Taste direkt an die Seite, auch wenn sie gerade nicht zu sehen ist. @param mods 2 = Strg, 8 = Umschalt */
+    void taste(String code, String key, int nummer, int mods) {
+        for (String art : new String[] {"rawKeyDown", "keyUp"}) {
+            JsonObject o = new JsonObject();
+            o.addProperty("type", art);
+            o.addProperty("modifiers", mods);
+            o.addProperty("windowsVirtualKeyCode", nummer);
+            o.addProperty("code", code);
+            o.addProperty("key", key);
+            leitung.befehl("Input.dispatchKeyEvent", o);
+        }
+    }
+
     private void ruf(String befehl) {
         browser.executeJavaScript("window.__handyApp&&window.__handyApp." + befehl, "handymod", 0);
     }
@@ -212,7 +251,7 @@ final class WebAppTab {
 
     /** Wechselt zwischen Handy- und PC-Ansicht und öffnet dann die Adresse. */
     void ansichtWechseln(boolean pc, String url) {
-        var fertig = ansicht(pc).stream().map(b -> leitung.befehl(b.name(), b.werte())).toArray(java.util.concurrent.CompletableFuture[]::new);
+        var fertig = ansicht(app, pc).stream().map(b -> leitung.befehl(b.name(), b.werte())).toArray(java.util.concurrent.CompletableFuture[]::new);
         java.util.concurrent.CompletableFuture.allOf(fertig).orTimeout(3, java.util.concurrent.TimeUnit.SECONDS).whenComplete((r, t) -> browser.loadURL(url));
     }
 
@@ -230,20 +269,24 @@ final class WebAppTab {
     /**
      * Dieselben Schalter wie die Geräteansicht in Chrome: Die Seite hält das Fenster für ein Handy mit Touchscreen. Dass es
      * die HandyMod ist, steht dabei.
+     * <p>
+     * Discord schaltet Sprachkanäle und Streams in Handy-Browsern ab. Als Tablet („ohne Mobile“) zeigt es dieselbe schmale Ansicht mit
+     * allem. Und als PC braucht es den Namen Chrome: Chromium nennt sich hier nur „MCEF“, was Discord für ein altes Safari hält.
      */
-    static List<SeitenLeitung.Befehl> ansicht(boolean pc) {
+    static List<SeitenLeitung.Befehl> ansicht(WebApp app, boolean pc) {
         String sprache = Browser.sprache();
         JsonObject ua = new JsonObject();
-        if (pc) {
+        if (pc && !app.chat) {
             ua.addProperty("userAgent", ""); // leer = so, wie Chromium sich selbst nennt
         } else {
             int v = chromium();
-            ua.addProperty("userAgent", "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/" + v
-                    + ".0.0.0 Mobile Safari/537.36 HandyMod/" + version());
+            boolean windows = System.getProperty("os.name", "").startsWith("Windows");
+            ua.addProperty("userAgent", "Mozilla/5.0 (" + (!pc ? "Linux; Android 10; K" : windows ? "Windows NT 10.0; Win64; x64" : "X11; Linux x86_64")
+                    + ") AppleWebKit/537.36 (KHTML, like Gecko) Chrome/" + v + ".0.0.0 " + (app.chat ? "" : "Mobile ") + "Safari/537.36 HandyMod/" + version());
             ua.addProperty("acceptLanguage", sprache + "," + sprache.split("-")[0] + ";q=0.9,en;q=0.8");
-            ua.addProperty("platform", "Linux armv81");
-            JsonObject m = new Gson().toJsonTree(Map.of("platform", "Android", "platformVersion", "10", "architecture", "", "model", "K", "mobile", true))
-                    .getAsJsonObject();
+            ua.addProperty("platform", !pc ? "Linux armv81" : windows ? "Win32" : "Linux x86_64");
+            JsonObject m = new Gson().toJsonTree(Map.of("platform", !pc ? "Android" : windows ? "Windows" : "Linux", "platformVersion", pc ? "" : "10",
+                    "architecture", "", "model", pc ? "" : "K", "mobile", !app.chat)).getAsJsonObject();
             JsonArray marken = new JsonArray();
             JsonObject c = new JsonObject();
             c.addProperty("brand", "Chromium");
@@ -289,8 +332,11 @@ final class WebAppTab {
         e.addProperty("probe", app.nachbau());
         e.addProperty("css", app.css);
         e.addProperty("laut", laut);
-        return SeitenLeitung.mediensource() + "\n"
-                + SeitenLeitung.datei("/assets/handymod_erweiterung/webapp/webapp.js").replace("__HANDY_APP__", e.toString());
+        String s = SeitenLeitung.datei("/assets/handymod_erweiterung/webapp/webapp.js").replace("__HANDY_APP__", e.toString());
+        if (!app.zusatz.isEmpty()) {
+            s = "(function(){" + SeitenLeitung.datei("/assets/handymod_erweiterung/webapp/" + app.zusatz) + "\n" + s + "})();";
+        }
+        return SeitenLeitung.sperre(app.aufnahmeHost()) + SeitenLeitung.mediensource() + "\n" + s;
     }
 
     private static String text(JsonObject o, String feld) {

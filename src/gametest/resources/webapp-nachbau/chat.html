@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Testchat</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:16px sans-serif;background:#20242b;color:#eee;height:100vh;display:flex;flex-direction:column}
+header{height:48px;display:flex;align-items:center;gap:12px;padding:0 12px;background:#2b313b}
+button{font:14px sans-serif;background:#3d6;border:0;border-radius:6px;height:34px;padding:0 8px;color:#012}
+main{flex:1;overflow:auto;padding:8px}p{margin:6px 0;padding:6px;background:#2b313b;border-radius:6px}
+#reihe{display:flex;flex-wrap:wrap;gap:6px;padding:6px 8px}#buehne{position:relative;height:190px;background:#000}
+#buehne video{width:100%;height:100%}#voll{position:absolute;right:8px;bottom:8px}#pop{position:absolute;left:8px;bottom:8px}
+form{display:flex;gap:8px;padding:8px;background:#2b313b}textarea{flex:1;height:40px;font:16px sans-serif;background:#111;color:#fff;border:0;border-radius:6px;padding:9px}
+#liste{position:fixed;inset:0;background:#14181e;padding:20px;display:none}#menue{position:fixed;left:40px;top:300px;width:200px;height:120px;background:#444;display:none;padding:10px}
+</style></head><body>
+<header><button class="hamburger" id="ham">|||</button><b>Testraum</b></header>
+<div id="buehne"><video id="v" autoplay playsinline muted></video><button id="pop">Fenster</button><button id="voll">Voll</button></div>
+<div id="reihe"><button id="mik">Mikro</button><button id="kam">Kamera</button><button id="teil">Teilen</button><button id="datei">Datei</button><button id="mit">Mitteilung</button><button id="lad">Laden</button></div>
+<main id="chat"><p id="n1">Erste Nachricht</p><p><a id="fremd" target="_blank" href="http://localhost:__PORT__/fremd">Fremder Link</a></p></main>
+<input type="file" id="f" multiple style="display:none">
+<form onsubmit="return false"><textarea id="t" rows="1"></textarea><button type="button" id="senden" aria-disabled="true">Los</button></form>
+<div id="liste">Raumliste<br><br><button id="raum">Testraum</button></div>
+<div id="menue" role="menu">Menü</div>
+<script>
+function $(i){return document.getElementById(i);}
+function melde(s){fetch('/melde?'+encodeURIComponent(s));}
+melde('seite='+location.pathname);
+function maus(id,f){$(id).addEventListener('click',f);}
+maus('ham',function(){$('liste').style.display='block';$('ham').style.display='none';melde('liste=auf');});
+maus('raum',function(){$('liste').style.display='none';$('ham').style.display='';melde('liste=zu');});
+$('n1').addEventListener('contextmenu',function(e){e.preventDefault();$('menue').style.display='block';melde('menue=auf');});
+addEventListener('keydown',function(e){if(e.key==='Escape'){$('menue').style.display='none';melde('menue=zu');}
+  if(e.ctrlKey&&e.shiftKey&&e.code==='KeyM'){if(ton){ton.enabled=!ton.enabled;melde('ton='+ton.enabled);}}});
+$('t').addEventListener('input',function(){$('senden').setAttribute('aria-disabled',String(!$('t').value.trim()));});
+maus('senden',function(){melde('gesendet='+$('t').value.replace(/\n/g,'|'));$('t').value='';$('senden').setAttribute('aria-disabled','true');});
+var ton=null;
+maus('mik',function(){navigator.mediaDevices.getUserMedia({audio:true}).then(function(s){ton=s.getAudioTracks()[0];melde('mikro=ja');rufen(s);},function(e){melde('mikro='+e.name);});});
+maus('kam',function(){navigator.mediaDevices.getUserMedia({video:true}).then(function(){melde('kamera=ja');},function(e){melde('kamera='+e.name);});});
+maus('teil',function(){navigator.mediaDevices.getDisplayMedia({video:{width:1280,height:720,frameRate:30}}).then(function(s){var t=s.getVideoTracks()[0],v=document.createElement('video');v.muted=true;v.srcObject=s;
+  v.onloadedmetadata=function(){v.play();setTimeout(function(){melde('teilt='+v.videoWidth+'x'+v.videoHeight);t.stop();},900);};},function(e){melde('teilt='+e.name);});});
+maus('datei',function(){$('f').click();});
+$('f').addEventListener('change',function(){melde('datei='+[].map.call($('f').files,function(f){return f.name+':'+f.size;}).join(','));$('f').value='';});
+var letzte;maus('mit',function(){setTimeout(function(){letzte=new Notification('Neue Nachricht',{body:'Kommst du in den Testraum?'});letzte.onclick=function(){melde('mitteilung=getippt');};melde('erlaubt='+Notification.permission);},2500);});
+maus('lad',function(){var a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['hallo']));a.download='notiz.txt';document.body.appendChild(a);a.click();a.remove();});
+maus('voll',function(){if(document.fullscreenElement){document.exitFullscreen();}else{$('buehne').requestFullscreen();}});
+maus('pop',function(){var w=window.open('/fenster','TEST_POPOUT');melde('fenster='+w);});
+document.addEventListener('fullscreenchange',function(){melde('vollbild='+!!document.fullscreenElement);});
+addEventListener('resize',function(){melde('groesse='+innerWidth+'x'+innerHeight);});
+$('buehne').addEventListener('contextmenu',function(e){e.preventDefault();melde('streammenue');});
+$('v').addEventListener('playing',function(){melde('stream=laeuft');});
+// Übertragung wie im Sprachkanal: zwei Leitungen in derselben Seite, das Bild kommt wirklich über WebRTC an
+function rufen(s){var c=document.createElement('canvas');c.width=640;c.height=360;var x=c.getContext('2d'),n=0;
+  setInterval(function(){n++;x.fillStyle='hsl('+n%360+',60%,40%)';x.fillRect(0,0,640,360);x.fillStyle='#fff';x.font='60px sans-serif';x.fillText('Bild '+n,60,200);},40);
+  var a=new RTCPeerConnection(),b=new RTCPeerConnection();a.onicecandidate=function(e){if(e.candidate)b.addIceCandidate(e.candidate);};b.onicecandidate=function(e){if(e.candidate)a.addIceCandidate(e.candidate);};
+  var st=c.captureStream(25);st.getTracks().concat(s.getTracks()).forEach(function(t){a.addTrack(t,st);});
+  b.ontrack=function(e){if(e.track.kind==='video'){$('v').srcObject=e.streams[0];}};
+  a.onconnectionstatechange=function(){melde('leitung='+a.connectionState);};
+  a.createOffer().then(function(o){return a.setLocalDescription(o);}).then(function(){return b.setRemoteDescription(a.localDescription);}).then(function(){return b.createAnswer();}).then(function(o){return b.setLocalDescription(o);}).then(function(){return a.setRemoteDescription(b.localDescription);});
+  window.auflegen=function(){a.close();b.close();};}
+var orte='';setInterval(function(){var o=[].map.call(document.querySelectorAll('[id]'),function(e){var r=e.getBoundingClientRect();return r.width?e.id+':'+Math.round(r.x+r.width/2)+','+Math.round(r.y+r.height/2):'';}).filter(Boolean).join(' ');if(o!==orte){orte=o;melde('orte='+o);}},200);
+setTimeout(function(){melde('ansicht=b='+innerWidth+' touch='+navigator.maxTouchPoints+' '+navigator.userAgent);},300);
+</script></body></html>

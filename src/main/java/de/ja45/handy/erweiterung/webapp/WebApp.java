@@ -6,19 +6,22 @@ import de.ja45.handy.erweiterung.browser.Ffmpeg;
 import de.ja45.handy.erweiterung.browser.TabFlaeche;
 import de.ja45.handy.mod.ui.HandyAnzeige;
 import de.ja45.handy.mod.ui.Zeichner;
+import de.ja45.handy.erweiterung.webapp.WebAppDaten.Ausrichtung;
 import java.net.URI;
 import java.util.List;
 import java.util.function.Supplier;
 import java.util.regex.Pattern;
 
 /**
- * Eine Video-App, die die echte Webseite zeigt (YouTube, Twitch): ein eigener Chromium-Tab in Handy-Ansicht. Angemeldet wird
+ * Eine App, die die echte Webseite zeigt (YouTube, Twitch, Discord): ein eigener Chromium-Tab in Handy-Ansicht. Angemeldet wird
  * man auf der Seite des Anbieters; die Anmeldung speichert Chromium wie jeder Browser auf dem eigenen PC. Die HandyMod sieht
  * kein Passwort und schickt nichts davon irgendwohin.
  */
 public final class WebApp {
     /** Breite der Seite in Seiten-Pixeln: Handy- und PC-Ansicht. */
     static final int CSS_HANDY = 360;
+    /** Discords Kanalliste ist 375 Pixel breit. */
+    private static final int CSS_CHAT = 390;
     static final int CSS_PC = 1100;
     /** So lange bleibt die App im Hintergrund offen (angehalten), danach wird der Tab geschlossen. */
     private static final long BEHALTEN_MS = 10 * 60_000L;
@@ -41,6 +44,11 @@ public final class WebApp {
     /** Auf diesen Seiten wischt man von Video zu Video. */
     private final Pattern wischen;
     private final Supplier<? extends WebAppSeite> neueSeite;
+    final int cssHandy;
+    /** Discord: bleibt im Hintergrund verbunden, statt angehalten zu werden, und kann Mikrofon, Kamera und Dateien benutzen. */
+    final boolean chat;
+    /** Zusätzliches Skript für diese Seite, oder leer. */
+    final String zusatz;
 
     private Browser.Tab tab;
     private WebAppTab seite;
@@ -49,7 +57,10 @@ public final class WebApp {
     private boolean aktiv;
     private long wegSeit;
     private boolean pc;
+    /** Von Hand anders herum gelegt, als es sonst läge: auf normalen Seiten und (bis zum Ende des Vollbilds) im Vollbild. */
     private boolean gedreht;
+    private boolean vollGedreht;
+    private WebAppFrage frage;
     // zuletzt gewünschte Größe
     private int wunschB;
     private int wunschH;
@@ -60,6 +71,16 @@ public final class WebApp {
 
     WebApp(String id, String name, int farbe, int hintergrund, String start, List<String> hosts, String css, String schauen, String wischen,
             Supplier<? extends WebAppSeite> neueSeite) {
+        this(id, name, farbe, hintergrund, start, hosts, css, schauen, wischen, neueSeite, CSS_HANDY, false, "");
+    }
+
+    static WebApp chat(String id, String name, int farbe, int hintergrund, String start, List<String> hosts, String zusatz,
+            Supplier<? extends WebAppSeite> neueSeite) {
+        return new WebApp(id, name, farbe, hintergrund, start, hosts, "", "^$", "^$", neueSeite, CSS_CHAT, true, zusatz);
+    }
+
+    private WebApp(String id, String name, int farbe, int hintergrund, String start, List<String> hosts, String css, String schauen, String wischen,
+            Supplier<? extends WebAppSeite> neueSeite, int cssHandy, boolean chat, String zusatz) {
         this.id = id;
         this.name = name;
         this.symbol = "app_" + id;
@@ -71,6 +92,9 @@ public final class WebApp {
         this.schauen = Pattern.compile(schauen);
         this.wischen = Pattern.compile(wischen);
         this.neueSeite = neueSeite;
+        this.cssHandy = cssHandy;
+        this.chat = chat;
+        this.zusatz = zusatz;
     }
 
     public WebAppSeite neueSeite() {
@@ -88,6 +112,11 @@ public final class WebApp {
     String nachbau() {
         String b = basis();
         return b.equals(start) ? "" : URI.create(b).getAuthority();
+    }
+
+    /** Rechner (mit Port), dessen Seiten in dieser App Mikrofon, Kamera und Bildschirm bekommen; leer = keine. */
+    String aufnahmeHost() {
+        return chat ? URI.create(basis()).getAuthority() : "";
     }
 
     private String adresse() {
@@ -142,6 +171,9 @@ public final class WebApp {
             }
             tab.browser.getCefBrowser().setWindowlessFrameRate(60); // Streams haben 60 Bilder pro Sekunde
             Browser.tabGroesse(tab, css, cssH, skala);
+            if (chat) {
+                WebAppDateien.installieren(tab.browser.getCefBrowser().getClient());
+            }
             seit = System.currentTimeMillis();
             aktiv = true;
             WebAppTab s = new WebAppTab(this, tab.browser.getCefBrowser(), WebAppDaten.get().laut);
@@ -191,6 +223,9 @@ public final class WebApp {
         aktiv = false;
         videoOrt = null;
         gedreht = false;
+        vollGedreht = false;
+        pc = pc && !chat;
+        frage(null);
     }
 
     // ------------------------------------------------------------------ Ansicht
@@ -202,22 +237,43 @@ public final class WebApp {
     /** Vollständige Webseite wie am PC, für alles, was es in der Handy-Ansicht nicht gibt. */
     void pcUmschalten() {
         pc = !pc;
-        gedreht = pc; // breite Seiten brauchen das Handy quer
+        legen(pc || chat && ausrichtung() == Ausrichtung.QUER); // breite Seiten brauchen das Handy quer
         if (tab != null && seite != null) {
             String jetzt = tab.browser.getCefBrowser().getURL();
             seite.ansichtWechseln(pc, pc ? jetzt.replace("//m.", "//www.") : jetzt.replace("//www.", "//m."));
         }
     }
 
+    /** Wie das Handy liegen soll; nur bei Discord wählbar. */
+    Ausrichtung ausrichtung() {
+        return chat ? WebAppDaten.get().ausrichtung : Ausrichtung.AUTO;
+    }
+
+    void ausrichtung(Ausrichtung a) {
+        WebAppDaten.get().ausrichtung = a;
+        WebAppDaten.speichern();
+        gedreht = false;
+        vollGedreht = false;
+        if (pc && a != Ausrichtung.QUER) {
+            pcUmschalten(); // hochkant wäre die breite Seite unlesbar klein
+        }
+    }
+
     boolean gedreht() {
-        return gedreht;
+        return gedreht != (ausrichtung() == Ausrichtung.QUER);
+    }
+
+    private void legen(boolean quer) {
+        gedreht = quer != (ausrichtung() == Ausrichtung.QUER);
     }
 
     void drehen() {
-        if (gedreht) {
+        if (vollbild()) {
+            vollGedreht = !vollGedreht;
+        } else if (gedreht()) {
             hochkant();
         } else {
-            gedreht = true;
+            legen(true);
         }
     }
 
@@ -225,7 +281,7 @@ public final class WebApp {
         if (pc) {
             pcUmschalten(); // hochkant wäre die breite Seite unlesbar klein
         }
-        gedreht = false;
+        legen(false);
     }
 
     /** Zeigt die Seite etwas im Vollbild? */
@@ -240,9 +296,13 @@ public final class WebApp {
         }
         if (vollbild()) {
             WebAppTab.Video v = video();
-            return v == null || !v.hochkant();
+            return vollGedreht != switch (ausrichtung()) {
+                case AUTO -> v == null || !v.hochkant();
+                case HOCHKANT -> false;
+                case QUER -> true;
+            };
         }
-        return gedreht;
+        return gedreht();
     }
 
     /** Ein Schritt zurück wie die Zurück-Geste: Vollbild, Seite davor, quer. @return false, wenn es nichts mehr gibt */
@@ -254,11 +314,16 @@ public final class WebApp {
             seite.vollbildAus();
             return true;
         }
-        if (tab.browser.getCefBrowser().canGoBack()) {
+        if (chat) {
+            if (zustand().tiefe() > 0) {
+                seite.zurueck(); // Menü zu, sonst zur Kanalliste
+                return true;
+            }
+        } else if (tab.browser.getCefBrowser().canGoBack()) {
             tab.browser.getCefBrowser().goBack();
             return true;
         }
-        if (gedreht) {
+        if (gedreht() && ausrichtung() != Ausrichtung.QUER) {
             hochkant();
             return true;
         }
@@ -304,6 +369,9 @@ public final class WebApp {
     /** Lohnt es sich, das Video klein weiterlaufen zu lassen? Vorschauen in Listen (stumm) nicht. */
     private boolean weiterSchauen() {
         WebAppTab.Video v = video();
+        if (chat) {
+            return v != null && v.laeuft() && v.strom(); // GIFs und Videos im Chat bleiben im Chat
+        }
         return v != null && v.laeuft() && (v.hoerbar() || vollbild() || schauen.matcher(zustand().pfad()).find());
     }
 
@@ -318,6 +386,7 @@ public final class WebApp {
         if (tab == null) {
             return;
         }
+        vollGedreht &= vollbild();
         if (offen) {
             if (KleinesFenster.app() == this) {
                 KleinesFenster.aus();
@@ -338,7 +407,7 @@ public final class WebApp {
             } else {
                 anhalten();
             }
-        } else if (System.currentTimeMillis() - wegSeit > BEHALTEN_MS) {
+        } else if (System.currentTimeMillis() - wegSeit > BEHALTEN_MS && !(chat && (WebAppDaten.get().hintergrund || zustand().sprache()))) {
             schliessen();
         }
     }
@@ -347,7 +416,9 @@ public final class WebApp {
         if (!aktiv) {
             aktiv = true;
             tab.browser.getCefBrowser().setWindowVisibility(true);
-            seite.weiter();
+            if (!chat) {
+                seite.weiter();
+            }
         }
     }
 
@@ -355,7 +426,9 @@ public final class WebApp {
         if (aktiv) {
             aktiv = false;
             wegSeit = System.currentTimeMillis();
-            seite.pause();
+            if (!chat) {
+                seite.pause(); // im Sprachkanal will man weiter hören und sprechen
+            }
             tab.browser.setFocus(false);
             tab.browser.getCefBrowser().setWindowVisibility(false); // unsichtbar zeichnet Chromium nicht
             WebAppTab.sichern();
@@ -364,7 +437,22 @@ public final class WebApp {
 
     boolean hoerbar() {
         WebAppTab.Video v = video();
-        return aktiv && v != null && v.hoerbar() && WebAppDaten.get().laut > 0;
+        return aktiv && v != null && (chat ? v.laeuft() && v.strom() : v.hoerbar()) && WebAppDaten.get().laut > 0;
+    }
+
+    // ------------------------------------------------------------------ Rückfragen der Seite (Mikrofon, Datei …)
+
+    WebAppFrage frage() {
+        return frage;
+    }
+
+    /** Zeigt eine Rückfrage in der App; eine noch offene gilt als abgelehnt. {@code null} schließt sie. */
+    void frage(WebAppFrage neu) {
+        WebAppFrage alt = frage;
+        frage = neu;
+        if (alt != null) {
+            alt.abbrechen();
+        }
     }
 
     static boolean zeigt(HandyAnzeige handy, WebApp app) {

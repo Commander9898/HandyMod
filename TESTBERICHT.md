@@ -1,13 +1,50 @@
 # Testbericht
 
-Drei Testebenen, alle grün (Stand 0.21.0):
+Drei Testebenen, alle grün (Stand 0.22.0):
 
-- **271 JUnit-Tests** der Mod (`./gradlew test`, einer davon übersprungen), darunter nachgestelltes gutes und schlechtes Internet für Anrufe.
+- **277 JUnit-Tests** der Mod (`./gradlew test`, einer davon übersprungen), darunter nachgestelltes gutes und schlechtes Internet für Anrufe.
 - **63 Tests des Messenger-Servers** (`./gradlew -p relay test`).
-- **481 Prüfungen im echten Minecraft-Client** (`./gradlew runClientGameTest`, mit Relay und Browser) in einer Testwelt, mit Screenshots. Ergebnis in
+- **544 Prüfungen im echten Minecraft-Client** (`./gradlew runClientGameTest`, mit Relay und Browser) in einer Testwelt, mit Screenshots. Ergebnis in
   `kompiliert/ingame-testergebnis.txt`.
 
 Dazu kommen **59 Prüfungen mit einem Test-Addon** (`HANDY_NUR_ADDONS=1`, eigener Durchlauf).
+
+## Discord (0.22.0)
+
+Drei Wege, weil es zum Testen kein Konto gibt: eine selbst gebaute Chat-Seite mit echter WebRTC-Übertragung (läuft in jedem Durchlauf
+mit), die echte Anmeldeseite im Spiel (`HANDY_DISCORD_ECHT=1`) und die echte Oberfläche nach dem Anmelden mit erfundenen Daten statt
+Discords Server (einmalig, im Spiel und in Chrome).
+
+| Prüfung | Wo | Ergebnis |
+|---|---|---|
+| Liegt im AppStore, lädt herunter, erscheint auf dem Startbildschirm | In-Game `discord_00`–`01` | ✅ |
+| Schmale Ansicht mit 390 Pixeln, Schrift scharf, hochkant und quer | In-Game `discord_02`, `10` | ✅ |
+| Enter schickt ab, Umschalt+Enter neue Zeile, Vorschläge für Namen bleiben bedienbar | In-Game, echte Oberfläche | ✅ |
+| Gedrückt halten öffnet das Menü, auch im Vollbild; Menüs liegen immer ganz im Bild | In-Game `discord_04`, echte Oberfläche | ✅ |
+| Rechtsklick: Menü zu, Kanalliste, Startbildschirm; auch mit dem Cursor im Textfeld | In-Game `discord_05`, echte Oberfläche | ✅ |
+| Handy fragt vor Mikrofon, Kamera und Bildschirm; „Nein“ gilt und wird beim Mikrofon gemerkt | In-Game `discord_06`, `18` | ✅ |
+| Stream über WebRTC: hochkant, Vollbild quer, Drehknopf, „Hochkant“ und „Quer“ fest gewählt | In-Game `discord_07`–`10` | ✅ |
+| Menü auf allen fünf Modellen und quer, ohne Überlappung | In-Game `discord_11`–`12` | ✅ |
+| Handy weg: Verbindung bleibt, Stream klein weiter, Mikrofon stumm und wieder an, Mitteilung kommt und öffnet die Nachricht | In-Game `discord_13`–`17` | ✅ |
+| Übertragen: nur das Minecraft-Fenster kommt an | In-Game | ✅ (Linux) |
+| Bild aus der Galerie senden, Download in den Downloads-Ordner | In-Game `discord_19`–`20` | ✅ |
+| Andere Webseiten, auch eingebettete, bekommen weder Mikrofon noch Bildschirm | In-Game | ✅ |
+| Echtes Discord: Anmeldeseite, Eintippen, QR-Code in der PC-Ansicht | In-Game `discord_echt_*` | ✅ |
+| Anmelden und Nutzen mit echtem Konto, echter Sprachkanal, Stream eines anderen | – | nicht geprüft, dafür braucht es ein Konto |
+| Datei vom PC über das Fenster des Betriebssystems | – | nicht geprüft |
+| Windows | – | nicht ausführbar |
+
+Dabei gefunden und behoben (alles nur in der Entwicklung):
+
+| Fehler | Ursache |
+|---|---|
+| Keine Sprachkanäle und Streams | Discord schaltet sie in Handy-Browsern ab und hielt die PC-Ansicht für ein altes Safari |
+| Enter machte nur eine neue Zeile | So ist es in Discords Handy-Ansicht gedacht |
+| Keine Mitteilungen | Discord lässt sie im Browser aus, bis man sie einschaltet |
+| Rechtsklick tat nach dem Schreiben nichts | Das Handy ignoriert ihn, solange der Cursor in einem Feld steht |
+| Hinweisblasen von Discord hielten „Zurück“ auf | Sie lassen sich nicht mit Escape schließen |
+| Nachrichtenmenü ragte rechts hinaus | Discord rechnet nicht mit so schmalen Fenstern |
+| Mikrofon-Anzeige lag auf dem kleinen Fenster, Pille stieß an die Kamera-Insel | Feste Plätze ohne Rücksicht aufeinander |
 
 ## YouTube und Twitch (0.21.0)
 

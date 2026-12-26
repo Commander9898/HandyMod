@@ -3,6 +3,37 @@
 Neueste zuerst. Ältere Abschnitte beschreiben den Stand der Version, in der etwas dazukam; vieles wurde danach verbessert.
 Eine kurze Übersicht steht in der [README](../README.md).
 
+## Discord (0.22.0)
+
+Im AppStore unter „Freunde“ laden. Die App zeigt das echte Discord in seiner schmalen Ansicht: Server, Direktnachrichten, Sprachkanäle,
+Kamera, Streams und Einstellungen. Sie ist inoffiziell und kommt nicht von Discord.
+
+- **Anmelden:** auf Discords eigener Seite mit Adresse und Passwort oder unten über **„Mit QR-Code anmelden“** mit der Discord-App auf
+  dem echten Handy. Danach springt das Handy von selbst zurück in die Handy-Ansicht. Die Mod sieht kein Passwort, man bleibt auch
+  nach einem Neustart angemeldet.
+- **Bedienen:** tippen und rollen wie bei YouTube. **Rechtsklick** schließt erst Menüs und Fenster, geht dann zur Kanalliste und zuletzt
+  zum Startbildschirm. **Gedrückt halten** öffnet das Menü einer Nachricht, eines Kanals oder eines Streams (dort steht zum Beispiel
+  die Lautstärke). Enter schickt ab, Umschalt+Enter macht eine neue Zeile.
+- **Hochkant, Auto, Quer:** im Menü mit den drei Punkten. „Auto“ legt nur das Vollbild quer, die anderen beiden gelten immer. Im
+  Vollbild erscheint am linken Rand ein Knopf, der den Stream dreht, sobald die Maus auf dem Handy ist.
+- **Handy weg:** Man bleibt im Sprachkanal. Ein kleines Mikrofon unten rechts zeigt das an (grün = an, grau = stumm, rot = du
+  überträgst). Schaut man gerade einen Stream, läuft er im kleinen Fenster weiter; der Knopf darin schaltet das eigene Mikrofon stumm.
+  „Popout“ in Discord macht dasselbe.
+- **Tasten:** Unter Optionen → Steuerung lassen sich „Discord: Mikrofon an/aus“ und „Discord: Ton an/aus“ belegen.
+- **Mitteilungen** erscheinen auf dem Handy, Antippen springt zur Nachricht. Dafür muss die App seit dem Start von Minecraft einmal offen
+  gewesen sein.
+- **Mikrofon, Kamera, Bildschirm:** Das Handy fragt, bevor Discord etwas davon bekommt. Beim Übertragen wählt man „Nur Minecraft“ oder
+  „Ganzer Bildschirm“; der Ton des Spiels wird nicht übertragen. Lief der Browser vor dem Laden der App schon, braucht es einmal einen Neustart von
+  Minecraft. Alle anderen Webseiten im Handy bleiben von Mikrofon, Kamera und Bildschirm ausgesperrt.
+- **Dateien:** Beim Hochladen wählt man ein Bild aus der Handy-Galerie (Fotos, Snaps, Screenshots) oder eine Datei vom PC.
+  Heruntergeladenes landet im Ordner „Downloads“ und wird nie von selbst geöffnet.
+- **PC-Ansicht:** Suche, angepinnte Nachrichten und anderes, das Discords schmale Ansicht weglässt, gibt es dort. Der Wechsel lädt die
+  Seite neu, ein laufender Sprachkanal endet dabei.
+
+Technik: `webapp/discord.js` läuft zusätzlich zu `webapp.js` in der Seite, `browser/sperre.js` in allen anderen. Discord schaltet
+Sprachkanäle in Handy-Browsern ab, darum meldet sich die App als Tablet. Streams kommen als VP8 oder VP9, weil das eingebaute Chromium
+kein H.264 kann; Discord richtet sich danach.
+
 ## YouTube und Twitch (0.21.0)
 
 Zwei Apps auf dem Startbildschirm. Sie zeigen die echten Seiten von YouTube und Twitch in der Handy-Ansicht, darum gibt es dort alles,

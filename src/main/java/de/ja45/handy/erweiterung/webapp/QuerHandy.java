@@ -7,6 +7,7 @@ import de.ja45.handy.erweiterung.ui.KlickOrt;
 import de.ja45.handy.erweiterung.ui.Maus;
 import de.ja45.handy.erweiterung.ui.MausTaste;
 import de.ja45.handy.mod.HandyMod;
+import de.ja45.handy.mod.ui.BedienScreen;
 import de.ja45.handy.mod.ModEinstellungen;
 import de.ja45.handy.mod.ui.Farben;
 import de.ja45.handy.mod.ui.Gehaeuse;
@@ -63,11 +64,22 @@ public final class QuerHandy {
     }
 
     static void registrieren() {
-        // Im Chat liegt die Maus frei: auch dort lässt sich das Handy verschieben
+        // Im Chat von Minecraft liegt die Maus frei: auch dort lässt sich das Handy verschieben
         ScreenEvents.AFTER_INIT.register((mc, screen, breite, hoehe) -> {
             if (screen instanceof ChatScreen) {
                 ScreenMouseEvents.allowMouseClick(screen).register((s, k) -> k.button() != 0 || !(klick(k.x(), k.y()) || KleinesFenster.klick(k.x(), k.y())));
                 ScreenMouseEvents.allowMouseScroll(screen).register((s, mx, my, hor, ver) -> !(ueber(mx, my) && rad(ver) || KleinesFenster.rad(mx, my, ver)));
+            } else if (screen instanceof BedienScreen) {
+                // Beim Tippen ignoriert das Handy den Rechtsklick sonst. In Discord steht der Cursor nach jeder Nachricht noch im Textfeld
+                ScreenMouseEvents.allowMouseClick(screen).register((s, k) -> {
+                    HandyAnzeige handy = HandyMod.anzeige();
+                    if (k.button() != 1 || !handy.offen() || !handy.tippt() || !(handy.aktuelle() instanceof WebAppSeite seite) || !seite.app.chat) {
+                        return true;
+                    }
+                    seite.fokusLoesen();
+                    handy.zurueck();
+                    return false;
+                });
             }
         });
     }
@@ -259,6 +271,14 @@ public final class QuerHandy {
         abstandY = my - (y + h / 2);
         boolean drin = lx >= schirm.y() && lx < schirm.y() + schirm.h() && ly >= HandyAnzeige.EINHEITEN_B - schirm.x() - schirm.b()
                 && ly < HandyAnzeige.EINHEITEN_B - schirm.x();
+        if (app.vollbild() && drin) {
+            for (int i = ziele.size() - 1; i >= 0; i--) { // im Vollbild nur Drehknopf und Rückfragen von Discord
+                if (ziele.get(i).trifft(lx, ly)) {
+                    ziele.get(i).aktion().run();
+                    return true;
+                }
+            }
+        }
         if (app.vollbild() && drin && app.seite() != null) {
             // Video: Tippen gehört der Seite, Ziehen verschiebt das Handy – außer auf Reglern wie der Zeitleiste
             float sx = seite.flaeche().sx(lx);
@@ -310,6 +330,9 @@ public final class QuerHandy {
         if (m == null || !MausTaste.links()) {
             finger.loslassen(); // nach dem Verschieben hat sie schon nichts mehr
             griff = Griff.KEINER;
+        }
+        if (finger.halten()) {
+            griff = Griff.KEINER; // sonst zöge die Maus auf dem Weg zum Menü das ganze Handy mit
         }
     }
 

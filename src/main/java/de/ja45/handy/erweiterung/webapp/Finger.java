@@ -13,8 +13,15 @@ final class Finger {
     private static final int WISCH_SCHRITTE = 10;
     private static final long SCHRITT_MS = 12;
 
+    /** So lange gedrückt halten öffnet bei Discord das Menü einer Nachricht, eines Kanals oder eines Streams. */
+    private static final long LANGE_MS = 480;
+
     private WebApp app;
     private boolean unten;
+    private long seit;
+    private float startX;
+    private float startY;
+    private boolean bewegt;
     private boolean maus;
     private float x;
     private float y;
@@ -34,8 +41,10 @@ final class Finger {
         }
         app = a;
         unten = true;
-        x = px;
-        y = py;
+        x = startX = px;
+        y = startY = py;
+        seit = System.currentTimeMillis();
+        bewegt = false;
         maus = a.pc() || !a.seite().verbunden();
         if (maus) {
             TabFlaeche.druecken(t, Math.round(px), Math.round(py));
@@ -50,6 +59,7 @@ final class Finger {
         }
         x = px;
         y = py;
+        bewegt |= Math.hypot(px - startX, py - startY) > 10;
         if (maus) {
             app.tab().browser.onMouseMoved(Math.round(px), Math.round(py));
         } else {
@@ -59,6 +69,27 @@ final class Finger {
 
     void loslassen() {
         ende("touchEnd");
+    }
+
+    /**
+     * In jedem Bild aufrufen: Liegt der Finger lange genug still, wird daraus ein Rechtsklick. Chromium macht das am PC nicht von
+     * selbst. Das Loslassen danach zählt nicht mehr als Tippen.
+     *
+     * @return true, wenn es gerade so weit war
+     */
+    boolean halten() {
+        if (unten && !bewegt && app.chat && app.tab() != null && System.currentTimeMillis() - seit > LANGE_MS) {
+            if (maus) {
+                unten = false; // die Taste ist schon als Klick unten; erst loslassen, ohne dass es ein Klick auf dasselbe Ziel wird
+                app.tab().browser.onMouseMoved(-10, -10);
+                TabFlaeche.loslassen(app.tab(), -10, -10);
+            } else {
+                abbrechen();
+            }
+            TabFlaeche.rechtsklick(app.tab(), Math.round(x), Math.round(y));
+            return true;
+        }
+        return false;
     }
 
     /** Doch kein Tipp: Die Seite soll nicht reagieren (z. B. weil das ganze Handy verschoben wird). */

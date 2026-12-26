@@ -113,6 +113,15 @@ public final class ErweiterungsApps {
                 "Das echte Twitch im Handyformat: Livestreams mit Chat, Kategorien, Aufzeichnungen, Clips und die Kanäle, denen du folgst. Du "
                         + "meldest dich auf Twitchs eigener Seite an, die HandyMod sieht dein Passwort nicht. "),
                 de.ja45.handy.erweiterung.twitch.TwitchSeite::new);
+        app(new EinfacheApp(de.ja45.handy.erweiterung.webapp.WebApps.DISCORD.id, "Discord", "Chatten, sprechen und Streams schauen, mit deinem Konto",
+                "Das echte Discord im Handy, ganz ohne zweiten Monitor: Server, Direktnachrichten, Sprachkanäle, Kamera, Streams anschauen und "
+                        + "selbst übertragen (nur Minecraft oder den ganzen Bildschirm). Du meldest dich auf Discords eigener Seite an, auch per "
+                        + "QR-Code; die HandyMod sieht dein Passwort nicht. Hochkant, quer oder automatisch: unten auf die drei Punkte. Steckst "
+                        + "du das Handy weg, bleibst du im Sprachkanal, Streams laufen klein weiter und neue Nachrichten kommen als Mitteilung. "
+                        + "Beim ersten Öffnen lädt die App einmalig Chromium herunter (einige hundert MB). Nicht auf Android. Inoffiziell, nicht "
+                        + "von Discord.",
+                de.ja45.handy.erweiterung.webapp.WebApps.DISCORD.symbol, HandyErweiterung.version(), "0,3 MB", "Freunde", 1600, () -> oeffnen("discord")),
+                de.ja45.handy.erweiterung.discord.DiscordSeite::new);
         app(new EinfacheApp("musik", "Musik", "Alle Schallplatten-Lieder, nur für dich",
                 "Spielt die Lieder aller Minecraft-Schallplatten ab – nur auf deinem Client, mit Pause, Weiter, Zufall und "
                         + "Wiederholen. Lautstärke über den Regler „Plattenspieler“. Die Hintergrundmusik macht solange Pause.",

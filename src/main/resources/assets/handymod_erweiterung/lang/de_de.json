@@ -1,4 +1,6 @@
 {
   "key.category.handymod_erweiterung.erweiterung": "Handy – Erweiterung",
-  "key.handymod_erweiterung.appstore": "AppStore öffnen"
+  "key.handymod_erweiterung.appstore": "AppStore öffnen",
+  "key.handymod_erweiterung.discord_mikrofon": "Discord: Mikrofon an/aus",
+  "key.handymod_erweiterung.discord_ton": "Discord: Ton an/aus"
 }

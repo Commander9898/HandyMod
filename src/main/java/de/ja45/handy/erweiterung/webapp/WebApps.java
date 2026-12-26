@@ -1,5 +1,7 @@
 package de.ja45.handy.erweiterung.webapp;
 
+import de.ja45.handy.erweiterung.discord.DiscordSeite;
+import de.ja45.handy.erweiterung.integration.ErweiterungsApps;
 import de.ja45.handy.erweiterung.messenger.AnrufRueckkehr;
 import de.ja45.handy.erweiterung.tiktok.TikTokSeite;
 import de.ja45.handy.erweiterung.twitch.TwitchSeite;
@@ -12,14 +14,16 @@ import java.nio.file.Path;
 import java.util.List;
 import net.minecraft.client.Minecraft;
 
-/** Die Video-Apps mit echter Webseite. Wo etwas läuft (Handy, kleines Fenster, gar nicht), entscheidet {@link WebApp#tick}. */
+/** Die Apps mit echter Webseite. Wo etwas läuft (Handy, kleines Fenster, gar nicht), entscheidet {@link WebApp#tick}. */
 public final class WebApps {
     public static final WebApp YOUTUBE = new WebApp("youtube", "YouTube", 0xFFFF453A, 0xFF0F0F0F, "https://m.youtube.com/",
             List.of("youtube.com", "youtu.be", "accounts.google.com", "consent.google.com", "myaccount.google.com"), "",
             "^/(watch|shorts/|live/|clip/)", "^/shorts(/|$)", YouTubeSeite::new);
     public static final WebApp TWITCH = new WebApp("twitch", "Twitch", 0xFFA970FF, 0xFF18181B, "https://m.twitch.tv/", List.of("twitch.tv"), "",
             "^/(?!$|directory|search|login|signup|settings|subscriptions|wallet|inventory|drops|p/|downloads)", "^$", TwitchSeite::new);
-    private static final List<WebApp> ALLE = List.of(YOUTUBE, TWITCH);
+    public static final WebApp DISCORD = WebApp.chat("discord", "Discord", 0xFF6C7BFF, 0xFF1A1A1E, "https://discord.com/app",
+            List.of("discord.com", "discord.gg", "discordapp.com"), "discord.js", DiscordSeite::new);
+    private static final List<WebApp> ALLE = List.of(YOUTUBE, TWITCH, DISCORD);
 
     private WebApps() {
     }
@@ -27,7 +31,13 @@ public final class WebApps {
     public static void initialisieren(Path ordner) {
         WebAppDaten.laden(ordner);
         KleinesFenster.registrieren();
+        SprachPille.registrieren();
         QuerHandy.registrieren();
+    }
+
+    /** Wird schon beim Start von Chromium gebraucht, siehe McefSicherheitMixin. */
+    public static boolean discordInstalliert() {
+        return ErweiterungsApps.installationen() != null && ErweiterungsApps.installationen().installiert(DISCORD.id);
     }
 
     public static List<WebApp> alle() {
@@ -52,9 +62,9 @@ public final class WebApps {
         Leiser.tick();
     }
 
-    /** Läuft in einer der Apps gerade etwas mit Ton? */
-    static boolean hoerbar() {
-        return ALLE.stream().anyMatch(WebApp::hoerbar);
+    /** Läuft in einer der Apps gerade etwas mit Ton, für das Minecraft leiser werden soll? */
+    static boolean leiser() {
+        return ALLE.stream().anyMatch(a -> a.hoerbar() && (a.chat ? WebAppDaten.get().leiserChat : WebAppDaten.get().leiser));
     }
 
     /** In der App-Übersicht weggewischt oder deinstalliert: wirklich beenden. */

@@ -31,6 +31,7 @@ public final class HandyErweiterung implements ClientModInitializer {
     public static final Logger LOG = LoggerFactory.getLogger("HandyErweiterung");
 
     private static KeyMapping tasteAppStore;
+    private static KeyMapping.Category tastenKategorie;
 
     @Override
     public void onInitializeClient() {
@@ -109,7 +110,7 @@ public final class HandyErweiterung implements ClientModInitializer {
         });
         StatusAnzeige.registrieren();
 
-        KeyMapping.Category kategorie = KeyMapping.Category.register(id("erweiterung"));
+        KeyMapping.Category kategorie = tastenKategorie();
         tasteAppStore = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.handymod_erweiterung.appstore",
                 InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, kategorie));
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
@@ -121,6 +122,14 @@ public final class HandyErweiterung implements ClientModInitializer {
         });
 
         LOG.info("[HandyErweiterung] {} geladen – AppStore, Family Link und Spiele bereit", version());
+    }
+
+    /** Eigener Abschnitt in den Tasteneinstellungen; darf nur einmal angemeldet werden. */
+    public static KeyMapping.Category tastenKategorie() {
+        if (tastenKategorie == null) {
+            tastenKategorie = KeyMapping.Category.register(id("erweiterung"));
+        }
+        return tastenKategorie;
     }
 
     public static Identifier id(String pfad) {

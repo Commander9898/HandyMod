@@ -24,5 +24,10 @@ public abstract class McefSicherheitMixin {
         builder.addJcefArgs("--lang=" + de.ja45.handy.erweiterung.browser.Browser.sprache());
         // Wie am Handy keine Desktop-Bildlaufleisten (vorher stand rechts auf jeder langen Seite ein weißer Balken)
         builder.addJcefArgs("--hide-scrollbars");
+        // Sprachchat, Kamera und Übertragen in Discord. Nur wer die App hat, bekommt den Schalter; allen anderen Seiten nimmt sperre.js die Rechte
+        if (de.ja45.handy.erweiterung.webapp.WebApps.discordInstalliert()) {
+            builder.addJcefArgs("--enable-media-stream");
+            de.ja45.handy.erweiterung.browser.Browser.aufnahme(true);
+        }
     }
 }

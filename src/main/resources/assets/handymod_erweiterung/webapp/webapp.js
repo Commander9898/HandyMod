@@ -1,5 +1,5 @@
 /*
- * Läuft in den Webseiten der YouTube- und der Twitch-App, bevor sie selbst starten. Verbindet die Seite mit dem Handy: meldet,
+ * Läuft in den Webseiten von YouTube, Twitch und Discord, bevor sie selbst starten. Verbindet die Seite mit dem Handy: meldet,
  * welches Video gerade läuft, wo es liegt und ob es im Vollbild ist, regelt die Lautstärke und nimmt einfache Befehle an.
  * Liest keine Passwörter und keine Cookies. Nachrichten gehen direkt an die HandyMod, nie ins Internet.
  */
@@ -22,6 +22,8 @@
     return E.hosts.some(function (h) { return host === h || host.slice(-h.length - 1) === '.' + h; });
   }
   var daheim = eigen(location.hostname) || location.host === E.probe;
+  // Nur Discord bringt einen Zusatz mit (discord.js)
+  var zusatz = typeof ZUSATZ === 'function' && daheim ? ZUSATZ(melde, E) : null;
 
   // ---------------------------------------------------------------- Lautstärke: was die Seite will, mal was das Handy will
   var P = HTMLMediaElement.prototype;
@@ -54,8 +56,9 @@
     if (voll && voll.tagName === 'VIDEO') { return voll; }
     var best = null, wert = 0;
     [].forEach.call((voll || document).querySelectorAll('video'), function (v) {
-      if (!v.currentSrc && !v.srcObject) { return; }
+      if (!v.currentSrc && !v.srcObject || zusatz && zusatz.eigenes(v)) { return; }
       var w = flaeche(v.getBoundingClientRect()) * (v.paused ? 1 : 3) * (v.muted ? 1 : 2);
+      if (zusatz && v.srcObject) { w *= 20; } // ein Stream geht vor GIFs im Chat
       if (w > wert) { wert = w; best = v; }
     });
     return best;
@@ -105,7 +108,7 @@
   // ---------------------------------------------------------------- Zustand melden (nur bei Änderung)
   var letzter = '', runde = 0;
   function zustand() {
-    if (++runde % 3 === 0) { appKnoepfe(); }
+    if (++runde % 3 === 0 && !zusatz) { appKnoepfe(); }
     var v = hauptvideo(), voll = !!document.fullscreenElement;
     var o = {
       t: 'zustand', pfad: location.pathname.slice(0, 80), daheim: daheim, tippt: schreibfeld(document.activeElement),
@@ -115,9 +118,10 @@
     if (v) {
       o.v = {
         l: !v.paused && !v.ended, s: v.muted || !(V.get.call(v) > 0), e: v.ended, w: v.readyState < 3 && !v.paused,
-        b: v.videoWidth, h: v.videoHeight, r: bild(v).map(Math.round), live: v.duration === Infinity
+        b: v.videoWidth, h: v.videoHeight, r: bild(v).map(Math.round), live: v.duration === Infinity, strom: !!v.srcObject
       };
     }
+    if (zusatz) { zusatz.zustand(o); }
     var s = JSON.stringify(o);
     if (s !== letzter) { letzter = s; melde(o); }
   }
@@ -140,7 +144,7 @@
   }
   document.addEventListener('click', function (ev) {
     var a = ev.target && ev.target.closest && ev.target.closest('a[href]');
-    if (!a || !daheim) { return; }
+    if (!a || !daheim || zusatz && zusatz.link(a, ev)) { return; }
     var z = ziel(a.getAttribute('href'));
     if (z === 'app') { ev.preventDefault(); return; }
     if (!z) { return; }
@@ -154,13 +158,14 @@
   }, true);
   window.open = new Proxy(window.open, {
     apply: function (f, das, a) {
+      if (zusatz) { zusatz.fenster(a[0], a[1]); return null; }
       var z = a[0] && ziel(a[0]);
       if (z && z.hier) { location.href = z.hier; } else if (z && z.fremd) { if (daheim) { melde({ t: 'extern', url: z.fremd }); } else { location.href = z.fremd; } }
       return null;
     }
   });
-  // Langes Drücken öffnet am Handy kein Rechtsklick-Menü
-  document.addEventListener('contextmenu', function (ev) { if (!schreibfeld(ev.target)) { ev.preventDefault(); } }, true);
+  // Langes Drücken öffnet am Handy kein Rechtsklick-Menü – außer Discords eigenem, das dann vorher schon dran war
+  (zusatz ? window : document).addEventListener('contextmenu', function (ev) { if (!schreibfeld(ev.target)) { ev.preventDefault(); } }, !zusatz);
 
   // ---------------------------------------------------------------- Auswahllisten: Das Aufklappen kann der eingebaute Browser nicht zeigen
   document.addEventListener('mousedown', function (ev) {
@@ -252,6 +257,7 @@
     },
     zustand: zustand
   };
+  if (zusatz) { Object.assign(window.__handyApp, zusatz.befehle); }
   melde({ t: 'start' });
   // „Zurück“ holt eine Seite fertig aus dem Speicher, dann läuft dieses Skript nicht noch einmal
   window.addEventListener('pageshow', function (ev) {

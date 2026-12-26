@@ -83,6 +83,17 @@ public final class Browser {
         return FabricLoader.getInstance().isModLoaded("mcef-modern");
     }
 
+    private static volatile boolean aufnahme;
+
+    /** Wurde Chromium so gestartet, dass Seiten Mikrofon, Kamera und Bildschirm bekommen können (nur für Discord, siehe sperre.js)? */
+    public static boolean aufnahme() {
+        return aufnahme;
+    }
+
+    public static void aufnahme(boolean an) {
+        aufnahme = an;
+    }
+
     // ------------------------------------------------------------------ Start von Chromium
 
     /** Startet MCEF (beim ersten Mal mit Download) und liefert einen Text zum Stand, oder null, wenn fertig. */
@@ -376,7 +387,7 @@ public final class Browser {
             t.leitung = l;
             t.verbunden = false;
             Thread faden = new Thread(() -> {
-                l.verbinden(SeitenLeitung.mediensource() + "\nif(window.top===window){fetch('" + SeitenLeitung.POST
+                l.verbinden(SeitenLeitung.sperre("") + SeitenLeitung.mediensource() + "\nif(window.top===window){fetch('" + SeitenLeitung.POST
                         + "?start',{cache:'no-store',credentials:'omit'}).catch(function(){});}");
                 t.verbunden = true;
                 cef.loadURL(adresse.get());

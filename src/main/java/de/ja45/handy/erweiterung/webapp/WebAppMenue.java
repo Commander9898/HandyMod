@@ -6,10 +6,16 @@ import de.ja45.handy.erweiterung.ui.MausTaste;
 import de.ja45.handy.mod.ui.Farben;
 import de.ja45.handy.mod.ui.Zeichner;
 
-/** Das Menü „⋯“ der Video-Apps: von unten hereingeschobenes Blatt mit Seitenknöpfen, Lautstärke und Schaltern. */
+/**
+ * Das Menü „⋯“ der Apps mit Webseite: von unten hereingeschobenes Blatt mit Seitenknöpfen, Lautstärke und Schaltern. Bei Discord
+ * kommen mehr Schalter dazu; liegt das Handy quer, stehen sie daneben statt darunter.
+ */
 final class WebAppMenue {
     private static final int HOEHE = 124;
     private static final int BREITE = 168;
+    /** Discord: Knöpfe, Lautstärke und Ausrichtung; dann die Schalter. */
+    private static final int KOPF_CHAT = 92;
+    private static final int ZEILE = 19;
     private static final int BLATT = 0xFF1C1C1F;
     private static final int KNOPF = 0xFF36363C;
 
@@ -41,26 +47,30 @@ final class WebAppMenue {
         if (offen) {
             z.klickbar(x, y, b, h, this::umschalten); // daneben getippt
         }
-        int bb = Math.min(b, BREITE);
+        int schalter = app.chat ? 6 * ZEILE + 4 : 0;
+        boolean breit = app.chat && KOPF_CHAT + schalter > h - 10;
+        int hoehe = !app.chat ? HOEHE : breit ? schalter + 10 : KOPF_CHAT + schalter;
+        int spalte = Math.min(breit ? b / 2 : b, BREITE);
+        int bb = breit ? 2 * spalte : spalte;
         int bx = x + (b - bb) / 2;
-        int by = y + h - Math.round(HOEHE * t);
+        int by = y + h - Math.round(hoehe * t);
         z.schere(z.x, z.y, z.x + z.b, y + h + unten);
-        z.rund(bx, by, bb, HOEHE + unten + 12, 10, BLATT);
+        z.rund(bx, by, bb, hoehe + unten + 12, 10, BLATT);
         if (offen) {
-            z.klickbar(bx, by, bb, HOEHE, () -> { });
+            z.klickbar(bx, by, bb, hoehe, () -> { });
         }
         z.rund(bx + bb / 2f - 10, by + 3, 20, 2, 1, 0x60FFFFFF);
 
-        String[] namen = {"Zurück", "Neu laden", "Start", app.gedreht() ? "Hochkant" : "Drehen"};
+        String[] namen = {"Zurück", "Neu laden|Laden", "Start", app.gedreht() ? "Hochkant|Drehen" : "Drehen"};
         Runnable[] was = {app::zurueck, app::neuLaden, app::startseite, app::drehen};
-        int w = bb / 4;
+        int w = spalte / 4;
         for (int i = 0; i < 4; i++) {
             int cx = bx + w * i + w / 2;
             Runnable aktion = was[i];
             boolean ueber = m != null && m[0] >= cx - w / 2.0 && m[0] < cx + w / 2.0 && m[1] >= by + 8 && m[1] < by + 38;
             z.kreis(cx, by + 19, 9, ueber ? 0xFF4A4A52 : KNOPF);
             symbol(z, i, cx, by + 19);
-            Bausteine.kleinMitte(z, cx, by + 31, w - 2, 0.62f, 0xFFC7C7CC, namen[i]);
+            Bausteine.kleinMitte(z, cx, by + 31, w - 2, 0.62f, 0xFFC7C7CC, namen[i].split("\\|"));
             z.klickbar(cx - w / 2, by + 8, w, 30, () -> {
                 umschalten();
                 aktion.run();
@@ -68,13 +78,48 @@ final class WebAppMenue {
         }
 
         int zy = by + 46;
-        lautstaerke(z, bx + 10, zy, bb - 20, m);
+        lautstaerke(z, bx + 10, zy, spalte - 20, m);
         zy += 19;
         WebAppDaten d = WebAppDaten.get();
+        if (app.chat) {
+            ausrichtung(z, bx + 10, zy + 2, spalte - 20, m);
+            int sx = breit ? bx + spalte + 6 : bx + 10;
+            int sy = breit ? by + 10 : by + KOPF_CHAT;
+            int sb = spalte - (breit ? 16 : 20);
+            schalter(z, "mitteilungen", "Mitteilungen", sx, sy, sb, d.mitteilungen, () -> d.mitteilungen = !d.mitteilungen);
+            schalter(z, "hintergrund", "Bleibt verbunden|Verbunden", sx, sy + ZEILE, sb, d.hintergrund, () -> d.hintergrund = !d.hintergrund);
+            schalter(z, "mikrofon", "Mikrofon erlauben|Mikrofon", sx, sy + 2 * ZEILE, sb, Boolean.TRUE.equals(d.mikrofon),
+                    () -> d.mikrofon = !Boolean.TRUE.equals(d.mikrofon));
+            schalter(z, "klein", "Stream als Mini-Fenster|Mini-Fenster", sx, sy + 3 * ZEILE, sb, d.klein, () -> d.klein = !d.klein);
+            schalter(z, "leiser-chat", "Minecraft leiser bei Streams|Minecraft leiser|Leiser", sx, sy + 4 * ZEILE, sb, d.leiserChat,
+                    () -> d.leiserChat = !d.leiserChat);
+            schalter(z, "pc", "PC-Ansicht", sx, sy + 5 * ZEILE, sb, app.pc(), app::pcUmschalten);
+            z.schereAus();
+            return;
+        }
         schalter(z, "leiser", "Minecraft leiser", bx + 10, zy, bb - 20, d.leiser, () -> d.leiser = !d.leiser);
         schalter(z, "klein", "Kleines Fenster|Mini-Fenster", bx + 10, zy + 19, bb - 20, d.klein, () -> d.klein = !d.klein);
         schalter(z, "pc", "PC-Ansicht", bx + 10, zy + 38, bb - 20, app.pc(), app::pcUmschalten);
         z.schereAus();
+    }
+
+    /** „Hochkant · Auto · Quer“: wie das Handy liegt, auch im Vollbild von Streams. */
+    private void ausrichtung(Zeichner z, int x, int y, int b, double[] m) {
+        String[] namen = {"Hochkant|Hoch", "Auto", "Quer"};
+        WebAppDaten.Ausrichtung[] werte = {WebAppDaten.Ausrichtung.HOCHKANT, WebAppDaten.Ausrichtung.AUTO, WebAppDaten.Ausrichtung.QUER};
+        int w = b / 3;
+        z.rund(x, y, 3 * w, 16, 6, 0xFF2A2A30);
+        for (int i = 0; i < 3; i++) {
+            WebAppDaten.Ausrichtung a = werte[i];
+            int kx = x + i * w;
+            boolean an = app.ausrichtung() == a;
+            boolean ueber = m != null && m[0] >= kx && m[0] < kx + w && m[1] >= y && m[1] < y + 16;
+            if (an || ueber) {
+                z.rund(kx + 1, y + 1, w - 2, 14, 5, an ? 0xFF55555F : 0xFF36363C);
+            }
+            Bausteine.kleinMitte(z, kx + w / 2, y + 5, w - 4, 0.8f, an ? Farben.WEISS : 0xFFC7C7CC, namen[i].split("\\|"));
+            z.klickbar(kx, y, w, 16, () -> app.ausrichtung(a));
+        }
     }
 
     private void schalter(Zeichner z, String id, String text, int x, int y, int b, boolean an, Runnable um) {

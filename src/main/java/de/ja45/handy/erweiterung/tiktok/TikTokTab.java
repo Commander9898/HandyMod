@@ -45,7 +45,7 @@ final class TikTokTab {
     /** Verbindet den Tab und öffnet die Adresse. Dauert einen Moment, nicht auf dem Spiel-Thread aufrufen. */
     void starten(String url) {
         VideoUmwandler.beobachter(this::angefordert);
-        verbunden = leitung.verbinden(skript());
+        verbunden = leitung.verbinden(SeitenLeitung.sperre("") + skript());
         browser.loadURL(url);
     }
 

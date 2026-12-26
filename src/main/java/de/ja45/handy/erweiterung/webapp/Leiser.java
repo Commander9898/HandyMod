@@ -24,7 +24,7 @@ public final class Leiser {
     }
 
     static void tick() {
-        boolean an = WebAppDaten.get().leiser && (WebApps.hoerbar() || TikTok.hoerbar());
+        boolean an = WebApps.leiser() || WebAppDaten.get().leiser && TikTok.hoerbar();
         float neu = naechster(jetzt, an);
         // Nach einem Neustart der Ton-Ausgabe (F3+T, anderes Gerät) ist der Wert weg, darum ab und zu wiederholen
         if (neu != jetzt || neu != 1 && ++seitSetzen > 40) {

@@ -327,6 +327,9 @@ public final class Zentrale {
         if (!de.ja45.handy.erweiterung.messenger.AnrufRueckkehr.aktiv()
                 || handy.aktuelle() instanceof de.ja45.handy.erweiterung.messenger.AnrufSeite
                 || handy.aktuelle() instanceof de.ja45.handy.erweiterung.messenger.GruppenAnrufSeite) {
+            if (!de.ja45.handy.erweiterung.messenger.AnrufRueckkehr.aktiv()) {
+                de.ja45.handy.erweiterung.webapp.SprachPille.imHandy(z, handy);
+            }
             return;
         }
         String t = de.ja45.handy.erweiterung.messenger.AnrufRueckkehr.verbunden()

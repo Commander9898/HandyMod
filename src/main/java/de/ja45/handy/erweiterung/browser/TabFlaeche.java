@@ -73,9 +73,9 @@ public final class TabFlaeche {
         return true;
     }
 
-    /** Bildpunkte pro Seiten-Pixel: Unter 0,6 wäre die Schrift nicht mehr lesbar, über 3 bringt es nichts mehr. */
+    /** Bildpunkte pro Seiten-Pixel: Unter 0,5 wäre die Schrift nicht mehr lesbar, über 3 bringt es nichts mehr. */
     public static float skala(float s) {
-        return Math.max(0.6f, Math.min(3f, s));
+        return Math.max(0.5f, Math.min(3f, s));
     }
 
     /**
@@ -156,6 +156,13 @@ public final class TabFlaeche {
 
     public static void loslassen(Browser.Tab t, int px, int py) {
         t.browser.onMouseReleased(links(px, py));
+    }
+
+    public static void rechtsklick(Browser.Tab t, int px, int py) {
+        MouseButtonEvent e = new MouseButtonEvent(px, py, new MouseButtonInfo(GLFW.GLFW_MOUSE_BUTTON_RIGHT, 0));
+        t.browser.onMouseMoved(px, py);
+        t.browser.onMouseClicked(e, false);
+        t.browser.onMouseReleased(e);
     }
 
     public static void klick(Browser.Tab t, int px, int py) {

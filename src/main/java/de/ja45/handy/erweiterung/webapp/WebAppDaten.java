@@ -3,7 +3,7 @@ package de.ja45.handy.erweiterung.webapp;
 import de.ja45.handy.erweiterung.storage.JsonDatei;
 import java.nio.file.Path;
 
-/** Was sich die YouTube- und die Twitch-App merken: Platz und Größe des Videos, Lautstärke, Schalter. */
+/** Was sich die YouTube-, die Twitch- und die Discord-App merken: Platz und Größe des Videos, Lautstärke, Schalter. */
 public final class WebAppDaten {
     static final float QUER_MIN = 0.22f;
     static final float QUER_MAX = 0.98f;
@@ -27,6 +27,21 @@ public final class WebAppDaten {
     /** Wie oft die Hinweise zur Bedienung schon zu sehen waren. */
     public int hinweisQuer;
     public int hinweisKlein;
+
+    // Nur Discord
+    /** Wie das Handy liegt: Auto (Vollbild quer), immer hochkant oder immer quer. */
+    public Ausrichtung ausrichtung = Ausrichtung.AUTO;
+    /** Bleibt verbunden, wenn man die App verlässt (Mitteilungen, Sprachkanal). */
+    public boolean hintergrund = true;
+    public boolean mitteilungen = true;
+    /** Minecraft leiser, solange man einen Stream anschaut. Von Haus aus aus: Im Sprachkanal spielt man ja weiter. */
+    public boolean leiserChat;
+    /** Hat man Discord Mikrofon und Kamera erlaubt? null = noch nie gefragt. */
+    public Boolean mikrofon;
+    public Boolean kamera;
+    public int hinweisChat;
+
+    public enum Ausrichtung { AUTO, HOCHKANT, QUER }
 
     private static JsonDatei<WebAppDaten> datei;
     private static WebAppDaten daten = new WebAppDaten();
@@ -56,6 +71,7 @@ public final class WebAppDaten {
         miniX = gueltig(miniX, -1, 1, -1);
         miniY = gueltig(miniY, -1, 1, -1);
         laut = gueltig(laut, 0, 1, 1);
+        ausrichtung = ausrichtung == null ? Ausrichtung.AUTO : ausrichtung;
     }
 
     static float gueltig(float v, float min, float max, float sonst) {

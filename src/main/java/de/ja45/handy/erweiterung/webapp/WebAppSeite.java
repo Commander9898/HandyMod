@@ -17,14 +17,14 @@ import de.ja45.handy.mod.ui.Zeichner;
 import org.lwjgl.glfw.GLFW;
 
 /**
- * YouTube oder Twitch im Handy: die echte Webseite in Handy-Ansicht, bedient mit dem Finger. Im Vollbild legt sich das Handy
+ * YouTube, Twitch oder Discord im Handy: die echte Webseite in Handy-Ansicht, bedient mit dem Finger. Im Vollbild legt sich das Handy
  * auf die lange Seite ({@link QuerHandy}); verlässt man die App, läuft das Video klein weiter ({@link KleinesFenster}).
  */
 public abstract class WebAppSeite implements TastenSpiel {
     private static final int OBEN = 16;
     static final int UNTEN = 13;
 
-    private final WebApp app;
+    final WebApp app;
     private final TabFlaeche flaeche = new TabFlaeche();
     private final Finger finger = new Finger();
     private final WebAppMenue menue;
@@ -33,6 +33,9 @@ public abstract class WebAppSeite implements TastenSpiel {
     /** Größe des Tabs im Hochformat: Breite, Höhe, Skala. */
     private float[] hochkant;
     private long letzterWisch;
+    /** Zum Anmelden per QR-Code in die PC-Ansicht gewechselt. */
+    private boolean perQr;
+    private long hinweisSeit;
     /** Letzter Ort der Maus auf der Seite in Seiten-Pixeln, oder -1. */
     private float mausX = -1;
     private float mausY = -1;
@@ -63,15 +66,15 @@ public abstract class WebAppSeite implements TastenSpiel {
             einrichten(z, stand);
             return;
         }
-        boolean voll = app.vollbild(); // hierher kommt nur noch ein Video im Hochformat
+        boolean voll = app.vollbild(); // hierher kommt nur, was im Vollbild hochkant bleibt
         int y = voll ? z.y : z.y + OBEN;
         int h = z.y + z.h - y - (voll ? 0 : UNTEN);
         float f = ((HandyAnzeigeZugriff) (Object) anzeige).handyErweiterung$faktor();
         double[] m = HandHalter.flach() ? maus(HandHalter.ortX(), HandHalter.ortY(), f) : null;
         if (anzeige.offen()) {
-            Browser.Tab t = inhalt(z, z.x, y, z.b, h, WebApp.CSS_HANDY, m);
+            Browser.Tab t = inhalt(z, z.x, y, z.b, h, app.cssHandy, m);
             if (t != null && !voll) {
-                hochkant = new float[] {t.breite(), t.hoehe(), TabFlaeche.skala((float) (z.b * z.nativ() / WebApp.CSS_HANDY))};
+                hochkant = new float[] {t.breite(), t.hoehe(), TabFlaeche.skala((float) (z.b * z.nativ() / app.cssHandy))};
             }
             merkeOrt(t, HandHalter.ortX(), HandHalter.ortY(), f);
         } else if (app.tab() != null) {
@@ -80,7 +83,11 @@ public abstract class WebAppSeite implements TastenSpiel {
         if (!voll) {
             leiste(z, z.x, z.y + z.h - UNTEN, z.b);
         }
+        if (voll) {
+            drehKnopf(z, z.x + 11, z.y + Math.round(z.h * 0.17f), m);
+        }
         menue.zeichnen(z, z.x, y, z.b, h, voll ? 0 : UNTEN, m);
+        drueber(z, z.x, y, z.b, h);
         fremdeAdresse();
     }
 
@@ -96,12 +103,14 @@ public abstract class WebAppSeite implements TastenSpiel {
                 flaeche.zeichnenScharf(z, t, z.x, z.y, z.b, z.h, QuerHandy.radius());
             }
             merkeOrt(t, ux, uy, f);
+            drehKnopf(z, z.x + 11, z.y + Math.round(z.h * 0.32f), m);
+            drueber(z, z.x, z.y, z.b, z.h);
         } else {
             z.rund(z.x, z.y, z.b, z.h, QuerHandy.radius(), app.hintergrund);
             int x = z.x + QuerHandy.INSEL; // links liegt die Kamera, beidseits die runden Ecken
             int b = z.b - 2 * QuerHandy.INSEL;
             int h = z.h - UNTEN;
-            int css = app.pc() ? WebApp.CSS_PC : Math.round(WebApp.CSS_HANDY * b / (float) h);
+            int css = app.pc() ? WebApp.CSS_PC : Math.round(app.cssHandy * b / (float) h);
             inhalt(z, x, z.y, b, h, css, m);
             merkeOrt(app.tab(), ux, uy, f);
             leiste(z, z.x, z.y + z.h - UNTEN, z.b);
@@ -112,6 +121,7 @@ public abstract class WebAppSeite implements TastenSpiel {
             WebAppMenue.liegend(z, dx, cy + 1, Farben.WEISS);
             z.klickbar(dx - 10, z.y + z.h - UNTEN, 20, UNTEN, app::drehen);
             menue.zeichnen(z, x, z.y, b, h, UNTEN, m);
+            drueber(z, x, z.y, b, h);
         }
         fokusMelden();
         fremdeAdresse();
@@ -137,8 +147,83 @@ public abstract class WebAppSeite implements TastenSpiel {
         }
     }
 
-    private static int querCss(Zeichner z) {
-        return Math.round(WebApp.CSS_HANDY * z.b / (float) z.h);
+    private int querCss(Zeichner z) {
+        return Math.round(app.cssHandy * z.b / (float) z.h);
+    }
+
+    // ------------------------------------------------------------------ Nur Discord: Rückfragen, Drehknopf, Hinweise
+
+    /**
+     * Im Vollbild gibt es keine Leiste. Damit man einen Stream trotzdem hochkant oder quer legen kann, erscheint am linken Rand ein
+     * Knopf, sobald die Maus auf dem Handy ist – dort hat Discord selbst nichts.
+     */
+    private void drehKnopf(Zeichner z, int cx, int cy, double[] m) {
+        if (!app.chat || app.frage() != null) {
+            return;
+        }
+        boolean da = m != null && m[0] >= z.x && m[0] < z.x + z.b && m[1] >= z.y && m[1] < z.y + z.h;
+        float t = Bausteine.animiert("webapp-drehen", da ? 1 : 0, 14);
+        if (t < 0.05f) {
+            return;
+        }
+        z.g.nextStratum();
+        boolean ueber = da && Math.hypot(m[0] - cx, m[1] - cy) <= 8;
+        z.kreis(cx, cy, 8, Farben.mitAlpha(ueber ? 0xFF505058 : 0xFF202024, Math.round((ueber ? 0xF0 : 0xB0) * t)));
+        WebAppMenue.liegend(z, cx, cy + 1, Farben.mitAlpha(Farben.WEISS, Math.round(255 * t)));
+        if (da) {
+            z.klickbar(cx - 9, cy - 9, 18, 18, app::drehen);
+        }
+    }
+
+    /** Was über der Seite liegt: Rückfragen, der Knopf zum Anmelden per QR-Code und beim ersten Mal, wie man bedient. */
+    private void drueber(Zeichner z, int x, int y, int b, int h) {
+        if (!app.chat) {
+            return;
+        }
+        if (app.frage() != null) {
+            app.frage().zeichnen(z, app, x, y, b, h);
+            return;
+        }
+        WebAppTab.Zustand s = app.zustand();
+        boolean anmelden = s.da() && s.daheim() && s.pfad().startsWith("/login");
+        if (anmelden) {
+            perQr |= app.pc();
+            if (!menue.offen() && !app.pc()) { // unter dem Formular ist Platz; zurück geht es mit dem Drehknopf
+                z.g.nextStratum();
+                String t = "Mit QR-Code anmelden";
+                int kb = z.font.width(t) + 20;
+                z.knopf(x + (b - kb) / 2, y + h - 26, kb, 16, t, 0xFF3A3A44, app::pcUmschalten);
+            }
+        } else if (perQr && app.pc() && s.pfad().startsWith("/channels")) {
+            perQr = false;
+            app.pcUmschalten(); // angemeldet: zurück in die Handy-Ansicht
+        }
+        if (s.da() && s.pfad().startsWith("/channels")) {
+            hinweis(z, x, y, b);
+        }
+    }
+
+    private void hinweis(Zeichner z, int x, int y, int b) {
+        long jetzt = System.currentTimeMillis();
+        WebAppDaten d = WebAppDaten.get();
+        if (hinweisSeit == 0) {
+            hinweisSeit = d.hinweisChat < 3 ? jetzt : -1;
+            if (hinweisSeit > 0) {
+                d.hinweisChat++;
+                WebAppDaten.speichern();
+            }
+        }
+        float s = (jetzt - hinweisSeit) / 1000f;
+        if (hinweisSeit < 0 || s > 7 || menue.offen()) {
+            return;
+        }
+        float a = Math.min(1, Math.min(s * 4, (7 - s) * 2));
+        z.g.nextStratum();
+        int w = Math.min(b - 12, 150);
+        z.rund(x + (b - w) / 2f, y + 26, w, 24, 8, Math.round(0xE0 * a) << 24 | 0x18181C);
+        int f = Farben.mitAlpha(Farben.WEISS, Math.max(5, Math.round(255 * a)));
+        Bausteine.kleinMitte(z, x + b / 2, y + 30, w - 8, 0.8f, f, "Rechtsklick: zurück zur Kanalliste");
+        Bausteine.kleinMitte(z, x + b / 2, y + 40, w - 8, 0.8f, f, "Nachricht gedrückt halten: Menü");
     }
 
     /** Gleich nach dem Drehen ist noch das Bild in der alten Form da; verzerrt soll es keiner sehen. */
@@ -196,6 +281,7 @@ public abstract class WebAppSeite implements TastenSpiel {
         if (m == null || !MausTaste.links()) {
             finger.loslassen();
         }
+        finger.halten();
     }
 
     private void mausFuehren(Browser.Tab t, double[] m, int x, int y, int b, int h) {
@@ -250,7 +336,7 @@ public abstract class WebAppSeite implements TastenSpiel {
 
     private void leiste(Zeichner z, int x, int y, int b) {
         float cy = y + UNTEN - 5;
-        boolean zurueck = app.tab() != null && app.tab().browser.getCefBrowser().canGoBack();
+        boolean zurueck = app.tab() != null && (app.chat ? app.zustand().tiefe() > 0 : app.tab().browser.getCefBrowser().canGoBack());
         int f = zurueck ? Farben.WEISS : 0x50FFFFFF;
         float px = x + b * 0.11f;
         for (int i = 0; i < 4; i++) { // Pfeil nach links
@@ -313,6 +399,10 @@ public abstract class WebAppSeite implements TastenSpiel {
 
     /** Rechtsklick. @return false: Die App ist ganz am Anfang, also zurück zum Startbildschirm */
     public boolean zurueck() {
+        if (app.frage() != null) {
+            app.frage(null);
+            return true;
+        }
         if (menue.offen()) {
             menue.umschalten();
             return true;
@@ -323,6 +413,10 @@ public abstract class WebAppSeite implements TastenSpiel {
     @Override
     public boolean rad(double delta, HandyAnzeige anzeige) {
         Browser.Tab t = app.tab();
+        if (app.frage() != null) {
+            app.frage().rad(delta);
+            return true;
+        }
         if (t == null || mausX < 0 || menue.offen()) {
             return true;
         }
@@ -362,6 +456,9 @@ public abstract class WebAppSeite implements TastenSpiel {
                 TabFlaeche.taste(t, taste, mods);
             }
             return true;
+        }
+        if (app.chat) {
+            return false; // Leertaste und Pfeile gehören weiter dem Spiel, bis man in ein Feld tippt
         }
         WebAppTab.Video v = app.video();
         switch (taste) {
