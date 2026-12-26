@@ -151,7 +151,7 @@ class VideoUmwandlerTest {
     void einKodiererFadenJeVideo() {
         // Mehrere Fäden des VP8-Kodierers warten unter Volllast aufeinander. Ist der PC ausgelastet, schaffen zwei weit weniger als
         // einer, und beim Öffnen von TikTok laufen vier Umwandlungen zugleich.
-        List<String> b = VideoUmwandler.befehl("ffmpeg", "pipe:0", "x.webm", 12, 16);
+        List<String> b = VideoUmwandler.befehl("ffmpeg", "pipe:0", "x.webm", 12, 16, "libvpx", "libopus");
         int i = b.lastIndexOf("-threads");
         assertTrue(i > b.indexOf("-c:v"), "gilt für den Kodierer");
         assertEquals("1", b.get(i + 1));

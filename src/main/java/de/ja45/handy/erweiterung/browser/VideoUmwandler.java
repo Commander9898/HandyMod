@@ -606,7 +606,7 @@ public final class VideoUmwandler {
 
     /** ffmpeg starten. Es schreibt direkt in die endgültige Datei; fertig ist sie erst mit der .ok-Markierung. */
     /** Der Aufruf von ffmpeg: VP8 und Opus in WebM, so geschrieben, dass Chromium schon während der Umwandlung abspielen kann. */
-    static List<String> befehl(String ff, String eingabe, String ausgabe, double dauer, int kerne) {
+    static List<String> befehl(String ff, String eingabe, String ausgabe, double dauer, int kerne, String videoKodierer, String tonKodierer) {
         List<String> b = new ArrayList<>(List.of(ff, "-hide_banner", "-loglevel", "error", "-y"));
         if (eingabe.equals("pipe:0")) {
             // nicht erst lange untersuchen: Was drin ist, steht im Kopf der Datei. Kein „nobuffer“: Damit wirft ffmpeg das
@@ -616,12 +616,12 @@ public final class VideoUmwandler {
             b.add("-nostdin");
         }
         b.addAll(List.of("-threads", "2", "-i", eingabe, "-map", "0:v:0?", "-map", "0:a:0?", "-sn", "-dn",
-                "-c:v", Ffmpeg.videoKodierer(), "-deadline", "realtime", "-cpu-used", kerne >= 8 ? "8" : "14", "-lag-in-frames", "0",
+                "-c:v", videoKodierer, "-deadline", "realtime", "-cpu-used", kerne >= 8 ? "8" : "14", "-lag-in-frames", "0",
                 "-b:v", "1600k", "-maxrate", "3200k", "-bufsize", "3200k", "-g", "90",
                 // Nur ein Faden: Mehrere warten beim VP8-Kodierer unter Volllast aufeinander. Lastet das Spiel den Prozessor aus, kommt
                 // die Umwandlung dann kaum noch voran, und beim Öffnen von TikTok laufen gleich vier davon.
-                "-vf", GROESSE, "-threads", "1", "-c:a", Ffmpeg.tonKodierer()));
-        if (Ffmpeg.tonKodierer().equals("opus")) {
+                "-vf", GROESSE, "-threads", "1", "-c:a", tonKodierer));
+        if (tonKodierer.equals("opus")) {
             b.addAll(List.of("-strict", "-2"));
         }
         b.addAll(List.of("-b:a", "96k", "-ac", "2", "-ar", "48000"));
@@ -638,7 +638,8 @@ public final class VideoUmwandler {
         if (dauer > 0) {
             a.gesamt = zusage(dauer);
         }
-        List<String> befehl = befehl(ff.toString(), eingabe, a.datei.toString(), dauer, Runtime.getRuntime().availableProcessors());
+        List<String> befehl = befehl(ff.toString(), eingabe, a.datei.toString(), dauer, Runtime.getRuntime().availableProcessors(),
+                Ffmpeg.videoKodierer(), Ffmpeg.tonKodierer());
         Process p = Ffmpeg.starten(befehl).redirectErrorStream(true).start();
         a.prozess = p;
         // Meldungen immer mitlesen, sonst bleibt ffmpeg irgendwann an der vollen Leitung hängen

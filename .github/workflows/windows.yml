@@ -18,12 +18,15 @@ jobs:
           distribution: temurin
           java-version: '25'
       - uses: gradle/actions/setup-gradle@v4
-      - name: Tests
-        run: .\gradlew.bat --no-daemon test
       - name: Browser-Prüfstand
         run: .\gradlew.bat --no-daemon browserPruefstand
       - name: Browser-Prüfstand auf einem ausgelasteten PC
         run: .\gradlew.bat --no-daemon browserPruefstand -Plast=4
+      - name: Tests mit dem ffmpeg, das der Prüfstand geladen hat
+        if: always()
+        run: |
+          $env:Path = "$pwd\build\browserpruefstand\mod\ffmpeg;$env:Path"
+          .\gradlew.bat --no-daemon test
       - uses: actions/upload-artifact@v4
         if: always()
         with:
