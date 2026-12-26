@@ -11,6 +11,7 @@ import de.ja45.handy.mod.ui.HandyAnzeige;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.FileTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.BiConsumer;
@@ -81,11 +82,16 @@ public final class TikTokClientTest {
         });
         ctx.waitTicks(130);
         pruefen.accept("TikTok: Chromium startet nicht von selbst, wenn man es nie benutzt", !Browser.laeuft());
+        // Gestern mit einer älteren Fassung benutzt: Die hat nichts mitgeschrieben, es zählt, wann Chromium zuletzt lief
+        Path lief = Files.createDirectories(ziel.resolveSibling("cache")).resolve("Local State");
+        Files.writeString(lief, "{}");
+        Files.setLastModifiedTime(lief, FileTime.fromMillis(System.currentTimeMillis() - 24 * 3_600_000L));
         ctx.runOnClient(mc -> {
-            Browser.daten().benutzt = System.currentTimeMillis() - 24 * 3_600_000L;
+            Browser.speichern();
+            Browser.initialisieren(ziel.getParent().resolveSibling("handymod-erweiterung"));
             Browser.wieNachNeustart();
         });
-        pruefen.accept("TikTok: Chromium startet von selbst, wenn man es gestern benutzt hat", warten(60, Browser::bereit));
+        pruefen.accept("TikTok: Chromium startet nach dem Update von selbst, wenn man es gestern benutzt hat", warten(60, Browser::bereit));
     }
 
     private void mitSeite(String feed, List<byte[]> videos, Runnable ablauf) throws IOException {

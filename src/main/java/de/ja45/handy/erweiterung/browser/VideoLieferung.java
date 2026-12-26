@@ -4,7 +4,6 @@ import java.io.IOException;
 import java.io.RandomAccessFile;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import org.cef.callback.CefCallback;
 import org.cef.callback.CefResourceSkipCallback;
@@ -144,7 +143,7 @@ final class VideoLieferung extends CefResourceHandlerAdapter {
             } else if (waechst) {
                 // ffmpeg schreibt noch: gleich wieder nachsehen
                 gelesen.set(0);
-                CompletableFuture.delayedExecutor(15, TimeUnit.MILLISECONDS, VideoUmwandler.ARBEIT).execute(callback::Continue);
+                VideoUmwandler.WECKER.schedule(callback::Continue, 15, TimeUnit.MILLISECONDS);
                 return true;
             } else if (auftrag.fertig && pos < ende) {
                 // hinter dem echten Ende: ein leerer Block bis zur zugesagten Größe

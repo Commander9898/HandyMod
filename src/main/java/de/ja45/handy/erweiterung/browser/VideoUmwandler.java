@@ -21,6 +21,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
@@ -81,12 +82,9 @@ public final class VideoUmwandler {
     /** Damit prüft TikTok, ob der Browser HEVC kann. Chromium soll daran scheitern, sonst schickt TikTok lauter HEVC-Videos. */
     private static final Pattern HEVC_PROBE = Pattern.compile("/tiktok/webapp/.*/playback\\d*\\.mp4$");
 
-    static final ExecutorService ARBEIT = Executors.newCachedThreadPool(r -> {
-        Thread t = new Thread(r, "HandyMod-Videoumwandlung");
-        t.setDaemon(true);
-        t.setPriority(Thread.NORM_PRIORITY - 1);
-        return t;
-    });
+    static final ExecutorService ARBEIT = Executors.newCachedThreadPool(VideoUmwandler::faden);
+    /** Weckt Chromium, wenn es auf Nachschub von ffmpeg wartet. */
+    static final ScheduledExecutorService WECKER = Executors.newSingleThreadScheduledExecutor(VideoUmwandler::faden);
     private static final Map<String, Auftrag> AUFTRAEGE = new ConcurrentHashMap<>();
     static final AtomicInteger LAUFEND = new AtomicInteger();
     /** Andere Fassungen eines vorbereiteten Videos → sein Schlüssel. */
@@ -104,6 +102,17 @@ public final class VideoUmwandler {
     private static Path cacheOrdner;
     private static volatile boolean installiert;
     private static volatile int umgewandelt;
+
+    /**
+     * Diese Fäden warten fast nur (Netz, Platte, ffmpeg) und rechnen selbst kaum etwas, darum gehen sie dem Spiel vor. Mit weniger
+     * Vorrang kommen sie unter Windows gar nicht an die Reihe, solange Minecraft alle Kerne braucht, und das Video bleibt hängen.
+     */
+    private static Thread faden(Runnable r) {
+        Thread t = new Thread(r, "HandyMod-Videoumwandlung");
+        t.setDaemon(true);
+        t.setPriority(Thread.NORM_PRIORITY + 2);
+        return t;
+    }
 
     private VideoUmwandler() {
     }
@@ -604,7 +613,6 @@ public final class VideoUmwandler {
         }
     }
 
-    /** ffmpeg starten. Es schreibt direkt in die endgültige Datei; fertig ist sie erst mit der .ok-Markierung. */
     /** Der Aufruf von ffmpeg: VP8 und Opus in WebM, so geschrieben, dass Chromium schon während der Umwandlung abspielen kann. */
     static List<String> befehl(String ff, String eingabe, String ausgabe, double dauer, int kerne, String videoKodierer, String tonKodierer) {
         List<String> b = new ArrayList<>(List.of(ff, "-hide_banner", "-loglevel", "error", "-y"));
@@ -633,6 +641,7 @@ public final class VideoUmwandler {
         return b;
     }
 
+    /** ffmpeg starten. Es schreibt direkt in die endgültige Datei; fertig ist sie erst mit der .ok-Markierung. */
     private static Process starten(Auftrag a, Path ff, String eingabe, double dauer) throws IOException {
         Files.createFile(a.datei);
         if (dauer > 0) {

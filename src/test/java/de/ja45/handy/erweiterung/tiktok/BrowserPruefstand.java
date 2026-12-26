@@ -61,6 +61,7 @@ public final class BrowserPruefstand {
         private volatile int breite;
         private volatile int hoehe;
         private CefDevToolsClient dt;
+        private boolean imFokus;
 
         Tab(CefClient c) throws InterruptedException {
             super(c, "about:blank", false, CefRequestContext.getGlobalContext(), null);
@@ -84,6 +85,16 @@ public final class BrowserPruefstand {
                 bilder++;
             } catch (Throwable e) {
                 log("onPaint " + w + "x" + h + ", " + buf + ": " + e);
+            }
+        }
+
+        /** Wie {@code ChromiumFokusMixin} in der Mod: JCEF setzt den Fokus sonst hunderte Male hintereinander. */
+        @Override
+        public void setFocus(boolean an) {
+            if (!imFokus) {
+                imFokus = true;
+                super.setFocus(an);
+                imFokus = false;
             }
         }
 
@@ -174,6 +185,7 @@ public final class BrowserPruefstand {
             rechner.start();
         }
         log(last + " Rechner lasten den PC aus");
+        Thread.currentThread().setPriority(Thread.MAX_PRIORITY); // der Zuschauer selbst soll nicht warten
         try (TikTokNachbau seite = new TikTokNachbau("feed-neu.html", TikTokNachbau.farbvideos())) {
             System.setProperty("handymod.tiktok.adresse", seite.adresse());
             PruefZugang.kaputtesVideo(ordner.resolve("mod"), seite.adresse(), seite.video(4), TikTokNachbau.farbvideos().get(4));

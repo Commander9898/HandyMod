@@ -159,6 +159,13 @@ class VideoUmwandlerTest {
     }
 
     @Test
+    void faedenKommenAuchAufEinemAusgelastetenPcDran() throws Exception {
+        // Unter Windows bekommt ein Faden mit weniger Vorrang als das Spiel sekundenlang gar keine Rechenzeit
+        assertTrue(VideoUmwandler.ARBEIT.submit(() -> Thread.currentThread().getPriority()).get() > Thread.NORM_PRIORITY);
+        assertTrue(VideoUmwandler.WECKER.submit(() -> Thread.currentThread().getPriority()).get() > Thread.NORM_PRIORITY);
+    }
+
+    @Test
     void tikToksTestvideoFuerHevcBleibtWieEsIst() {
         // Damit prüft TikTok, ob der Browser HEVC kann. Umgewandelt spielte es ab, und TikTok schickte danach HEVC statt H.264
         assertFalse(VideoUmwandler.kandidat("https://lf16-tiktok-web.tiktokcdn-us.com/obj/tiktok-web-tx/tiktok/webapp/main/webapp-desktop/playback1.mp4"));

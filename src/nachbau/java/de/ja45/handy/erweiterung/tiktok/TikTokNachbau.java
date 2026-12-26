@@ -40,6 +40,7 @@ public final class TikTokNachbau implements AutoCloseable {
         server.setExecutor(Executors.newCachedThreadPool(r -> {
             Thread t = new Thread(r, "TikTok-Nachbau");
             t.setDaemon(true);
+            t.setPriority(Thread.MAX_PRIORITY); // steht für einen Server im Internet: Der wird nicht langsam, wenn der PC zu tun hat
             return t;
         }));
         server.createContext("/", this::antworten);

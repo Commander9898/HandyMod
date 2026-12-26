@@ -66,6 +66,19 @@ public final class Browser {
         if (daten.verlauf == null) {
             daten.verlauf = new ArrayList<>();
         }
+        if (daten.benutzt == 0 && zuletztGelaufen(mcefOrdner()) > 0) { // Fassungen vor 0.21.1 haben das nicht mitgeschrieben
+            daten.benutzt = zuletztGelaufen(mcefOrdner());
+            speichern();
+        }
+    }
+
+    private static Path mcefOrdner() {
+        return FabricLoader.getInstance().getConfigDir().resolve("mcef-modern");
+    }
+
+    /** Wann Chromium zuletzt lief (diese Datei schreibt es jedes Mal neu), oder 0. */
+    static long zuletztGelaufen(Path mcef) {
+        return mcef.resolve("cache/Local State").toFile().lastModified();
     }
 
     public static Daten daten() {
@@ -99,7 +112,7 @@ public final class Browser {
     /** Ist Chromium schon heruntergeladen? Dann dauert der Start nur ein paar Sekunden. */
     public static boolean eingerichtet() {
         if (!eingerichtet) {
-            eingerichtet = java.nio.file.Files.exists(FabricLoader.getInstance().getConfigDir().resolve("mcef-modern/jcef/install.lock"));
+            eingerichtet = java.nio.file.Files.exists(mcefOrdner().resolve("jcef/install.lock"));
         }
         return eingerichtet;
     }
@@ -138,7 +151,9 @@ public final class Browser {
         if (System.currentTimeMillis() - daten.benutzt < VORSTART_TAGE * 24 * STUNDE && verfuegbar() && eingerichtet()) {
             HandyErweiterung.LOG.info("[HandyErweiterung] Chromium startet schon im Hintergrund");
             stand();
-            Ffmpeg.holen();
+            if (Ffmpeg.geladen()) {
+                Ffmpeg.holen();
+            }
         }
     }
 
@@ -402,7 +417,11 @@ public final class Browser {
 
         /** Nur nachsehen: {@code MCEFApi} selbst würde Chromium schon beim Fragen starten und beim ersten Mal herunterladen. */
         static boolean gestartet() {
-            return net.dimaskama.mcef.impl.MCEFApiImpl.getInitialization() != null;
+            try {
+                return net.dimaskama.mcef.impl.MCEFApiImpl.getInitialization() != null;
+            } catch (LinkageError e) {
+                return true; // eine andere Fassung von MCEF: dann eben wie früher
+            }
         }
 
         static boolean bereit() {
