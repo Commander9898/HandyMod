@@ -148,6 +148,17 @@ class VideoUmwandlerTest {
     }
 
     @Test
+    void einKodiererFadenJeVideo() {
+        // Mehrere Fäden des VP8-Kodierers warten unter Volllast aufeinander. Ist der PC ausgelastet, schaffen zwei weit weniger als
+        // einer, und beim Öffnen von TikTok laufen vier Umwandlungen zugleich.
+        List<String> b = VideoUmwandler.befehl("ffmpeg", "pipe:0", "x.webm", 12, 16);
+        int i = b.lastIndexOf("-threads");
+        assertTrue(i > b.indexOf("-c:v"), "gilt für den Kodierer");
+        assertEquals("1", b.get(i + 1));
+        assertFalse(b.contains("-row-mt"));
+    }
+
+    @Test
     void tikToksTestvideoFuerHevcBleibtWieEsIst() {
         // Damit prüft TikTok, ob der Browser HEVC kann. Umgewandelt spielte es ab, und TikTok schickte danach HEVC statt H.264
         assertFalse(VideoUmwandler.kandidat("https://lf16-tiktok-web.tiktokcdn-us.com/obj/tiktok-web-tx/tiktok/webapp/main/webapp-desktop/playback1.mp4"));

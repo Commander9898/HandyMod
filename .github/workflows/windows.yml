@@ -1,7 +1,9 @@
-# Prüft Video-Umwandler und Chromium auf einem echten Windows-Rechner (die übrigen Tests laufen unter Linux).
+# Tests auf einem echten Windows-Rechner: die JUnit-Tests und der Browser-Prüfstand (Video-Umwandler, Chromium, TikTok-App).
+# Von Hand starten oder den Stand auf den Zweig „windows-pruefung“ schieben.
 name: Windows
 
 on:
+  workflow_dispatch:
   push:
     branches: ['windows-pruefung']
 
@@ -18,16 +20,10 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - name: Tests
         run: .\gradlew.bat --no-daemon test
-        continue-on-error: true
       - name: Browser-Prüfstand
         run: .\gradlew.bat --no-daemon browserPruefstand
-        continue-on-error: true
-      - name: Browser-Prüfstand mit Zeichnen über die Grafikkarte
-        run: .\gradlew.bat --no-daemon browserPruefstand -Pgrafikkarte=true
-        continue-on-error: true
-      - name: Messung
-        run: python messung/messen.py build/browserpruefstand/mod/ffmpeg/ffmpeg.exe
-        continue-on-error: true
+      - name: Browser-Prüfstand auf einem ausgelasteten PC
+        run: .\gradlew.bat --no-daemon browserPruefstand -Plast=4
       - uses: actions/upload-artifact@v4
         if: always()
         with:

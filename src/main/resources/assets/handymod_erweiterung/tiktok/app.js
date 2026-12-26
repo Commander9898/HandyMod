@@ -43,6 +43,17 @@
     ['pause', 'ended', 'emptied'].forEach(function (n) { e.addEventListener(n, function () { laeuft.delete(e); }); });
   }
   function anhalten(e) { gleich.add(e); e.pause(); }
+  // Was mit autoplay in die Seite kommt, liefe sonst einen Moment, bevor es angehalten wird
+  var neues = new MutationObserver(function (liste) {
+    liste.forEach(function (m) {
+      m.addedNodes.forEach(function (n) {
+        if (n.nodeType !== 1) return;
+        [n].concat(Array.from(n.querySelectorAll('video,audio'))).forEach(function (e) {
+          if (e instanceof HTMLMediaElement && e.autoplay) { e.autoplay = false; merken(e); anhalten(e); }
+        });
+      });
+    });
+  });
   var abspielen = HTMLMediaElement.prototype.play;
   HTMLMediaElement.prototype.play = function () {
     merken(this);
@@ -144,9 +155,16 @@
     var f = sucheBauen(), feld = q('input', f), treffer = /^\/search/.test(location.pathname);
     f.classList.toggle('mit-zurueck', treffer);
     if (neu) feld.value = treffer && new URLSearchParams(location.search).get('q') || '';
-    if (sucheGleich) { sucheGleich = false; feld.focus(); }
+    if (sucheGleich()) { sucheGleich(false); feld.focus(); }
   }
-  var sucheGleich = false;
+  // Von der Lupe her soll man sofort lostippen können, auch wenn TikTok dafür eine neue Seite lädt
+  function sucheGleich(an) {
+    try {
+      if (an === undefined) return sessionStorage.getItem('handy-suche') === '1';
+      if (an) sessionStorage.setItem('handy-suche', '1'); else sessionStorage.removeItem('handy-suche');
+    } catch (e) { /* dann eben einmal tippen */ }
+    return false;
+  }
 
   // ---------------------------------------------------------------- Läuft der Ton, aber das Bild steht?
   // Sollte nie vorkommen. Falls doch: erst an derselben Stelle neu ansetzen, dann das Video neu umwandeln lassen.
@@ -208,7 +226,7 @@
     var o = {
       t: 'zustand', art: unterMaus, bereich: b, video: vollbild, tippt: schreibfeld(document.activeElement),
       gast: gast, da: !!q('#app') && (vollbild || gast || !!q('[data-e2e="nav-profile"]') || b === 'anmelden'),
-      suche: mitSuche,
+      suche: mitSuche, angehalten: angehalten,
       dialog: [].some.call(document.querySelectorAll('[role="dialog"],[data-e2e="login-modal"],[id*="captcha" i]'), sichtbar),
       ton: Array.from(laeuft).some(function (v) { return !v.paused && !v.muted && v.volume > 0; })
     };
@@ -280,17 +298,24 @@
     gehe: function (ziel) {
       var n = { start: 'nav-foryou', folge: 'nav-following', entdecken: 'nav-explore', postfach: 'nav-messages', profil: 'nav-profile' }[ziel];
       if (n && druecke('[data-e2e="' + n + '"]')) return;
-      if (ziel === 'suche') { sucheGleich = true; if (!druecke('[data-e2e="nav-explore"]')) location.href = '/explore'; return; }
+      if (ziel === 'suche') { sucheGleich(true); if (!druecke('[data-e2e="nav-explore"]')) location.href = '/explore'; return; }
       var u = { hochladen: '/tiktokstudio/upload?from=webapp', start: '/foryou', folge: '/following', entdecken: '/explore', postfach: '/messages', profil: '/profile' }[ziel];
       if (u) location.href = u;
     },
     pausieren: function () { var v = aktivesVideo(); if (v) { if (v.paused) v.play().catch(function () { }); else v.pause(); } },
-    pause: function () { angehalten = true; Array.from(laeuft).forEach(anhalten); },
+    pause: function () {
+      angehalten = true;
+      Array.from(laeuft).forEach(anhalten);
+      neues.observe(document, { childList: true, subtree: true });
+      zustand();
+    },
     spiel: function () {
       angehalten = false;
+      neues.disconnect();
       var l = Array.from(gleich);
       gleich.clear();
       l.forEach(function (e) { if (e.isConnected || e instanceof HTMLAudioElement) e.play().catch(function () { }); });
+      zustand();
     }
   };
   melde({ t: 'start' });

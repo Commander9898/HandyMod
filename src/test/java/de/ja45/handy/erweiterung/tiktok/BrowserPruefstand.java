@@ -36,6 +36,7 @@ public final class BrowserPruefstand {
     private static final int H = TikTokSeite.CSS_HOEHE;
     private static final long T0 = System.nanoTime();
     private static int fehler;
+    private static volatile long gerechnet;
     private static Path ordner;
 
     private BrowserPruefstand() {
@@ -162,9 +163,20 @@ public final class BrowserPruefstand {
         log("Zeichnen: " + tab.js("(function(){function t(e){return e.shadowRoot?t(e.shadowRoot):[].map.call(e.childNodes,function(c){return c.nodeType===3?c.data:t(c)}).join(' ')}"
                 + "var s=t(document.body).replace(/\\s+/g,' '),i=s.indexOf('Canvas:');return s.slice(Math.max(0,i),i+700)})()"));
 
+        int last = Integer.getInteger("pruefstand.last", 0);
+        for (int i = 0; i < last; i++) { // wie Minecraft, wenn es den Prozessor auslastet
+            Thread rechner = new Thread(() -> {
+                while (true) {
+                    gerechnet++;
+                }
+            }, "Last-" + i);
+            rechner.setDaemon(true);
+            rechner.start();
+        }
+        log(last + " Rechner lasten den PC aus");
         try (TikTokNachbau seite = new TikTokNachbau("feed-neu.html", TikTokNachbau.farbvideos())) {
             System.setProperty("handymod.tiktok.adresse", seite.adresse());
-            PruefZugang.kaputtesVideo(ordner.resolve("mod"), seite.adresse(), seite.adresse() + "/video/tos/t/b/v4.mp4", TikTokNachbau.farbvideos().get(4));
+            PruefZugang.kaputtesVideo(ordner.resolve("mod"), seite.adresse(), seite.video(4), TikTokNachbau.farbvideos().get(4));
             ablauf(client, seite);
         }
         log(fehler == 0 ? "ALLES OK" : fehler + " FEHLER");

@@ -100,6 +100,12 @@ final class TikTokTab {
                 if (vorherGast && !zustand.gast() && zustand.da()) {
                     sichern(); // gerade angemeldet
                 }
+                synchronized (this) {
+                    // Beim Wechsel der Seite geht ein Befehl manchmal noch an die alte
+                    if (ja(o, "angehalten") != pausiert) {
+                        ruf(pausiert ? "pause()" : "spiel()");
+                    }
+                }
             }
             case "extern" -> {
                 String url = text(o, "url");

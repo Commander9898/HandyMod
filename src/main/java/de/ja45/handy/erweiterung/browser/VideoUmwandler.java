@@ -605,32 +605,40 @@ public final class VideoUmwandler {
     }
 
     /** ffmpeg starten. Es schreibt direkt in die endgültige Datei; fertig ist sie erst mit der .ok-Markierung. */
-    private static Process starten(Auftrag a, Path ff, String eingabe, double dauer) throws IOException {
-        Files.createFile(a.datei);
-        int kerne = Runtime.getRuntime().availableProcessors();
-        List<String> befehl = new ArrayList<>(List.of(ff.toString(), "-hide_banner", "-loglevel", "error", "-y"));
+    /** Der Aufruf von ffmpeg: VP8 und Opus in WebM, so geschrieben, dass Chromium schon während der Umwandlung abspielen kann. */
+    static List<String> befehl(String ff, String eingabe, String ausgabe, double dauer, int kerne) {
+        List<String> b = new ArrayList<>(List.of(ff, "-hide_banner", "-loglevel", "error", "-y"));
         if (eingabe.equals("pipe:0")) {
             // nicht erst lange untersuchen: Was drin ist, steht im Kopf der Datei. Kein „nobuffer“: Damit wirft ffmpeg das
             // Untersuchte weg, und dem Video fehlt alles bis zum zweiten Schlüsselbild.
-            befehl.addAll(List.of("-probesize", "200000", "-analyzeduration", "0"));
+            b.addAll(List.of("-probesize", "200000", "-analyzeduration", "0"));
         } else {
-            befehl.add("-nostdin");
+            b.add("-nostdin");
         }
-        befehl.addAll(List.of("-threads", "2", "-i", eingabe, "-map", "0:v:0?", "-map", "0:a:0?", "-sn", "-dn",
+        b.addAll(List.of("-threads", "2", "-i", eingabe, "-map", "0:v:0?", "-map", "0:a:0?", "-sn", "-dn",
                 "-c:v", Ffmpeg.videoKodierer(), "-deadline", "realtime", "-cpu-used", kerne >= 8 ? "8" : "14", "-lag-in-frames", "0",
                 "-b:v", "1600k", "-maxrate", "3200k", "-bufsize", "3200k", "-g", "90",
-                "-vf", GROESSE, "-row-mt", "1", "-threads", String.valueOf(Math.clamp(kerne / 2, 2, 4)),
-                "-c:a", Ffmpeg.tonKodierer()));
+                // Nur ein Faden: Mehrere warten beim VP8-Kodierer unter Volllast aufeinander. Lastet das Spiel den Prozessor aus, kommt
+                // die Umwandlung dann kaum noch voran, und beim Öffnen von TikTok laufen gleich vier davon.
+                "-vf", GROESSE, "-threads", "1", "-c:a", Ffmpeg.tonKodierer()));
         if (Ffmpeg.tonKodierer().equals("opus")) {
-            befehl.addAll(List.of("-strict", "-2"));
+            b.addAll(List.of("-strict", "-2"));
         }
-        befehl.addAll(List.of("-b:a", "96k", "-ac", "2", "-ar", "48000"));
+        b.addAll(List.of("-b:a", "96k", "-ac", "2", "-ar", "48000"));
         if (dauer > 0) {
             // Länge gleich in den Kopf schreiben, damit der Player sie kennt, bevor das Video fertig ist
-            befehl.addAll(List.of("-metadata:s:v", "DURATION=" + zeit(dauer)));
+            b.addAll(List.of("-metadata:s:v", "DURATION=" + zeit(dauer)));
+        }
+        b.addAll(List.of("-f", "webm", "-cluster_time_limit", "250", "-flush_packets", "1", ausgabe));
+        return b;
+    }
+
+    private static Process starten(Auftrag a, Path ff, String eingabe, double dauer) throws IOException {
+        Files.createFile(a.datei);
+        if (dauer > 0) {
             a.gesamt = zusage(dauer);
         }
-        befehl.addAll(List.of("-f", "webm", "-cluster_time_limit", "250", "-flush_packets", "1", a.datei.toString()));
+        List<String> befehl = befehl(ff.toString(), eingabe, a.datei.toString(), dauer, Runtime.getRuntime().availableProcessors());
         Process p = Ffmpeg.starten(befehl).redirectErrorStream(true).start();
         a.prozess = p;
         // Meldungen immer mitlesen, sonst bleibt ffmpeg irgendwann an der vollen Leitung hängen

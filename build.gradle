@@ -139,7 +139,7 @@ test {
 }
 
 // Echtes Chromium ohne Minecraft: Laufen Videos mit Bild und Ton? Auch unter Windows (.github/workflows/windows.yml).
-// Zum Vergleichen: -Pgrafikkarte=true, weitere Schalter für Chromium mit -Pschalter="--disable-gpu"
+// Auf einem ausgelasteten PC: -Plast=4 (so viele Fäden rechnen nebenher). Zum Vergleichen: -Pgrafikkarte=true, weitere Schalter für Chromium mit -Pschalter="--disable-gpu"
 tasks.register('browserPruefstand', JavaExec) {
     group = 'verification'
     description = 'Prüft im echten Chromium, ob Videos mit Bild und Ton laufen.'
@@ -151,6 +151,7 @@ tasks.register('browserPruefstand', JavaExec) {
     systemProperty 'stdout.encoding', 'UTF-8'
     systemProperty 'pruefstand.ordner', layout.buildDirectory.dir('browserpruefstand').get().asFile.path
     systemProperty 'pruefstand.grafikkarte', project.findProperty('grafikkarte') ?: 'false'
+    systemProperty 'pruefstand.last', project.findProperty('last') ?: '0'
     if (project.hasProperty('schalter')) {
         systemProperty 'pruefstand.schalter', project.property('schalter')
     }

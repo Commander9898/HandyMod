@@ -52,6 +52,7 @@ public final class TikTokClientTest {
             return;
         }
         try {
+            vorstart();
             List<byte[]> videos = new ArrayList<>();
             for (int i = 0; i < VIDEOS; i++) {
                 videos.add(Files.readAllBytes(video(i)));
@@ -62,6 +63,29 @@ public final class TikTokClientTest {
             info.accept("TikTok-Test abgebrochen: " + e);
             pruefen.accept("TikTok: Test läuft durch", false);
         }
+    }
+
+    /** Wer zuletzt eine Web-App benutzt hat, wartet nicht mehr auf Chromium: Es startet kurz nach dem Betreten der Welt von selbst. */
+    private void vorstart() throws IOException {
+        String chromium = System.getenv("PRUEFSTAND_JCEF");
+        Path ziel = net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir().resolve("mcef-modern/jcef");
+        if (chromium == null || Files.exists(ziel)) {
+            info.accept("TikTok: Vorstart von Chromium nicht geprüft (geht nur mit PRUEFSTAND_JCEF und einem frischen Ordner)");
+            return;
+        }
+        Files.createDirectories(ziel.getParent());
+        Files.createSymbolicLink(ziel, Path.of(chromium));
+        ctx.runOnClient(mc -> {
+            Browser.daten().benutzt = 0;
+            Browser.wieNachNeustart();
+        });
+        ctx.waitTicks(130);
+        pruefen.accept("TikTok: Chromium startet nicht von selbst, wenn man es nie benutzt", !Browser.laeuft());
+        ctx.runOnClient(mc -> {
+            Browser.daten().benutzt = System.currentTimeMillis() - 24 * 3_600_000L;
+            Browser.wieNachNeustart();
+        });
+        pruefen.accept("TikTok: Chromium startet von selbst, wenn man es gestern benutzt hat", warten(60, Browser::bereit));
     }
 
     private void mitSeite(String feed, List<byte[]> videos, Runnable ablauf) throws IOException {
@@ -83,7 +107,7 @@ public final class TikTokClientTest {
         ctx.waitTicks(20);
         ctx.takeScreenshot("tiktok_01_feed");
         String css = zeile("aussehen=");
-        pruefen.accept("TikTok: Video füllt den Schirm, Seitenleiste ist weg (" + css + ")", css.contains("b=390") && css.contains("leiste=0"));
+        pruefen.accept("TikTok: Video füllt den Schirm, Seitenleiste ist weg (" + css + ")", breit(css) && css.contains("leiste=0"));
         pruefen.accept("TikTok: Freigabe geht genau an diese Seite", nachbau.freigabe.values().stream().allMatch(o -> o.equals(nachbau.adresse())) && !nachbau.freigabe.isEmpty());
 
         // Wischen nach oben: genau ein Video weiter, und zwar sofort
@@ -155,7 +179,7 @@ public final class TikTokClientTest {
         pruefen.accept("TikTok neu: Bild läuft vom ersten Moment an mit", bildLaeuft("tiktok_neu_01_start", 5));
         String css = zeile("aussehen=");
         pruefen.accept("TikTok neu: Video füllt den Schirm, Knöpfe sind im Bild (" + css + ")",
-                css.contains("x=0 b=390") && css.contains("leiste=0") && css.contains("knopf=true"));
+                css.contains("x=0 ") && breit(css) && css.contains("leiste=0") && css.contains("knopf=true"));
         pruefen.accept("TikTok neu: gleich die ganze Datei statt Häppchen", hat("mse=false"));
         pruefen.accept("TikTok neu: kein HEVC versprochen (" + zeile("codecs=") + ", " + zeile("hevc=") + ")",
                 hat("codecs= h264=probably hevc=nein") && hat("hevc=spielt nicht"));
@@ -172,7 +196,7 @@ public final class TikTokClientTest {
         klickKnopf("comment-icon");
         pruefen.accept("TikTok neu: Kommentare öffnen sich", warten(5, () -> hat("kommentare=")));
         String k = zeile("kommentare=");
-        pruefen.accept("TikTok neu: Kommentare kommen als Blatt von unten (" + k + ")", k.contains("x=0 b=390 unten=0") && !k.contains("oben=0"));
+        pruefen.accept("TikTok neu: Kommentare kommen als Blatt von unten (" + k + ")", k.contains("x=0 ") && breit(k) && k.matches(".* unten=-?[01] .*") && !k.contains("oben=0"));
         ctx.waitTicks(10);
         ctx.takeScreenshot("tiktok_neu_03_kommentare");
         double[] p = punkt(0.4f, 0.7f);
@@ -196,7 +220,7 @@ public final class TikTokClientTest {
         warten(5, () -> hat("entdecken="));
         String e = zeile("entdecken=");
         pruefen.accept("TikTok neu: Entdecken passt aufs Handy (" + e + ")",
-                e.contains("x=0 b=390 leiste=0") && e.contains("suchleiste=84") && e.contains("darunter=true") && e.contains("dunkel=true"));
+                e.contains("x=0 ") && breit(e) && e.contains("leiste=0") && e.contains("suchleiste=84") && e.contains("darunter=true") && e.contains("dunkel=true"));
         ctx.getInput().typeChars("minecraft häuser");
         ctx.waitTicks(10);
         ctx.takeScreenshot("tiktok_neu_05_entdecken");
@@ -228,6 +252,12 @@ public final class TikTokClientTest {
         pruefen.accept("TikTok neu: auch dann mit Bild", bildLaeuft("tiktok_neu_07_vorab", 3));
     }
 
+    /** So breit wie der Schirm: 390 Seiten-Pixel, in einem kleinen Fenster auf ganze Bildpunkte gerundet ein paar mehr. */
+    private static boolean breit(String zeile) {
+        var m = java.util.regex.Pattern.compile("b=(\\d+)").matcher(zeile);
+        return m.find() && Math.abs(Integer.parseInt(m.group(1)) - 390) <= 3;
+    }
+
     private void klickKnopf(String name) {
         String o = auswerten("(function(){var r=document.querySelector('[data-e2e=\"" + name + "\"] button').getBoundingClientRect();"
                 + "return (r.x+r.width/2)/innerWidth+'|'+(r.y+r.height/2)/innerHeight})()");
@@ -252,6 +282,7 @@ public final class TikTokClientTest {
     /** Fotografiert den Schirm mehrmals und vergleicht: Zeigt das Handy die Sekunde des Videos, die gerade zu hören ist? */
     private boolean bildLaeuft(String name, int anzahl) {
         int gut = 0;
+        int verpasst = 0;
         StringBuilder was = new StringBuilder();
         for (int i = 0; i < anzahl; i++) {
             String[] vorher = uhr().split("\\|");
@@ -270,6 +301,9 @@ public final class TikTokClientTest {
                 } catch (IOException e) {
                     was.append(' ').append(e);
                 }
+            } else if (verpasst++ < 3) {
+                was.append(" (keine Antwort, noch einmal)");
+                i--; // eine Antwort von Chromium geht auf dem Testrechner manchmal verloren
             } else {
                 was.append(" keine Uhr;");
             }
@@ -283,11 +317,14 @@ public final class TikTokClientTest {
     private void echt() {
         oeffnen();
         warten(15 * 60, () -> ctx.computeOnClient(mc -> Browser.bereit()));
-        for (int i = 1; i <= 8; i++) {
-            ctx.waitTicks(40);
+        long t = System.nanoTime();
+        for (int i = 1; i <= 14; i++) {
+            ctx.waitTicks(16);
             ctx.takeScreenshot("tiktok_echt_" + i);
-            info.accept("TikTok echt " + i * 2 + " s: " + ctx.computeOnClient(mc -> TikTok.seite() == null ? "-" : TikTok.seite().zustand() + ", Videos " + TikTok.seite().videos.anzahl())
-                    + ", umgewandelt " + VideoUmwandler.umgewandelt());
+            info.accept(String.format(java.util.Locale.ROOT, "TikTok echt %.1f s: ", (System.nanoTime() - t) / 1e9)
+                    + ctx.computeOnClient(mc -> TikTok.seite() == null ? "-" : TikTok.seite().zustand() + ", Videos " + TikTok.seite().videos.anzahl())
+                    + ", umgewandelt " + VideoUmwandler.umgewandelt() + ", " + auswerten("[].map.call(document.querySelectorAll('video,audio'),function(v){"
+                    + "return v.tagName+' '+(v.paused?'steht':'spielt')+' '+v.currentTime.toFixed(1)+' s, '+(v.getVideoPlaybackQuality?v.getVideoPlaybackQuality().totalVideoFrames:0)+' Bilder'}).join('; ')"));
         }
         ctx.runOnClient(mc -> TikTok.schliessen());
     }

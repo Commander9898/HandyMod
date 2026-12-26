@@ -5,6 +5,7 @@ import de.ja45.handy.erweiterung.browser.Browser;
 import de.ja45.handy.erweiterung.browser.Ffmpeg;
 import de.ja45.handy.erweiterung.browser.TabGroesse;
 import de.ja45.handy.erweiterung.browser.VideoUmwandler;
+import de.ja45.handy.erweiterung.integration.ErweiterungsApps;
 import de.ja45.handy.mod.HandyMod;
 import de.ja45.handy.mod.ui.HandyAnzeige;
 import de.ja45.handy.mod.ui.Zeichner;
@@ -107,7 +108,7 @@ public final class TikTok {
     private static void vorladen() {
         HandyAnzeige handy = HandyMod.anzeige();
         if (handy == null || !handy.offen() || vergeblich >= MAX_VERGEBLICH || System.currentTimeMillis() - Browser.daten().tiktok > VORAB_MS
-                || !Browser.bereit()) {
+                || !Browser.bereit() || !ErweiterungsApps.installationen().installiert(APP_ID)) {
             return;
         }
         if (oeffnen(TikTokSeite.CSS_BREITE, TikTokSeite.CSS_HOEHE, false)) {

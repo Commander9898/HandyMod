@@ -75,6 +75,12 @@ public final class TikTokNachbau implements AutoCloseable {
         return "http://127.0.0.1:" + server.getAddress().getPort();
     }
 
+    /** Adresse eines Videos. Der Port gehört dazu: Umgewandelte Videos bleiben liegen und gelten nur für die Seite, die sie angefragt hat. */
+    public String video(int nr) {
+        int port = server.getAddress().getPort();
+        return "http://localhost:" + port + "/video/tos/t/" + port + "/v" + nr + ".mp4";
+    }
+
     @Override
     public void close() {
         server.stop(0);
@@ -122,7 +128,7 @@ public final class TikTokNachbau implements AutoCloseable {
             int port = server.getAddress().getPort();
             StringBuilder liste = new StringBuilder();
             for (int i = 0; i < videos.size(); i++) {
-                String url = "http://localhost:" + port + "/video/tos/t/b/v" + i + ".mp4";
+                String url = video(i);
                 liste.append(i == 0 ? "" : ",").append("{\"id\":\"n").append(i).append("\",\"video\":{\"playAddr\":\"").append(url)
                         .append("\",\"bitrateInfo\":[{\"CodecType\":\"h264\",\"Bitrate\":1000000,\"PlayAddr\":{\"Width\":576,\"Height\":1024,\"UrlList\":[\"")
                         .append(url).append("?a=1\"]}}]}}");

@@ -49,6 +49,7 @@ public final class Browser {
     private static final int VORSTART_TAGE = 14;
     private static int inWelt;
     private static boolean vorgestartet;
+    private static boolean eingerichtet;
 
     private Browser() {
     }
@@ -97,7 +98,21 @@ public final class Browser {
 
     /** Ist Chromium schon heruntergeladen? Dann dauert der Start nur ein paar Sekunden. */
     public static boolean eingerichtet() {
-        return java.nio.file.Files.exists(FabricLoader.getInstance().getConfigDir().resolve("mcef-modern/jcef/install.lock"));
+        if (!eingerichtet) {
+            eingerichtet = java.nio.file.Files.exists(FabricLoader.getInstance().getConfigDir().resolve("mcef-modern/jcef/install.lock"));
+        }
+        return eingerichtet;
+    }
+
+    /** Läuft Chromium schon oder startet es gerade? */
+    public static boolean laeuft() {
+        return verfuegbar() && Mcef.gestartet();
+    }
+
+    /** Nur für Tests: als wäre das Spiel neu gestartet. */
+    public static void wieNachNeustart() {
+        vorgestartet = false;
+        inWelt = 0;
     }
 
     /** Eine Webseite ist zu sehen. Wer das öfter macht, soll beim nächsten Mal nicht mehr auf Chromium warten. */
@@ -385,7 +400,15 @@ public final class Browser {
             return net.dimaskama.mcef.api.MCEFApi.initialize().getFuture().isCompletedExceptionally();
         }
 
+        /** Nur nachsehen: {@code MCEFApi} selbst würde Chromium schon beim Fragen starten und beim ersten Mal herunterladen. */
+        static boolean gestartet() {
+            return net.dimaskama.mcef.impl.MCEFApiImpl.getInitialization() != null;
+        }
+
         static boolean bereit() {
+            if (!gestartet()) {
+                return false;
+            }
             var f = zukunft();
             return f.isDone() && !f.isCompletedExceptionally();
         }

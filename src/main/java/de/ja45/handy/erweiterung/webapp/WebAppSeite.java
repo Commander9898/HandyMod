@@ -285,6 +285,10 @@ public abstract class WebAppSeite implements TastenSpiel {
 
     private void einrichten(Zeichner z, String stand) {
         boolean fehler = Browser.fehlgeschlagen() || !Browser.verfuegbar();
+        if (!fehler && Browser.eingerichtet()) {
+            laden(z, z.x, z.y, z.b, z.h, null); // Chromium ist schon da und startet nur
+            return;
+        }
         int m = z.x + z.b / 2;
         int y = z.y + z.h / 2 - 50;
         if (fehler) {

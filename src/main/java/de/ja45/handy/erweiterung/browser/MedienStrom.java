@@ -704,7 +704,9 @@ final class MedienStrom implements Mp4Stuecke.Ziel {
                     "-lag-in-frames", "0", "-auto-alt-ref", "0", "-b:v", kbit + "k", "-maxrate", kbit * 3 / 2 + "k", "-bufsize", kbit * 2 + "k",
                     "-force_key_frames", "source", "-g", "600", "-vf", "scale='min(" + maxB + ",iw)':-2", "-pix_fmt", "yuv420p",
                     // Zeiten auf die Millisekunde genau: Die Bildrate kann ffmpeg hier nur raten, und danach würde es sonst runden
-                    Ffmpeg.alt() ? "-vsync" : "-fps_mode", "passthrough", "-enc_time_base:v", "1:1000", "-threads", String.valueOf(Math.clamp(kerne / 2, 2, 4))));
+                    Ffmpeg.alt() ? "-vsync" : "-fps_mode", "passthrough", "-enc_time_base:v", "1:1000",
+                    // Nur ein Faden, wie in VideoUmwandler: Mehrere brechen ein, sobald das Spiel den Prozessor auslastet
+                    "-threads", "1"));
         }
         if (spuren.stream().anyMatch(s -> !s.bild())) {
             boolean lib = tonKodierer == null || tonKodierer.equals("libopus");
