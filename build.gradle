@@ -107,6 +107,8 @@ dependencies {
     opusJar "io.github.jaredmdobson:concentus:${project.concentus_version}"
 
     testImplementation "me.friwi:jcef-api:jcef-d3de827+cef-146.0.10+g8219561+chromium-146.0.7680.179"
+    testImplementation "me.friwi:jcefmaven:146.0.10" // Browser-Prüfstand (browserPruefstand)
+    testImplementation "net.dimaskama:mcef-modern:${project.mcef_version}"
     testImplementation platform('org.junit:junit-bom:5.11.4')
     testImplementation 'org.junit.jupiter:junit-jupiter'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
@@ -134,6 +136,26 @@ java {
 test {
     useJUnitPlatform()
     testLogging { events 'passed', 'failed', 'skipped'; exceptionFormat 'full' }
+}
+
+// Echtes Chromium ohne Minecraft: Laufen Videos mit Bild und Ton? Auch unter Windows (.github/workflows/windows.yml).
+// Schalter für Chromium zum Ausprobieren: -Pschalter="--disable-gpu"
+tasks.register('browserPruefstand', JavaExec) {
+    group = 'verification'
+    description = 'Prüft im echten Chromium, ob Videos mit Bild und Ton laufen.'
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath + sourceSets.main.compileClasspath
+    mainClass = 'de.ja45.handy.erweiterung.tiktok.BrowserPruefstand'
+    jvmArgs '--enable-native-access=ALL-UNNAMED', '--add-exports=java.desktop/sun.awt=ALL-UNNAMED', '-Xmx1500m'
+    systemProperty 'log4j2.configurationFile', file('src/test/resources/pruefstand-log4j.xml').path
+    systemProperty 'stdout.encoding', 'UTF-8'
+    systemProperty 'pruefstand.ordner', layout.buildDirectory.dir('browserpruefstand').get().asFile.path
+    if (project.hasProperty('schalter')) {
+        systemProperty 'pruefstand.schalter', project.property('schalter')
+    }
+    if (System.getenv('PRUEFSTAND_JCEF') != null) {
+        systemProperty 'pruefstand.jcef', System.getenv('PRUEFSTAND_JCEF')
+    }
 }
 
 jar { from('LICENSE') { rename { "${it}_${project.archives_base_name}" } } }

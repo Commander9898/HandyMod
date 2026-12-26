@@ -15,10 +15,15 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
-      - run: |
-          java -version
-          ffmpeg -version | Select-Object -First 1
-          Get-CimInstance Win32_VideoController | Select-Object Name, DriverVersion
-          Get-CimInstance Win32_Processor | Select-Object Name, NumberOfCores
-        shell: pwsh
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Browser-Prüfstand
+        run: .\gradlew.bat --no-daemon browserPruefstand
         continue-on-error: true
+      - name: Browser-Prüfstand ohne Grafikkarte
+        run: .\gradlew.bat --no-daemon browserPruefstand "-Pschalter=--disable-gpu --disable-gpu-compositing"
+        continue-on-error: true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bilder
+          path: build/browserpruefstand/*.png
