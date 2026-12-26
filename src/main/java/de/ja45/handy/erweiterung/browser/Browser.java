@@ -29,6 +29,8 @@ public final class Browser {
         public List<Lesezeichen> verlauf = new ArrayList<>();
         public boolean desktop;
         public String suche = "duckduckgo";
+        /** Seiten über die Grafikkarte zeichnen (siehe {@link ChromiumSchalter}). Gilt ab dem nächsten Spielstart. */
+        public boolean grafikkarte;
     }
 
     public record Lesezeichen(String titel, String url) {

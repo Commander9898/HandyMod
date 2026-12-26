@@ -16,11 +16,14 @@ jobs:
           distribution: temurin
           java-version: '25'
       - uses: gradle/actions/setup-gradle@v4
+      - name: Tests
+        run: .\gradlew.bat --no-daemon test
+        continue-on-error: true
       - name: Browser-Prüfstand
         run: .\gradlew.bat --no-daemon browserPruefstand
         continue-on-error: true
-      - name: Browser-Prüfstand ohne Grafikkarte
-        run: .\gradlew.bat --no-daemon browserPruefstand "-Pschalter=--disable-gpu --disable-gpu-compositing"
+      - name: Browser-Prüfstand mit Zeichnen über die Grafikkarte
+        run: .\gradlew.bat --no-daemon browserPruefstand -Pgrafikkarte=true
         continue-on-error: true
       - uses: actions/upload-artifact@v4
         if: always()

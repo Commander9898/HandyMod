@@ -5,6 +5,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
+import de.ja45.handy.erweiterung.browser.ChromiumSchalter;
 import de.ja45.handy.erweiterung.browser.Ffmpeg;
 import de.ja45.handy.erweiterung.browser.PruefZugang;
 import de.ja45.handy.erweiterung.browser.VideoUmwandler;
@@ -154,7 +155,8 @@ public final class BrowserPruefstand {
                 log("Chromium: " + schritt);
             }
         });
-        List<String> schalter = new ArrayList<>(List.of("--autoplay-policy=no-user-gesture-required", "--lang=de-DE", "--hide-scrollbars"));
+        List<String> schalter = new ArrayList<>(ChromiumSchalter.liste(new String[]{"--autoplay-policy=no-user-gesture-required"}, "de-DE",
+                Boolean.getBoolean("pruefstand.grafikkarte"), System.getProperty("os.name")));
         schalter.addAll(List.of(System.getProperty("pruefstand.schalter", "").trim().split("\\s+")));
         schalter.removeIf(String::isBlank);
         log("Schalter: " + schalter);
@@ -175,6 +177,10 @@ public final class BrowserPruefstand {
         Tab tab = new Tab(client);
         log("Grafik: " + tab.js("(function(){var g=document.createElement('canvas').getContext('webgl');var e=g&&g.getExtension('WEBGL_debug_renderer_info');"
                 + "return g?g.getParameter(e.UNMASKED_RENDERER_WEBGL):'ohne WebGL'})()"));
+        tab.loadURL("chrome://gpu");
+        Thread.sleep(3000);
+        log("Zeichnen: " + tab.js("(function(){function t(e){return e.shadowRoot?t(e.shadowRoot):[].map.call(e.childNodes,function(c){return c.nodeType===3?c.data:t(c)}).join(' ')}"
+                + "var s=t(document.body).replace(/\\s+/g,' '),i=s.indexOf('Canvas:');return s.slice(Math.max(0,i),i+700)})()"));
         String basis = "http://127.0.0.1:" + port + "/seite.html?n=";
         for (int i = 0; i < 4; i++) {
             tab.loadURL(basis + i);
