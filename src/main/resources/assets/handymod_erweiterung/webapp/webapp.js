@@ -184,7 +184,7 @@
   // Bei langem Druck öffnet Chromium das Menü je nach System sofort oder erst beim Loslassen, und unter Windows zieht es Bilder und Links
   // heraus. Das Handy entscheidet selbst, wann es so weit ist, und schickt dann einen Rechtsklick mit der Maus
   window.addEventListener('contextmenu', function (ev) { if (ev.pointerType === 'touch') { ev.preventDefault(); ev.stopImmediatePropagation(); } }, true);
-  window.addEventListener('dragstart', function (ev) { if (navigator.maxTouchPoints) { ev.preventDefault(); } }, true);
+  window.addEventListener('dragstart', function (ev) { if (navigator.maxTouchPoints) { ev.preventDefault(); ev.stopImmediatePropagation(); } }, true);
   // Langes Drücken öffnet am Handy kein Rechtsklick-Menü – außer Discords eigenem, das dann vorher schon dran war
   (zusatz ? window : document).addEventListener('contextmenu', function (ev) { if (!schreibfeld(ev.target)) { ev.preventDefault(); } }, !zusatz);
 
