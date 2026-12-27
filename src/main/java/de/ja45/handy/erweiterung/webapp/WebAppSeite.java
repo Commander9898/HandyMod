@@ -455,6 +455,9 @@ public abstract class WebAppSeite implements TastenSpiel {
         }
         if (tippt()) {
             if (taste == GLFW.GLFW_KEY_ESCAPE) {
+                if (app.chat) {
+                    TabFlaeche.taste(t, taste, mods); // „Esc zum Abbrechen“ beim Bearbeiten, Vorschläge schließen
+                }
                 fokusLoesen();
             } else {
                 TabFlaeche.taste(t, taste, mods);

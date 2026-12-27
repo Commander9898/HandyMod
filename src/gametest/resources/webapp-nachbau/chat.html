@@ -13,14 +13,15 @@ form{display:flex;gap:8px;padding:8px;background:#2b313b}textarea{flex:1;height:
 <header><button class="hamburger" id="ham">|||</button><b>Testraum</b></header>
 <div id="buehne"><video id="v" autoplay playsinline muted></video><button id="pop">Fenster</button><button id="voll">Voll</button></div>
 <div id="reihe"><button id="mik">Mikro</button><button id="kam">Kamera</button><button id="teil">Teilen</button><button id="datei">Datei</button><button id="mit">Mitteilung</button><button id="lad">Laden</button></div>
-<main id="chat"><p id="n1">Erste Nachricht</p><p><a id="fremd" target="_blank" href="http://localhost:__PORT__/fremd">Fremder Link</a></p></main>
+<main id="chat"><p id="n1">Erste Nachricht</p><p><a id="fremd" target="_blank" href="http://localhost:__PORT__/fremd">Fremder Link</a></p><iframe id="kasten" src="http://localhost:__PORT__/kasten" style="display:block;width:300px;height:76px;border:0"></iframe></main>
 <input type="file" id="f" multiple style="display:none">
 <form onsubmit="return false"><textarea id="t" rows="1"></textarea><button type="button" id="senden" aria-disabled="true">Los</button></form>
 <div id="liste">Raumliste<br><br><button id="raum">Testraum</button></div>
 <div id="menue" role="menu">Menü</div>
 <script>
 function $(i){return document.getElementById(i);}
-function melde(s){fetch('/melde?'+encodeURIComponent(s));}
+var schlange=Promise.resolve();
+function melde(s){schlange=schlange.then(function(){return fetch('/melde?'+encodeURIComponent(s));}).catch(function(){});} // der Reihe nach
 melde('seite='+location.pathname);
 function maus(id,f){$(id).addEventListener('click',f);}
 maus('ham',function(){$('liste').style.display='block';$('ham').style.display='none';melde('liste=auf');});
@@ -28,7 +29,9 @@ maus('raum',function(){$('liste').style.display='none';$('ham').style.display=''
 $('n1').addEventListener('contextmenu',function(e){e.preventDefault();$('menue').style.display='block';melde('menue=auf');});
 addEventListener('keydown',function(e){if(e.key==='Escape'){$('menue').style.display='none';melde('menue=zu');}
   if(e.ctrlKey&&e.shiftKey&&e.code==='KeyM'){if(ton){ton.enabled=!ton.enabled;melde('ton='+ton.enabled);}}});
-$('t').addEventListener('input',function(){$('senden').setAttribute('aria-disabled',String(!$('t').value.trim()));});
+addEventListener('message',function(e){melde('kasten '+e.data);});
+$('t').addEventListener('keydown',function(e){melde('taste='+e.key+'/'+e.code+'/'+e.keyCode);});
+$('t').addEventListener('input',function(){melde('feld='+$('t').value);$('senden').setAttribute('aria-disabled',String(!$('t').value.trim()));});
 maus('senden',function(){melde('gesendet='+$('t').value.replace(/\n/g,'|'));$('t').value='';$('senden').setAttribute('aria-disabled','true');});
 var ton=null;
 maus('mik',function(){navigator.mediaDevices.getUserMedia({audio:true}).then(function(s){ton=s.getAudioTracks()[0];melde('mikro=ja');rufen(s);},function(e){melde('mikro='+e.name);});});
@@ -37,7 +40,7 @@ maus('teil',function(){navigator.mediaDevices.getDisplayMedia({video:{width:1280
   v.onloadedmetadata=function(){v.play();setTimeout(function(){melde('teilt='+v.videoWidth+'x'+v.videoHeight);t.stop();},900);};},function(e){melde('teilt='+e.name);});});
 maus('datei',function(){$('f').click();});
 $('f').addEventListener('change',function(){melde('datei='+[].map.call($('f').files,function(f){return f.name+':'+f.size;}).join(','));$('f').value='';});
-var letzte;maus('mit',function(){setTimeout(function(){letzte=new Notification('Neue Nachricht',{body:'Kommst du in den Testraum?'});letzte.onclick=function(){melde('mitteilung=getippt');};melde('erlaubt='+Notification.permission);},2500);});
+var letzte;maus('mit',function(){setTimeout(function(){letzte=new Notification('Neue Nachricht',{body:'Kommst du in den Testraum? \ud83d\ude00'});letzte.onclick=function(){melde('mitteilung=getippt');};melde('erlaubt='+Notification.permission);},2500);});
 maus('lad',function(){var a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['hallo']));a.download='notiz.txt';document.body.appendChild(a);a.click();a.remove();});
 maus('voll',function(){if(document.fullscreenElement){document.exitFullscreen();}else{$('buehne').requestFullscreen();}});
 maus('pop',function(){var w=window.open('/fenster','TEST_POPOUT');melde('fenster='+w);});

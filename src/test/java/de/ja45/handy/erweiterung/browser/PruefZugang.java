@@ -11,6 +11,7 @@ public final class PruefZugang {
 
     public static void installieren(org.cef.CefClient c) {
         VideoUmwandler.installieren(c);
+        Browser.Tab.ohneMenues(c);
     }
 
     /** Legt ein fertiges, aber kaputtes Video in den Zwischenspeicher: Der Ton stimmt, das Bild fehlt bis zum zweiten Schlüsselbild. */

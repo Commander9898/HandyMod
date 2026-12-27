@@ -44,11 +44,17 @@ final class WebAppTab {
      * @param sprache mit einem Sprachkanal verbunden (nur Discord, ebenso die nächsten)
      * @param stumm   eigenes Mikrofon aus
      * @param teilt   überträgt gerade den Bildschirm
+     * @param rahmen  wo eingebettete Seiten anderer Anbieter liegen, z. B. „Ich bin kein Roboter“
+     * @param fremdes die Tastatur gehört gerade einer davon
      * @param tiefe   was „Zurück“ noch schließen kann: 2 = Menü oder Fenster, 1 = Chat (dahinter liegt die Kanalliste), 0 = nichts
      */
     record Zustand(String pfad, boolean daheim, boolean tippt, boolean da, List<float[]> regler, Video video, boolean sprache, boolean stumm,
-            boolean teilt, int tiefe) {
-        static final Zustand LEER = new Zustand("", true, false, false, List.of(), null, false, true, false, 0);
+            boolean teilt, int tiefe, List<float[]> rahmen, boolean fremdes) {
+        static final Zustand LEER = new Zustand("", true, false, false, List.of(), null, false, true, false, 0, List.of(), false);
+
+        boolean imRahmen(float x, float y) {
+            return rahmen.stream().anyMatch(r -> x >= r[0] && x < r[0] + r[2] && y >= r[1] && y < r[1] + r[3]);
+        }
     }
 
     private final WebApp app;
@@ -160,17 +166,21 @@ final class WebAppTab {
             float[] r = zahlen(j.get("r"));
             v = new Video(ja(j, "l"), ja(j, "s"), ja(j, "e"), ja(j, "w"), ganz(j, "b"), ganz(j, "h"), r.length == 4 ? r : new float[4], ja(j, "live"), ja(j, "strom"));
         }
-        List<float[]> regler = new ArrayList<>();
-        if (o.get("regler") instanceof JsonArray a) {
-            for (JsonElement e : a) {
-                float[] r = zahlen(e);
+        return new Zustand(text(o, "pfad"), ja(o, "daheim"), ja(o, "tippt"), ja(o, "da"), flaechen(o.get("regler")), v, ja(o, "sprache"), !o.has("stumm") || ja(o, "stumm"),
+                ja(o, "teilt"), ganz(o, "tiefe"), flaechen(o.get("rahmen")), ja(o, "fremdes"));
+    }
+
+    private static List<float[]> flaechen(JsonElement e) {
+        List<float[]> l = new ArrayList<>();
+        if (e instanceof JsonArray a) {
+            for (JsonElement f : a) {
+                float[] r = zahlen(f);
                 if (r.length == 4) {
-                    regler.add(r);
+                    l.add(r);
                 }
             }
         }
-        return new Zustand(text(o, "pfad"), ja(o, "daheim"), ja(o, "tippt"), ja(o, "da"), List.copyOf(regler), v, ja(o, "sprache"), !o.has("stumm") || ja(o, "stumm"),
-                ja(o, "teilt"), ganz(o, "tiefe"));
+        return List.copyOf(l);
     }
 
     // ------------------------------------------------------------------ App → Seite
@@ -235,19 +245,17 @@ final class WebAppTab {
         browser.executeJavaScript("window.__handyApp&&window.__handyApp." + befehl, "handymod", 0);
     }
 
-    /** Ein Finger auf der Seite. @param art touchStart, touchMove, touchEnd oder touchCancel */
-    void finger(String art, float x, float y) {
+    /** Ist die Maus auf der Seite ein Finger? Beim Ausschalten bricht Chromium eine laufende Berührung ab. */
+    void beruehrungen(boolean an) {
+        SeitenLeitung.Befehl b = beruehrung(an);
+        leitung.befehl(b.name(), b.werte());
+    }
+
+    private static SeitenLeitung.Befehl beruehrung(boolean an) {
         JsonObject o = new JsonObject();
-        o.addProperty("type", art);
-        JsonArray punkte = new JsonArray();
-        if (art.equals("touchStart") || art.equals("touchMove")) {
-            JsonObject p = new JsonObject();
-            p.addProperty("x", x);
-            p.addProperty("y", y);
-            punkte.add(p);
-        }
-        o.add("touchPoints", punkte);
-        leitung.befehl("Input.dispatchTouchEvent", o);
+        o.addProperty("enabled", an);
+        o.addProperty("configuration", "mobile");
+        return new SeitenLeitung.Befehl("Emulation.setEmitTouchEventsForMouse", o);
     }
 
     /** Wechselt zwischen Handy- und PC-Ansicht und öffnet dann die Adresse. */
@@ -304,6 +312,7 @@ final class WebAppTab {
         JsonObject dunkel = JsonParser.parseString("{\"features\":[{\"name\":\"prefers-color-scheme\",\"value\":\"dark\"}]}").getAsJsonObject();
         return List.of(new SeitenLeitung.Befehl("Emulation.setUserAgentOverride", ua),
                 new SeitenLeitung.Befehl("Emulation.setTouchEmulationEnabled", touch),
+                beruehrung(!pc),
                 new SeitenLeitung.Befehl("Emulation.setEmulatedMedia", dunkel));
     }
 

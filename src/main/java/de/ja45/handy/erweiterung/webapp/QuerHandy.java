@@ -70,10 +70,12 @@ public final class QuerHandy {
                 ScreenMouseEvents.allowMouseClick(screen).register((s, k) -> k.button() != 0 || !(klick(k.x(), k.y()) || KleinesFenster.klick(k.x(), k.y())));
                 ScreenMouseEvents.allowMouseScroll(screen).register((s, mx, my, hor, ver) -> !(ueber(mx, my) && rad(ver) || KleinesFenster.rad(mx, my, ver)));
             } else if (screen instanceof BedienScreen) {
-                // Beim Tippen ignoriert das Handy den Rechtsklick sonst. In Discord steht der Cursor nach jeder Nachricht noch im Textfeld
+                // Beim Tippen ignoriert das Handy den Rechtsklick sonst. In Discord steht der Cursor nach jeder Nachricht noch im Textfeld,
+                // und in eingebetteten Seiten weiß niemand, ob dort überhaupt eins ist
                 ScreenMouseEvents.allowMouseClick(screen).register((s, k) -> {
                     HandyAnzeige handy = HandyMod.anzeige();
-                    if (k.button() != 1 || !handy.offen() || !handy.tippt() || !(handy.aktuelle() instanceof WebAppSeite seite) || !seite.app.chat) {
+                    if (k.button() != 1 || !handy.offen() || !handy.tippt() || !(handy.aktuelle() instanceof WebAppSeite seite)
+                            || !seite.app.chat && !seite.app.zustand().fremdes()) {
                         return true;
                     }
                     seite.fokusLoesen();

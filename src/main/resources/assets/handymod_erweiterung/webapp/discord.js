@@ -124,13 +124,23 @@ function ZUSATZ(melde, E) {
   function darueber() { return offene().some(function (e) { return !klebt.has(kennung(e)); }); }
   function blasen() { return offene().filter(function (e) { return e.getAttribute('role') === 'dialog' && e.getAttribute('aria-modal') !== 'true'; }).map(kennung); }
 
+  var ZURUECK = /^(zurück|back|retour|atrás|volver|voltar|indietro|terug|wstecz|zpět|geri|tillbaka|tilbage|назад|戻る|뒤로|返回)$/i;
+  /** Der Pfeil oben links in Fenstern mit mehreren Ebenen, oder null. */
+  function zurueckKnopf() {
+    return [].filter.call(document.querySelectorAll('button[aria-label]'), function (b) {
+      var r = b.getBoundingClientRect(), o = r.width && document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      return r.left < 60 && r.top < 80 && ZURUECK.test(b.getAttribute('aria-label')) && o && b.contains(o);
+    })[0] || null;
+  }
+
   // ---------------------------------------------------------------- Menüs ganz ins Bild: Discord rechnet nicht mit so schmalen Fenstern
   function einpassen() {
     offene().forEach(function (e) {
       var r = e.getBoundingClientRect(), v = /^(-?[\d.]+)px(?: (-?[\d.]+)px)?$/.exec(e.style.translate || '0px 0px') || [0, 0, 0];
       if (r.width > innerWidth || r.height > innerHeight) { return; }
-      var dx = r.right > innerWidth - 4 ? innerWidth - 4 - r.right : r.left < 4 ? 4 - r.left : 0;
-      var dy = r.bottom > innerHeight - 4 ? innerHeight - 4 - r.bottom : r.top < 4 ? 4 - r.top : 0;
+      // Was die ganze Breite oder Höhe füllt, soll am Rand liegen
+      var dx = r.width > innerWidth - 8 ? 0 : r.right > innerWidth - 4 ? innerWidth - 4 - r.right : r.left < 4 ? 4 - r.left : 0;
+      var dy = r.height > innerHeight - 8 ? 0 : r.bottom > innerHeight - 4 ? innerHeight - 4 - r.bottom : r.top < 4 ? 4 - r.top : 0;
       if (Math.abs(dx) > 1 || Math.abs(dy) > 1) { e.style.translate = (+v[1] + dx) + 'px ' + (+(v[2] || 0) + dy) + 'px'; }
     });
   }
@@ -141,6 +151,32 @@ function ZUSATZ(melde, E) {
     var k = document.querySelector('button[class*="amburger"],section[class*="themedMobile"] button');
     return k && sichtbar(k) ? k : null;
   }
+
+  // ---------------------------------------------------------------- Regler, die nur eine Maus kennen
+  // Ältere Regler von Discord (z. B. Mikrofonempfindlichkeit) reagieren auf keinen Finger. Für sie wird aus der Berührung wieder eine Maus
+  var griff = null, gezogen = false;
+  function maus(art, p) {
+    griff.dispatchEvent(new MouseEvent(art, { bubbles: true, cancelable: true, composed: true, view: window, button: 0, buttons: art === 'mousedown' || art === 'mousemove' ? 1 : 0,
+      clientX: p.clientX, clientY: p.clientY, screenX: p.screenX, screenY: p.screenY, detail: 1 }));
+  }
+  window.addEventListener('touchstart', function (ev) {
+    var r = ev.touches.length === 1 && ev.target.closest && ev.target.closest('[role="slider"]');
+    griff = r && r.tagName !== 'INPUT' && !r.querySelector('input') ? ev.target : null;
+    gezogen = false;
+    if (griff) { ev.preventDefault(); maus('mousedown', ev.touches[0]); }
+  }, { capture: true, passive: false });
+  window.addEventListener('touchmove', function (ev) {
+    if (griff) { ev.preventDefault(); gezogen = true; maus('mousemove', ev.touches[0]); }
+  }, { capture: true, passive: false });
+  ['touchend', 'touchcancel'].forEach(function (n) {
+    window.addEventListener(n, function (ev) {
+      if (!griff) { return; }
+      ev.preventDefault();
+      maus('mouseup', ev.changedTouches[0]);
+      if (n === 'touchend' && !gezogen) { maus('click', ev.changedTouches[0]); }
+      griff = null;
+    }, { capture: true, passive: false });
+  });
 
   // ---------------------------------------------------------------- Enter schickt ab
   // In der Handy-Ansicht macht Enter eine neue Zeile, weil echte Handys keine Taste dafür haben. Umschalt+Enter bleibt neue Zeile.
@@ -208,6 +244,8 @@ function ZUSATZ(melde, E) {
       },
       zurueck: function () {
         if (darueber()) {
+          var eins = zurueckKnopf();
+          if (eins) { eins.click(); return; } // in den Einstellungen erst zur Übersicht; Escape schlösse gleich alles
           var davor = blasen();
           melde({ t: 'esc' });
           [500, 1500].forEach(function (t) {

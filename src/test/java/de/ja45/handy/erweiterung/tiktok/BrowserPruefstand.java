@@ -7,6 +7,7 @@ import de.ja45.handy.erweiterung.browser.ChromiumSchalter;
 import de.ja45.handy.erweiterung.browser.Ffmpeg;
 import de.ja45.handy.erweiterung.browser.PruefZugang;
 import de.ja45.handy.erweiterung.browser.VideoUmwandler;
+import de.ja45.handy.erweiterung.webapp.EingabePruefung;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.IOException;
@@ -55,7 +56,7 @@ public final class BrowserPruefstand {
     }
 
     /** Ein Tab, der wie im Spiel ohne Fenster zeichnet. */
-    static final class Tab extends CustomCefBrowserOsr {
+    static final class Tab extends CustomCefBrowserOsr implements EingabePruefung.Tab {
         volatile int bilder;
         private volatile int[] pixel;
         private volatile int breite;
@@ -98,6 +99,32 @@ public final class BrowserPruefstand {
             }
         }
 
+        /** Wie {@code ChromiumZiehenMixin}. */
+        @Override
+        public boolean startDragging(CefBrowser b, org.cef.callback.CefDragData daten, int erlaubt, int x, int y) {
+            return false;
+        }
+
+        @Override
+        public CefBrowser cef() {
+            return this;
+        }
+
+        /** Wie MCEF mit {@code McefZiehenMixin}. */
+        @Override
+        public void maus(int art, int x, int y, int knopf) {
+            boolean zieht = art == java.awt.event.MouseEvent.MOUSE_DRAGGED;
+            sendMouseEvent(new java.awt.event.MouseEvent(component, art, System.currentTimeMillis(), zieht ? java.awt.event.InputEvent.BUTTON1_DOWN_MASK : 0,
+                    x, y, zieht || knopf == 0 ? 0 : 1, false, knopf));
+        }
+
+        @Override
+        public void mcefTaste(int awt) {
+            for (int art : new int[] {java.awt.event.KeyEvent.KEY_PRESSED, java.awt.event.KeyEvent.KEY_RELEASED}) {
+                sendKeyEvent(new java.awt.event.KeyEvent(component, art, System.currentTimeMillis(), 0, awt, (char) awt));
+            }
+        }
+
         /** Farbe an einer Stelle der Seite (Anteile 0–1). */
         int rgb(double ax, double ay) {
             int[] p = pixel;
@@ -113,7 +140,8 @@ public final class BrowserPruefstand {
             }
         }
 
-        String js(String ausdruck) {
+        @Override
+        public String js(String ausdruck) {
             JsonObject o = new JsonObject();
             o.addProperty("expression", ausdruck);
             o.addProperty("returnByValue", true);
@@ -173,6 +201,11 @@ public final class BrowserPruefstand {
         Thread.sleep(3000);
         log("Zeichnen: " + tab.js("(function(){function t(e){return e.shadowRoot?t(e.shadowRoot):[].map.call(e.childNodes,function(c){return c.nodeType===3?c.data:t(c)}).join(' ')}"
                 + "var s=t(document.body).replace(/\\s+/g,' '),i=s.indexOf('Canvas:');return s.slice(Math.max(0,i),i+700)})()"));
+
+        Tab eingabe = new Tab(client);
+        new EingabePruefung(eingabe, BrowserPruefstand::pruefen, BrowserPruefstand::log).ablauf();
+        eingabe.bild("Eingabe");
+        eingabe.close(true);
 
         int last = Integer.getInteger("pruefstand.last", 0);
         for (int i = 0; i < last; i++) { // wie Minecraft, wenn es den Prozessor auslastet

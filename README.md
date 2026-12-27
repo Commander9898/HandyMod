@@ -32,6 +32,13 @@ App „Einstellungen“ ändern.
 
 Alle Funktionen mit Einzelheiten: **[docs/FUNKTIONEN.md](docs/FUNKTIONEN.md)**. `vorschau.html` zeigt einen Teil der Apps im Browser.
 
+## Neu in 0.22.1
+
+- **Löschen geht wieder:** Rücktaste, Entf, Pfeile, Enter und Kürzel wie Strg+A oder Strg+V kamen unter Windows in keiner Web-App an.
+- **„Ich bin kein Roboter“** lässt sich anklicken, ebenso alles andere in eingebetteten fremden Seiten.
+- **PC-Ansicht:** Nach dem Ziehen an einem Link oder Bild fror die Seite ein.
+- **Kleineres:** Emojis kommen heil an, „Zurück“ geht in Discords Einstellungen Ebene für Ebene, im Browser lassen sich Regler ziehen.
+
 ## Neu in 0.22.0
 
 - **Discord als App** (im AppStore unter „Freunde“): die echte Seite im Handyformat, mit deinem Konto. Anmelden mit Passwort oder

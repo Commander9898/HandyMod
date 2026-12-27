@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><title>Eingebettete fremde Seite</title></head>
+<body style="margin:0;background:#fafafa;overflow:hidden;font:16px sans-serif">
+<!-- Benimmt sich wie die Prüfung „Ich bin kein Roboter“: fremde Seite in der Seite, reagiert nur auf einen echten Klick -->
+<div id="k" role="checkbox" style="position:absolute;left:12px;top:22px;width:28px;height:28px;border:2px solid #555"></div>
+<div id="r" style="position:absolute;left:60px;top:6px;width:220px;height:26px;background:#ddd;touch-action:none"><div id="g" style="width:40px;height:26px;background:#36c"></div></div>
+<input id="i" style="position:absolute;left:60px;top:42px;width:200px;height:26px;box-sizing:border-box;font-size:16px">
+<script>
+function $(i){return document.getElementById(i);}
+function sag(s){parent.postMessage(s,'*');}
+$('k').addEventListener('click',function(e){$('k').style.background='#3a3';sag('haken='+e.isTrusted);});
+var x0=null;
+$('r').addEventListener('pointerdown',function(e){x0=e.clientX;sag('angefasst');$('r').setPointerCapture(e.pointerId);});
+$('r').addEventListener('pointermove',function(e){if(x0!==null){$('g').style.marginLeft=Math.max(0,e.clientX-x0)+'px';}});
+['pointerup','pointercancel'].forEach(function(n){$('r').addEventListener(n,function(e){sag('puzzle='+n+' '+Math.round(e.clientX-x0));x0=null;});});
+addEventListener('contextmenu',function(){sag('rechtsklick');});
+$('i').addEventListener('input',function(){sag('innen='+$('i').value);});
+</script></body></html>

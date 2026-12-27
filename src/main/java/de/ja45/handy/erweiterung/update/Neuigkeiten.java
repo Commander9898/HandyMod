@@ -16,6 +16,11 @@ public final class Neuigkeiten {
 
     /** Neueste zuerst. */
     public static final List<Ausgabe> ALLE = List.of(
+            new Ausgabe("0.22.1", "Tippen und Antippen", List.of(
+                    new Punkt("app_discord", "Löschen geht wieder", "Rücktaste, Entf, Pfeile und Kürzel wie Strg+A und Strg+V kamen unter Windows in keiner Web-App an. Emojis gehen jetzt auch."),
+                    new Punkt("app_discord", "„Ich bin kein Roboter“", "Das Kästchen lässt sich anklicken, auch Schiebe-Puzzles und Textfelder darin."),
+                    new Punkt("app_discord", "Zurück und Regler", "In den Einstellungen geht es Ebene für Ebene zurück, und alle Regler lassen sich ziehen."),
+                    new Punkt("app_browser", "Ziehen im Browser", "Schieberegler, Karten und Puzzles lassen sich im Browser ziehen."))),
             new Ausgabe("0.22.0", "Discord", List.of(
                     new Punkt("app_discord", "Discord als App", "Im AppStore unter „Freunde“ laden. Das echte Discord mit deinem Konto: Server, Nachrichten, Sprachkanäle und Streams."),
                     new Punkt("app_discord", "Anmelden per QR-Code", "Auf der Anmeldeseite unten antippen und mit der Discord-App auf deinem echten Handy scannen."),

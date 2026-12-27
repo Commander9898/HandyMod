@@ -19,6 +19,7 @@
     "McefZiehenMixin",
     "ChromiumFokusMixin",
     "ChromiumSkalaMixin",
+    "ChromiumZiehenMixin",
     "HandyStatusleisteMixin",
     "ZeichnerRundMixin",
     "ZeichnerKleinMixin",

@@ -15,7 +15,8 @@
   function melde(o) {
     o.id = ich;
     o.nr = ++nummer;
-    var s = JSON.stringify(o);
+    // Emojis überleben den Weg ins Spiel nur so
+    var s = JSON.stringify(o).replace(/[\u0080-\uffff]/g, function (c) { return '\\u' + ('000' + c.charCodeAt(0).toString(16)).slice(-4); });
     if (ruf) { ruf(s); } else { holen('__HANDY_POST__?' + encodeURIComponent(s), { cache: 'no-store', credentials: 'omit' }).catch(function () { }); }
   }
   function eigen(host) {
@@ -73,8 +74,12 @@
     return [r.left + (r.width - b * m) / 2, r.top + (r.height - h * m) / 2, b * m, h * m];
   }
 
-  function schreibfeld(e) {
+  function innerstes(e) {
     while (e && e.shadowRoot && e.shadowRoot.activeElement) { e = e.shadowRoot.activeElement; }
+    return e;
+  }
+  function schreibfeld(e) {
+    e = innerstes(e);
     return !!e && (e.isContentEditable || e.tagName === 'TEXTAREA'
       || (e.tagName === 'INPUT' && !/^(button|submit|checkbox|radio|range|file|image|reset|color)$/i.test(e.type)));
   }
@@ -89,6 +94,18 @@
       if (getComputedStyle(e).visibility === 'hidden') { return; }
       var y = r.top - Math.max(0, 28 - r.height) / 2; // ein Finger ist breiter als die Leiste
       l.push([r.left, y, r.width, Math.max(28, r.height)].map(Math.round));
+    });
+    return l;
+  }
+
+  // Eingebettete Seiten anderer Anbieter („Ich bin kein Roboter“, Bezahlen). Was darin ist, sieht diese Seite nicht
+  function rahmen() {
+    var l = [];
+    [].forEach.call(document.querySelectorAll('iframe'), function (e) {
+      if (l.length > 7) { return; }
+      try { if (e.contentDocument) { return; } } catch (x) { /* fremd */ }
+      var r = e.getBoundingClientRect();
+      if (r.width > 20 && r.height > 20 && flaeche(r) > 0 && getComputedStyle(e).visibility !== 'hidden') { l.push([r.left, r.top, r.width, r.height].map(Math.round)); }
     });
     return l;
   }
@@ -109,9 +126,9 @@
   var letzter = '', runde = 0;
   function zustand() {
     if (++runde % 3 === 0 && !zusatz) { appKnoepfe(); }
-    var v = hauptvideo(), voll = !!document.fullscreenElement;
+    var v = hauptvideo(), voll = !!document.fullscreenElement, feld = innerstes(document.activeElement), fremdes = !!feld && feld.tagName === 'IFRAME';
     var o = {
-      t: 'zustand', pfad: location.pathname.slice(0, 80), daheim: daheim, tippt: schreibfeld(document.activeElement),
+      t: 'zustand', pfad: location.pathname.slice(0, 80), daheim: daheim, tippt: fremdes || schreibfeld(feld), fremdes: fremdes, rahmen: rahmen(),
       da: document.readyState !== 'loading' && !!document.body && document.body.childElementCount > 0,
       voll: voll, regler: voll ? regler() : []
     };
@@ -164,6 +181,10 @@
       return null;
     }
   });
+  // Bei langem Druck öffnet Chromium das Menü je nach System sofort oder erst beim Loslassen, und unter Windows zieht es Bilder und Links
+  // heraus. Das Handy entscheidet selbst, wann es so weit ist, und schickt dann einen Rechtsklick mit der Maus
+  window.addEventListener('contextmenu', function (ev) { if (ev.pointerType === 'touch') { ev.preventDefault(); ev.stopImmediatePropagation(); } }, true);
+  window.addEventListener('dragstart', function (ev) { if (navigator.maxTouchPoints) { ev.preventDefault(); } }, true);
   // Langes Drücken öffnet am Handy kein Rechtsklick-Menü – außer Discords eigenem, das dann vorher schon dran war
   (zusatz ? window : document).addEventListener('contextmenu', function (ev) { if (!schreibfeld(ev.target)) { ev.preventDefault(); } }, !zusatz);
 
