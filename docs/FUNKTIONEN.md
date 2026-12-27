@@ -70,7 +70,7 @@ Mediatheken laufen dort jetzt ebenfalls. Kopiergeschützte Videos (etwa bei Netf
 ## TikTok (0.20.0)
 
 - **Eigene App** auf dem Startbildschirm: das Video im Vollbild, unten Start, Entdecken, Hochladen, Postfach und Profil, oben
-  „Folge ich“, „Für dich“ und die Suche.
+  „Folge ich“, „Für dich“ und die Lupe. Sie führt zu Entdecken, dort steht oben eine Suchleiste, und man kann gleich lostippen.
 - **Bedienen:** hoch- oder runterwischen (oder Mausrad, Pfeiltasten) wechselt das Video, einmal tippen oder die Leertaste hält es
   an, zweimal tippen gibt ein Herz. Herz, Kommentare, Merken und Teilen liegen rechts am Video.
 - **Anmelden:** unten auf „Profil“ tippen. Am schnellsten geht „QR-Code nutzen“ mit der TikTok-App auf dem echten Handy, das klappt
@@ -80,12 +80,16 @@ Mediatheken laufen dort jetzt ebenfalls. Kopiergeschützte Videos (etwa bei Netf
 - **Ohne Konto** zeigt TikTok nach wenigen Sekunden sein Anmeldefenster.
 - **Schnell:** Die nächsten drei Videos werden im Voraus vorbereitet. Verlässt man die App, hält das Video an und geht beim
   Zurückkommen an derselben Stelle weiter.
+- **Kein Warten beim Öffnen (0.21.1):** Wer in den letzten 14 Tagen eine App mit Webseite benutzt hat, bei dem startet Chromium kurz
+  nach dem Betreten der Welt im Hintergrund. Wer TikTok in den letzten 7 Tagen offen hatte, bei dem lädt es, sobald das Handy in der
+  Hand ist: angehalten und stumm. Öffnet man es zweimal hintereinander nicht, hört das bis zum nächsten Öffnen auf.
 - **Beim allerersten Mal** lädt die Mod einmalig Chromium (falls der Browser noch nie offen war) und einen kleinen Video-Umwandler
   (rund 26 MB).
 
 Technik: `tiktok` zeigt die normale TikTok-Seite in eigenem Aufbau. Videos laufen durch `browser/VideoUmwandler`: Download, ffmpeg
 und Anzeige gleichzeitig statt nacheinander. Davon hat auch der Browser etwas: Videos starten dort früher, Spulen geht, und
-Seiten mit strengen Freigaben (wie TikTok) spielen ihre Videos ab.
+Seiten mit strengen Freigaben (wie TikTok) spielen ihre Videos ab. Steht das Bild, obwohl der Ton läuft, setzt die App von selbst neu
+an und schreibt eine Zeile „Der Ton läuft, das Bild steht“ ins Log.
 
 ## Apps aus anderen Mods (0.19.0)
 
@@ -317,6 +321,12 @@ WebM (VP8 + Opus) daraus, das schon während der Umwandlung abspielt. Fertige Vi
 - ffmpeg wird beim ersten Video einmalig heruntergeladen (Windows/Linux, ca. 80–100 MB, LGPL-Build von github.com/BtbN/FFmpeg-Builds, Prüfsumme wird geprüft). Ist ffmpeg schon installiert, wird es benutzt. **macOS:** `brew install ffmpeg`.
 - Gilt für Videos, die als Datei geladen werden (TikTok, viele .mp4-Links), seit 0.21.0 auch für solche, die Seiten stückweise nachladen (Livestreams, Mediatheken). YouTube braucht es meist nicht (VP9/AV1).
 - Kurzer Hinweis oben im Browser, solange umgewandelt wird.
+- Die Fäden, die Videos holen und an Chromium weiterreichen, gehen dem Spiel vor (seit 0.21.1). Sie rechnen kaum, sie warten fast nur
+  auf Netz und ffmpeg. Vorher hatten sie weniger Vorrang als das Spiel, und solchen Fäden gibt Windows nichts ab, solange Minecraft alle
+  Kerne braucht: Bis zum ersten Bild vergingen dann rund 40 Sekunden, jetzt ungefähr eine.
+- Jede Umwandlung rechnet mit einem Faden (seit 0.21.1). Mehrere warten beim VP8-Kodierer unter Volllast aufeinander: Unter Windows
+  schaffte ein ausgelasteter PC mit vier Fäden höchstens ein Fünftel der nötigen Geschwindigkeit, mit einem das Anderthalb- bis Vierfache.
+- Umgewandelte Videos anderer Fassungen der Mod werden beim Start gelöscht (`FASSUNG` in `VideoUmwandler`).
 
 ## Pop-up-Mitteilungen (0.9.1)
 Ist das Handy zu, erscheinen neue Mitteilungen (Messenger, Family Link, Wecker …) als Karte **oben rechts im Spiel** – mit App-Symbol, kurzem Ton und Hinweis, mit welcher Taste man das Handy öffnet. Bis zu drei stapeln sich, jede verschwindet nach gut 5 Sekunden. Ein eingehender Anruf bleibt stehen, bis man annimmt oder ablehnt. Bei „Nicht stören“ gibt es keine Pop-ups; Trank-Symbole werden nicht verdeckt.
@@ -340,6 +350,9 @@ Ein echter Webbrowser auf Chromium-Basis, direkt im Handy – **in der HandyMod-
 - Läuft auf Windows, macOS und Linux (64 Bit), nicht auf Android/Pojav. Manche Virenscanner blockieren Chromium beim ersten Start.
 - Bekannte Grenzen: Manche Videos (H.264/AAC) spielen evtl. nicht, weil frei verteiltes Chromium diese Codecs oft nicht enthält. Links, die ein neues Fenster öffnen wollen, öffnen sich evtl. nicht. Google-Anmeldung lehnt eingebettete Browser oft ab.
 - Technik: MCEF Modern (LGPL-2.1) ist als Jar-in-Jar eingebettet, siehe `LIZENZEN-DRITTE.md`.
+- Seiten zeichnet der Prozessor, nicht die Grafikkarte (seit 0.21.1): Die ist mit Minecraft beschäftigt, und auf sie zu warten kann das
+  Bild anhalten. WebGL (Browserspiele) läuft weiter über die Grafikkarte. Umschalten: `"grafikkarte": true` in
+  `config/handymod-erweiterung/browser.json`, gilt ab dem nächsten Spielstart.
 
 ## Spaß-Apps (0.7)
 - **Soundboard:** 20 Minecraft-Geräusche auf Knopfdruck (Ziege, Creeper, Villager, Rülpser …), optional mit lustiger Tonhöhe. Nur du hörst sie.

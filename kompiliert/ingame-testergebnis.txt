@@ -127,7 +127,7 @@ OK      FaceTime: Videoanruf klingelt
 OK      FaceTime: Bild vom Freund kommt an (10)
 OK      FaceTime: eigenes Kamerabild geht als JPEG zum Freund (Mitte #ff8b4d38)
 OK      FaceTime: Bildgröße „Normal“ 270×480 (270×480)
-INFO    FaceTime: gesendet 20 Bilder/s (Software-Grafik im Test), verworfen 0
+INFO    FaceTime: gesendet 19 Bilder/s (Software-Grafik im Test), verworfen 0
 OK      FaceTime: eigenes Bild ist Selfie-Kamera
 OK      FaceTime: kleines Bild antippen macht dich groß
 OK      FaceTime: nochmal antippen tauscht zurück
@@ -161,7 +161,7 @@ INFO    Knöpfe kamera: 19 Flächen, ohne Wirkung: #1(161,204 11x11) #6(134,183 
 INFO    Knöpfe chats: 16 Flächen, ohne Wirkung: #9(109,249 38x19)
 INFO    Knöpfe karte: 11 Flächen, ohne Wirkung: #0(201,27 10x9) #1(211,27 10x9) #6(186,249 38x19)
 INFO    Knöpfe chat_max: 25 Flächen, ohne Wirkung: #10(119,172 86x12) #12(119,198 86x12)
-INFO    Knöpfe freunde: 11 Flächen, ohne Wirkung: #1(113,62 77x12)
+INFO    Knöpfe freunde: 11 Flächen, ohne Wirkung: #1(113,62 77x12) #2(113,62 77x12)
 INFO    Knöpfe einstellungen: 14 Flächen, ohne Wirkung: #1(113,62 107x12) #2(113,62 107x12) #3(113,77 107x12) #5(113,189 107x15) #6(116,262 33x8)
 INFO    Knöpfe galerie: 6 Flächen, ohne Wirkung: keine
 OK      Server-Neustart ohne Daten: Kontakt Max bleibt (wartet auf Max)
@@ -252,7 +252,7 @@ OK      Suche: Enter öffnet den ersten Treffer
 OK      Snake: Pfeiltaste startet und lenkt
 OK      Snake: gegen die Wand ist vorbei
 OK      Flatterhuhn: Leertaste fliegt los, Spieler springt nicht
-OK      2048: Tasten schieben (384 Punkte) und Stand gespeichert
+OK      2048: Tasten schieben (388 Punkte) und Stand gespeichert
 OK      Ziel: gesetzt
 OK      Ziel: angekommen → Mitteilung, Ziel erledigt
 OK      Was ist neu: Mitteilung nach dem Update
@@ -277,31 +277,31 @@ OK      Verpasster Anruf steht im Chat und zählt als ungelesen
 OK      Nachricht nach Verbindungsabbruch kommt trotzdem an
 OK      0.17 Anrufe: befreundet
 OK      0.17 Anrufe: Videoanruf klingelt bei Finn
-OK      0.17 Anrufe: Server meldet neue Technik ({"t":"anruf_verbunden","id":"441373ff619b4b439fc5","mit":"Tester","kann":9})
+OK      0.17 Anrufe: Server meldet neue Technik ({"t":"anruf_verbunden","id":"cb0289af872447df9f9e","mit":"Tester","kann":9})
 OK      0.17 Anrufe: direkt verbunden
-INFO    0.17 Anrufe: 79 Bilder in 10305 ms
+INFO    0.17 Anrufe: 89 Bilder in 12107 ms
 OK      0.17 Anrufe: Extrabild der Kamera ohne Fehler
-INFO    Videoanruf direkt: Finn sieht 7.9 Bilder/s (288×512), Kamera 7.9/s, Minecraft 10 fps, erlaubt 1800 kbit/s, Wahl[stufe=2, fps=10], 23 ms je Mio Pixel, Vollbilder 1, bei dir 8 fps
+INFO    Videoanruf direkt: Finn sieht 7.8 Bilder/s (288×512), Kamera 7.8/s, Minecraft 10 fps, erlaubt 1968 kbit/s, Wahl[stufe=2, fps=10], 48 ms je Mio Pixel, Vollbilder 2, bei dir 8 fps
 OK      0.17 Anrufe: Finn sieht dich scharf (288×512)
 OK      0.17 Anrufe: du siehst Finn
 OK      0.17 Anrufe: Qualitätsanzeige zeigt beim Antippen Einzelheiten
-OK      0.17 Anrufe: Stimme von Finn kommt an (39 Blöcke, Pegel 0.79683113)
+OK      0.17 Anrufe: Stimme von Finn kommt an (41 Blöcke, Pegel 0.79940885)
 OK      0.17 Anrufe: dein Mikrofon kommt bei Finn an (99 Blöcke)
 OK      0.17 Anrufe: Kamera läuft mit geschlossenem Handy weiter (32 Bilder)
-INFO    Videoanruf Rückkamera: Finn sieht 10.0 Bilder/s (288×512), Kamera 10.0/s, Minecraft 10 fps, erlaubt 1971 kbit/s, Wahl[stufe=2, fps=10], 38 ms je Mio Pixel, Vollbilder 1, bei dir 10 fps
+INFO    Videoanruf Rückkamera: Finn sieht 10.0 Bilder/s (288×512), Kamera 10.0/s, Minecraft 10 fps, erlaubt 2057 kbit/s, Wahl[stufe=2, fps=10], 48 ms je Mio Pixel, Vollbilder 2, bei dir 10 fps
 OK      0.18 Teilen: erst nach der Rückfrage
 OK      0.18 Teilen: läuft
-INFO    Videoanruf Bildschirm: Finn sieht 10.0 Bilder/s (1024×576), Kamera 10.0/s, Minecraft 10 fps, erlaubt 2352 kbit/s, Wahl[stufe=4, fps=10], 27 ms je Mio Pixel, Vollbilder 3, bei dir 11 fps
+INFO    Videoanruf Bildschirm: Finn sieht 9.7 Bilder/s (1024×576), Kamera 9.6/s, Minecraft 10 fps, erlaubt 2455 kbit/s, Wahl[stufe=4, fps=10], 45 ms je Mio Pixel, Vollbilder 4, bei dir 10 fps
 OK      0.18 Teilen: Finn sieht Querformat (1024×576)
 OK      0.18 Teilen: groß neben dem schräg gehaltenen Handy ([5, 40, 394, 222] von 640)
 OK      0.18 Teilen: läuft mit offenem Inventar und geschlossenem Handy weiter
 OK      0.18 Teilen: beendet, Kamera wieder im Hochformat (288×512)
-INFO    Videoanruf Server: Finn sieht 7.9 Bilder/s (288×512), Kamera 7.9/s, Minecraft 10 fps, erlaubt 683 kbit/s, Wahl[stufe=2, fps=10], 37 ms je Mio Pixel, Vollbilder 10, bei dir 8 fps
-OK      0.17 Anrufe: Ausfall des direkten Wegs – der Server übernimmt (129 Bilder über den Server)
+INFO    Videoanruf Server: Finn sieht 7.8 Bilder/s (288×512), Kamera 7.8/s, Minecraft 10 fps, erlaubt 683 kbit/s, Wahl[stufe=2, fps=10], 57 ms je Mio Pixel, Vollbilder 10, bei dir 8 fps
+OK      0.17 Anrufe: Ausfall des direkten Wegs – der Server übernimmt (128 Bilder über den Server)
 OK      0.18 Datenbremse: kein Bild mehr über den Server (0)
 OK      0.17 Anrufe: aufgelegt, Kamera frei
 OK      0.18 Protokoll: Verlauf da, ohne Namen und Adressen
-OK      0.18 Sprachanruf: Bildschirm dazugeschaltet (1024×576, {"t":"video_status","id":"5c63d8bd455f4316a42b","an":true})
+OK      0.18 Sprachanruf: Bildschirm dazugeschaltet (1024×576, {"t":"video_status","id":"12755fbd090f4bfd9777","an":true})
 OK      0.18 Sprachanruf: Bild von Finn ist zu sehen
 OK      0.18 Sprachanruf: aufgelegt, nichts wird mehr geteilt
 OK      0.18 Gruppe: Finn sieht deinen Bildschirm (768×432)
@@ -323,30 +323,31 @@ OK      Browser: App registriert und installiert
 INFO    Browser: Chromium-Stand: null
 OK      Browser: Chromium startet
 OK      Browser: lokale Seite geladen
-OK      Browser: Tippen auf einen Link öffnet ihn (http://127.0.0.1:46557/geklickt)
-OK      Browser: Tastatur schreibt in die Webseite (http://127.0.0.1:46557/gesucht?q=hallo)
-INFO    Browser-Codecs: http://127.0.0.1:46557/ergebnis?h264=probably/mse&aac=probably/mse&hevc=probably/-&vp9=probably/mse&av1=probably/mse&opus=probably/mse
-OK      Browser: H.264-Video spielt nach Umwandlung (http://127.0.0.1:46557/ergebnis?spielt=1.6&b=360&cpt=probably)
-OK      Browser: Seite glaubt, MP4/H.264 geht (http://127.0.0.1:46557/ergebnis?spielt=1.6&b=360&cpt=probably)
-OK      Browser: Livestream in Stücken spielt (http://127.0.0.1:46557/ergebnis?stuecke=3&nochmal=0&start=1.06&zeit=5.71&puffer=0.00-6.00&stuecke_im_puffer=1)
+OK      Browser: Tippen auf einen Link öffnet ihn (http://127.0.0.1:37195/geklickt)
+OK      Browser: Tastatur schreibt in die Webseite (http://127.0.0.1:37195/gesucht?q=hallo)
+INFO    Browser-Codecs: http://127.0.0.1:37195/ergebnis?h264=probably/mse&aac=probably/mse&hevc=probably/-&vp9=probably/mse&av1=probably/mse&opus=probably/mse
+OK      Browser: H.264-Video spielt nach Umwandlung (http://127.0.0.1:37195/ergebnis?spielt=1.8&b=360&cpt=probably)
+OK      Browser: Seite glaubt, MP4/H.264 geht (http://127.0.0.1:37195/ergebnis?spielt=1.8&b=360&cpt=probably)
+OK      Browser: Livestream in Stücken spielt (http://127.0.0.1:37195/ergebnis?stuecke=3&nochmal=0&start=1.05&zeit=5.71&puffer=0.00-6.00&stuecke_im_puffer=1)
 OK      Browser: kein Stück muss doppelt geladen werden
 OK      Browser: Livestream kommt ohne Lücke bis zum Ende an
-OK      Browser: Same-Origin-Schutz aktiv (http://127.0.0.1:46557/ergebnis?blockiert)
-OK      Browser: Adressleiste öffnet eingetippte Adresse (http://127.0.0.1:46557/geklickt)
+OK      Browser: Same-Origin-Schutz aktiv (http://127.0.0.1:37195/ergebnis?blockiert)
+OK      Browser: Adressleiste öffnet eingetippte Adresse (http://127.0.0.1:37195/geklickt)
 OK      TikTok: App liegt nach dem Update von selbst auf dem Handy
+INFO    TikTok: Vorstart von Chromium nicht geprüft (geht nur mit PRUEFSTAND_JCEF und einem frischen Ordner)
 OK      TikTok: Chromium startet
 OK      TikTok: erstes Video spielt
-INFO    TikTok: spielt=0 nach 921 ms, Länge 40.0 s
-OK      TikTok: Video füllt den Schirm, Seitenleiste ist weg (aussehen= b=390 h=796 leiste=0)
+INFO    TikTok: spielt=0 nach 537 ms, Länge 40.0 s
+OK      TikTok: Video füllt den Schirm, Seitenleiste ist weg (aussehen= b=391 h=797 leiste=0)
 OK      TikTok: Freigabe geht genau an diese Seite
 OK      TikTok: Wischen zeigt Video 1
 INFO    TikTok: spielt=1 nach 1 ms, Länge 40.0 s
 OK      TikTok: Wischen zeigt Video 2
-INFO    TikTok: spielt=2 nach 25 ms, Länge 40.0 s
+INFO    TikTok: spielt=2 nach 5 ms, Länge 40.0 s
 OK      TikTok: Wischen zeigt Video 3
-INFO    TikTok: spielt=3 nach 1 ms, Länge 40.0 s
+INFO    TikTok: spielt=3 nach 9 ms, Länge 40.0 s
 OK      TikTok: Wischen nach unten geht zurück
-INFO    TikTok: Meldungen bis hier: spielt=0 nach 921 ms, Länge 40.0 s | aussehen= b=390 h=796 leiste=0 | spielt=1 nach 1 ms, Länge 40.0 s | spielt=2 nach 25 ms, Länge 40.0 s | spielt=3 nach 1 ms, Länge 40.0 s | spielt=2 nach 1291 ms, Länge 40.0 s
+INFO    TikTok: Meldungen bis hier: spielt=0 nach 537 ms, Länge 40.0 s | aussehen= b=391 h=797 leiste=0 | spielt=1 nach 1 ms, Länge 40.0 s | spielt=2 nach 5 ms, Länge 40.0 s | spielt=3 nach 9 ms, Länge 40.0 s | spielt=2 nach 10 ms, Länge 40.0 s
 OK      TikTok: Tippen pausiert
 OK      TikTok: Noch ein Tipp spielt weiter
 OK      TikTok: Doppeltipp gibt ein Herz
@@ -358,9 +359,45 @@ OK      TikTok: Läuft beim Zurückkommen weiter
 OK      TikTok: Reiter Profil führt ohne Konto zur Anmeldung
 OK      TikTok: E-Mail lässt sich eintippen (nichts gemeldet)
 OK      TikTok: Tasten gehen beim Tippen an die Seite
-OK      TikTok: Puzzle lässt sich ziehen (puzzle=160)
+OK      TikTok: Puzzle lässt sich ziehen (puzzle=161)
 OK      TikTok: Anmelden über Google/Facebook ist ausgeblendet
 OK      TikTok: Anmeldefeld wird nirgends gespeichert
+OK      TikTok neu: erstes Video spielt
+INFO    TikTok neu: spielt=0 nach 813 ms
+INFO    TikTok neu, tiktok_neu_01_start: 0.00–0.00 s #ff1800 passt; 0.00–0.10 s #ff1800 passt; 1.78–2.57 s #00d701 passt; 3.87–4.17 s #fff102 passt; 5.06–5.26 s #00e5fe passt;
+OK      TikTok neu: Bild läuft vom ersten Moment an mit
+OK      TikTok neu: Video füllt den Schirm, Knöpfe sind im Bild (aussehen= x=0 b=391 h=797 leiste=0 knopf=true)
+OK      TikTok neu: gleich die ganze Datei statt Häppchen
+OK      TikTok neu: kein HEVC versprochen (codecs= h264=probably hevc=nein, hevc=spielt nicht)
+OK      TikTok neu: Wischen zeigt Video 1
+INFO    TikTok neu: spielt=1 nach 8 ms
+INFO    TikTok neu, tiktok_neu_02_video1: 0.96–1.17 s #00d701 passt; (keine Antwort, noch einmal) 5.15–5.35 s #ff1800 passt; 6.24–6.46 s #00d701 passt;
+OK      TikTok neu: Bild von Video 1 läuft mit
+OK      TikTok neu: Wischen zeigt Video 2
+INFO    TikTok neu: spielt=2 nach 9 ms
+INFO    TikTok neu, tiktok_neu_02_video2: 0.93–1.17 s #000efd passt; 2.07–2.24 s #ff27fd passt; 3.14–3.32 s #00e5fe passt;
+OK      TikTok neu: Bild von Video 2 läuft mit
+OK      TikTok neu: Wischen zeigt Video 3
+INFO    TikTok neu: spielt=3 nach 8 ms
+INFO    TikTok neu, tiktok_neu_02_video3: 0.96–1.17 s #fff102 passt; 2.07–2.25 s #00e5fe passt; 3.16–3.34 s #ff1800 passt;
+OK      TikTok neu: Bild von Video 3 läuft mit
+OK      TikTok neu: Kommentare öffnen sich
+OK      TikTok neu: Kommentare kommen als Blatt von unten (kommentare= x=0 b=391 unten=-1 oben=271)
+OK      TikTok neu: Kommentare lassen sich rollen (gerollt=200)
+OK      TikTok neu: Pause beim Verlassen der App
+OK      TikTok neu: Läuft beim Zurückkommen weiter
+INFO    TikTok neu, tiktok_neu_04_zurueck: 10.88–11.07 s #00d701 passt; 11.97–0.06 s #000efd passt; 0.96–1.17 s #fff102 passt;
+OK      TikTok neu: Bild läuft danach mit
+OK      TikTok neu: Die Lupe führt zu Entdecken
+OK      TikTok neu: Suchfeld ist gleich aktiv
+OK      TikTok neu: Entdecken passt aufs Handy (entdecken= x=0 b=391 leiste=0 suchleiste=84 darunter=true dunkel=true)
+OK      TikTok neu: Suche schickt den Text ab (seite=/search suche=minecraft häuser)
+OK      TikTok neu: Handy in der Tasche lädt nichts
+OK      TikTok neu: Handy in der Hand lädt TikTok schon
+OK      TikTok neu: Im Voraus geladen spielt nichts
+OK      TikTok neu: Beim Antippen läuft das Video sofort (1202 ms)
+INFO    TikTok neu, tiktok_neu_07_vorab: 1.02–1.23 s #00d701 passt; 2.15–2.35 s #000efd passt; 3.26–3.45 s #fff102 passt;
+OK      TikTok neu: auch dann mit Bild
 OK      Videos: YouTube und Twitch liegen nach dem Update von selbst auf dem Handy
 OK      Videos: Chromium startet
 OK      Videos: Seite öffnet sich
@@ -402,7 +439,7 @@ OK      Videos: Handy steht wieder hochkant
 OK      Videos: Seite ist wieder schmal (groesse=360x749 dpr=0.64)
 OK      Videos: Ein Video im Hochformat füllt das Handy hochkant
 OK      Videos: Handy weggesteckt: Das Video läuft klein weiter
-OK      Videos: … und spielt wirklich (5.36 → 8.36 s)
+OK      Videos: … und spielt wirklich (5.39 → 8.39 s)
 OK      Videos: Minecraft bleibt leiser
 OK      Videos: Bedien-Taste gibt die Maus fürs kleine Fenster frei
 OK      Videos: Kleines Fenster lässt sich verschieben (6,24 166×94 → 136,104 166×94)
@@ -435,20 +472,20 @@ OK      Videos: YouTube hält an, wenn Twitch aufgeht
 OK      Videos: Umwandler ist da (BEREIT)
 OK      Videos: Player glaubt an H.264 und AAC
 OK      Videos: Livestream spielt (spielt b=854 h=480 dauer=Infinity)
-INFO    Videos: Livestream nach 2004 ms: spielt b=854 h=480 dauer=Infinity
+INFO    Videos: Livestream nach 2271 ms: spielt b=854 h=480 dauer=Infinity
 OK      Videos: Bild und Ton umgewandelt (spielt b=854 h=480 dauer=Infinity)
-OK      Videos: … und läuft flüssig weiter (0.0 → 6.99 s)
+OK      Videos: … und läuft flüssig weiter (0.0 → 7.3 s)
 OK      Videos: Kein Fehler im Puffer
 OK      Videos: Stream im Vollbild legt das Handy quer
 OK      Videos: Stream läuft klein weiter
-OK      Videos: … auch das flüssig (13.49 → 17.5 s)
+OK      Videos: … auch das flüssig (13.3 → 17.3 s)
 OK      Videos: Weggewischte Apps schließen ihren Tab
 OK      Videos: Danach ist Minecraft wieder normal laut
 OK      Videos: Einstellungen sind gespeichert
 OK      Videos: Livestream auch im Browser (nichts gemeldet)
-OK      Videos: … und läuft weiter (0.02 → 5.98 s)
+OK      Videos: … und läuft weiter (0.0 → 5.82 s)
 OK      Videos: „Zurück“ führt nicht auf eine leere Seite
-INFO    Videos: letzte Meldungen: seite=/testkanal | typ=true | stuecke=90 | spielt b=854 h=480 dauer=Infinity | zeit=0.02 laeuft=true puffer=1.0 | zeit=0.47 laeuft=true puffer=2.0 | zeit=0.97 laeuft=true puffer=4.0 | zeit=1.47 laeuft=true puffer=4.0 | zeit=1.97 laeuft=true puffer=5.0 | zeit=2.47 laeuft=true puffer=6.0 | zeit=2.98 laeuft=true puffer=6.0 | zeit=3.48 laeuft=true puffer=7.0 | zeit=3.98 laeuft=true puffer=7.0 | zeit=4.48 laeuft=true puffer=8.0 | zeit=4.98 laeuft=true puffer=8.0 | zeit=5.48 laeuft=true puffer=9.0 | zeit=5.98 laeuft=true puffer=9.0
+INFO    Videos: letzte Meldungen: seite=/testkanal | typ=true | stuecke=90 | zeit=0.00 laeuft=true puffer=0 | spielt b=854 h=480 dauer=Infinity | zeit=0.31 laeuft=true puffer=2.0 | zeit=0.81 laeuft=true puffer=4.0 | zeit=1.31 laeuft=true puffer=4.0 | zeit=1.81 laeuft=true puffer=5.0 | zeit=2.31 laeuft=true puffer=5.0 | zeit=2.81 laeuft=true puffer=6.0 | zeit=3.31 laeuft=true puffer=7.0 | zeit=3.81 laeuft=true puffer=7.0 | zeit=4.31 laeuft=true puffer=8.0 | zeit=4.81 laeuft=true puffer=8.0 | zeit=5.31 laeuft=true puffer=9.0 | zeit=5.82 laeuft=true puffer=9.0 | zeit=6.32 laeuft=true puffer=10.0
 OK      Discord: Chromium startet
 OK      Discord: Seite öffnet sich
 OK      Discord: Tablet-Ansicht, 390 Pixel breit, mit Touchscreen (ansicht=b=390 touch=5 Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/146.0.0.0 Safari/537.36 HandyMod/1.4.0)
@@ -497,14 +534,14 @@ OK      Discord: Kamera: Nein
 INFO    Discord: 90 eigene Bilder in build/run/clientGameTest/screenshots
 OK      Discord: Datei senden fragt, woher
 OK      Discord: Galerie zeigt eigene Bilder
-OK      Discord: Bild kommt bei Discord an (datei=0291_discord_18_uebertragen.png:470210)
+OK      Discord: Bild kommt bei Discord an (datei=0316_discord_18_uebertragen.png:473049)
 OK      Discord: Abbrechen geht, und danach geht es wieder
 OK      Discord: Download landet im Downloads-Ordner
 OK      Discord: … und das Handy sagt Bescheid
 OK      Discord: „Eigenes Fenster“ steckt das Handy weg und zeigt den Stream klein
 OK      Discord: Die Seite wurde dabei nicht neu geladen
 OK      Discord: Fremde Links gehen in den Browser des Handys
-OK      Discord: Dort gibt es kein Mikrofon und keinen Bildschirm (nichts gemeldet)
+OK      Discord: Dort gibt es kein Mikrofon und keinen Bildschirm (fremd=NotAllowedError NotAllowedError)
 OK      Discord: … auch nicht für darin eingebettete Seiten (nichts gemeldet)
 OK      Discord: Discord bleibt dabei verbunden
 OK      Discord: Im Hintergrund bleibt der Tab offen
@@ -534,7 +571,7 @@ OK      Block wurde nicht gesetzt
 OK      Nach Pause: Abbauen erlaubt
 OK      Nach Pause: Bauen erlaubt
 OK      Nach Pause: Bauen klappt (Success[swingSource=CLIENT, itemContext=ItemContext[wasItemInteraction=true, heldItemTransformedTo=null]])
-OK      Nach Pause: Block steht (BlockPos{x=13, y=-61, z=5}; Server: (11.6, -60.0, 5.5), SURVIVAL, Hand 3 minecraft:dirt, Feld Block{minecraft:dirt}, Boden Block{minecraft:grass_block}[snowy=false], Wesen [])
+OK      Nach Pause: Block steht (BlockPos{x=7, y=-61, z=-2}; Server: (5.6, -60.0, -1.5), SURVIVAL, Hand 3 minecraft:dirt, Feld Block{minecraft:dirt}, Boden Block{minecraft:grass_block}[snowy=false], Wesen [])
 OK      Family-Link-Nachricht im Chat versteckt
 OK      Normale Nachricht sichtbar
 OK      Gefälschte Nachricht hat nichts verändert
@@ -545,4 +582,4 @@ OK      Nach Deinstallation nichts gesperrt
 OK      Neu installiert: Daten noch da
 OK      Neu installiert: Sperren wieder aktiv
 
-544 von 544 bestanden
+581 von 581 bestanden

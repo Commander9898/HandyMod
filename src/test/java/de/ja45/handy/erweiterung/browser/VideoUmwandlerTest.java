@@ -7,9 +7,172 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.sun.net.httpserver.HttpServer;
+import java.io.IOException;
+import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.TimeUnit;
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 class VideoUmwandlerTest {
+    private static final String BILD0 = "/video/tos/t/b/bild0.mp4";
+
+    /** Kleiner Videoserver mit Teilbereichen; zählt mit, wie oft er gefragt wurde. */
+    private static HttpServer server(int[] anfragen) throws IOException {
+        byte[] d;
+        try (var ein = VideoUmwandlerTest.class.getResourceAsStream("/videos/bild0.mp4")) {
+            d = ein.readAllBytes();
+        }
+        HttpServer s = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        s.createContext("/", ex -> {
+            anfragen[0]++;
+            String r = ex.getRequestHeaders().getFirst("Range");
+            String[] t = (r == null ? "bytes=0-" : r).substring(6).split("-", 2);
+            int von = Integer.parseInt(t[0]);
+            int bis = t[1].isEmpty() ? d.length - 1 : Math.min(d.length - 1, Integer.parseInt(t[1]));
+            ex.getResponseHeaders().add("Content-Range", "bytes " + von + "-" + bis + "/" + d.length);
+            ex.sendResponseHeaders(206, bis - von + 1);
+            ex.getResponseBody().write(d, von, bis - von + 1);
+            ex.close();
+        });
+        s.start();
+        return s;
+    }
+
+    private static VideoUmwandler.Auftrag umwandeln(HttpServer s) throws InterruptedException {
+        VideoUmwandler.Auftrag a = VideoUmwandler.auftrag("http://127.0.0.1:" + s.getAddress().getPort() + BILD0, new HashMap<>());
+        a.eilig = true;
+        for (int i = 0; i < 600 && !a.fertig && !a.fehler; i++) {
+            Thread.sleep(50);
+        }
+        return a;
+    }
+
+    /** Zeiten (ms) aller Bilder und Töne in einer WebM-Datei von ffmpeg, der Reihe nach: Spur 1 ist das Bild, Spur 2 der Ton. */
+    private static Map<Integer, List<Long>> zeiten(Path webm) throws IOException, InterruptedException {
+        Process p = new ProcessBuilder(Ffmpeg.pfad().toString(), "-hide_banner", "-loglevel", "error", "-i", webm.toString(), "-map", "0", "-c", "copy",
+                "-f", "framecrc", "-").redirectErrorStream(true).start();
+        Map<Integer, List<Long>> m = new HashMap<>();
+        for (String z : new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8).split("\n")) {
+            String[] t = z.split(",");
+            if (!z.startsWith("#") && t.length > 4) {
+                m.computeIfAbsent(Integer.parseInt(t[0].trim()), k -> new java.util.ArrayList<>()).add(Long.parseLong(t[2].trim()));
+            }
+        }
+        p.waitFor(20, TimeUnit.SECONDS);
+        return m;
+    }
+
+    @Test
+    void bildIstVomErstenMomentAnDa(@TempDir Path tmp) throws Exception {
+        Assumptions.assumeTrue(Ffmpeg.finden() != null, "kein ffmpeg da");
+        HttpServer s = server(new int[1]);
+        try {
+            VideoUmwandler.ordner(tmp);
+            VideoUmwandler.Auftrag a = umwandeln(s);
+            assertTrue(a.fertig, "umgewandelt");
+            Map<Integer, List<Long>> z = zeiten(a.datei);
+            // Das Video hat sein zweites Schlüsselbild erst nach 8,3 Sekunden. Bis dahin fehlte früher das Bild, der Ton lief.
+            assertTrue(z.get(0).getFirst() <= 40, "erstes Bild bei " + z.get(0).getFirst() + " ms");
+            assertTrue(z.get(0).size() >= 355, z.get(0).size() + " von 360 Bildern");
+            assertTrue(z.get(1).getFirst() <= 40, "erster Ton bei " + z.get(1).getFirst() + " ms");
+        } finally {
+            s.stop(0);
+            VideoUmwandler.vorratVerwerfen(true);
+        }
+    }
+
+    @Test
+    void umwandlungenAelterVersionenWerdenWeggeworfen(@TempDir Path tmp) throws Exception {
+        Assumptions.assumeTrue(Ffmpeg.finden() != null, "kein ffmpeg da");
+        int[] anfragen = new int[1];
+        HttpServer s = server(anfragen);
+        try {
+            // So lag es nach 0.20 auf der Platte: ein Video, dem die ersten Sekunden Bild fehlen
+            Path o = Files.createDirectories(tmp.resolve("browser-videos"));
+            String k = VideoUmwandler.schluessel("http://127.0.0.1" + BILD0);
+            Files.write(o.resolve(k + ".webm"), new byte[5000]);
+            Files.writeString(o.resolve(k + ".ok"), "video/webm\nhttps://www.tiktok.com mit\n6734176\n");
+            Files.write(o.resolve("fremd.txt"), new byte[1]);
+            VideoUmwandler.ordner(tmp);
+            assertFalse(Files.exists(o.resolve(k + ".webm")), "alte Umwandlung ist weg");
+            assertFalse(Files.exists(o.resolve(k + ".ok")), "alte Markierung ist weg");
+            VideoUmwandler.Auftrag a = umwandeln(s);
+            assertTrue(a.fertig && anfragen[0] > 0, "neu geholt und umgewandelt");
+            assertTrue(Files.size(a.datei) > 50_000);
+
+            // Neuer Spielstart: Was diese Version umgewandelt hat, wird weiter benutzt
+            VideoUmwandler.vergessen();
+            VideoUmwandler.ordner(tmp);
+            int vorher = anfragen[0];
+            VideoUmwandler.Auftrag b = umwandeln(s);
+            assertTrue(b.fertig);
+            assertEquals(vorher, anfragen[0], "liegt noch bereit");
+            assertEquals(a.gesamt, b.gesamt);
+            assertEquals(Files.size(a.datei), Files.size(b.datei));
+        } finally {
+            s.stop(0);
+            VideoUmwandler.vergessen();
+        }
+    }
+
+    @Test
+    void neuerAnlaufStoertSichNichtAnOffenenDateien(@TempDir Path tmp) throws Exception {
+        Assumptions.assumeTrue(Ffmpeg.finden() != null, "kein ffmpeg da");
+        HttpServer s = server(new int[1]);
+        try {
+            VideoUmwandler.ordner(tmp);
+            VideoUmwandler.Auftrag a = umwandeln(s);
+            assertTrue(a.fertig);
+            // Chromium liest noch aus der alten Datei (unter Windows lässt sie sich dann nicht löschen)
+            try (var offen = new java.io.RandomAccessFile(a.datei.toFile(), "r")) {
+                offen.read();
+                Files.delete(a.datei.resolveSibling(a.schluessel + ".ok"));
+                a.fehler = true;
+                VideoUmwandler.Auftrag b = umwandeln(s);
+                assertTrue(b != a && b.fertig, "zweiter Anlauf klappt");
+                assertNotEquals(a.datei, b.datei);
+                assertTrue(Files.size(b.datei) > 50_000);
+            }
+        } finally {
+            s.stop(0);
+            VideoUmwandler.vergessen();
+        }
+    }
+
+    @Test
+    void einKodiererFadenJeVideo() {
+        // Mehrere Fäden des VP8-Kodierers warten unter Volllast aufeinander. Ist der PC ausgelastet, schaffen zwei weit weniger als
+        // einer, und beim Öffnen von TikTok laufen vier Umwandlungen zugleich.
+        List<String> b = VideoUmwandler.befehl("ffmpeg", "pipe:0", "x.webm", 12, 16, "libvpx", "libopus");
+        int i = b.lastIndexOf("-threads");
+        assertTrue(i > b.indexOf("-c:v"), "gilt für den Kodierer");
+        assertEquals("1", b.get(i + 1));
+        assertFalse(b.contains("-row-mt"));
+    }
+
+    @Test
+    void faedenKommenAuchAufEinemAusgelastetenPcDran() throws Exception {
+        // Unter Windows bekommt ein Faden mit weniger Vorrang als das Spiel sekundenlang gar keine Rechenzeit
+        assertTrue(VideoUmwandler.ARBEIT.submit(() -> Thread.currentThread().getPriority()).get() > Thread.NORM_PRIORITY);
+        assertTrue(VideoUmwandler.WECKER.submit(() -> Thread.currentThread().getPriority()).get() > Thread.NORM_PRIORITY);
+    }
+
+    @Test
+    void tikToksTestvideoFuerHevcBleibtWieEsIst() {
+        // Damit prüft TikTok, ob der Browser HEVC kann. Umgewandelt spielte es ab, und TikTok schickte danach HEVC statt H.264
+        assertFalse(VideoUmwandler.kandidat("https://lf16-tiktok-web.tiktokcdn-us.com/obj/tiktok-web-tx/tiktok/webapp/main/webapp-desktop/playback1.mp4"));
+        assertFalse(VideoUmwandler.kandidat("https://sf16-website-login.neutral.ttwstatic.com/obj/tiktok_web_static/tiktok/webapp/main/webapp-desktop/playback1.mp4"));
+        assertTrue(VideoUmwandler.kandidat("https://example.com/playback1.mp4"));
+    }
+
     @Test
     void bereiche() {
         assertArrayEquals(new long[] {0, 999}, VideoUmwandler.bereich("bytes=0-", 1000));

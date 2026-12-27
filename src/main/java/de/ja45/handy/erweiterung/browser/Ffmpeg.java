@@ -46,6 +46,7 @@ public final class Ffmpeg {
     private static volatile Path pfad;
     private static volatile String videoKodierer;
     private static volatile String tonKodierer;
+    private static final String PROGRAMM = windows() ? "ffmpeg.exe" : "ffmpeg";
     private static final Path NICE = Path.of("/usr/bin/nice");
     private static CompletableFuture<Path> zukunft;
     private static Path ordner;
@@ -78,6 +79,11 @@ public final class Ffmpeg {
 
     public static String tonKodierer() {
         return tonKodierer;
+    }
+
+    /** Hat die Mod ihr eigenes ffmpeg schon heruntergeladen? */
+    static boolean geladen() {
+        return ordner != null && Files.exists(ordner.resolve("ffmpeg").resolve(PROGRAMM));
     }
 
     /** ffmpeg suchen oder (einmalig) besorgen; die Zukunft liefert den Pfad. */
@@ -127,9 +133,8 @@ public final class Ffmpeg {
     // ------------------------------------------------------------------ suchen
 
     static Path finden() {
-        String exe = windows() ? "ffmpeg.exe" : "ffmpeg";
         if (ordner != null) {
-            Path eigen = ordner.resolve("ffmpeg").resolve(exe);
+            Path eigen = ordner.resolve("ffmpeg").resolve(PROGRAMM);
             if (Files.isExecutable(eigen) && funktioniert(eigen)) {
                 return eigen;
             }
@@ -140,7 +145,7 @@ public final class Ffmpeg {
                 if (teil.isBlank()) {
                     continue;
                 }
-                Path p = Path.of(teil).resolve(exe);
+                Path p = Path.of(teil).resolve(PROGRAMM);
                 if (Files.isExecutable(p) && geeignet(p)) {
                     return p;
                 }
@@ -383,13 +388,12 @@ public final class Ffmpeg {
         }
         meldung = "Entpacke ffmpeg";
         prozent = -1;
-        String exe = windows() ? "ffmpeg.exe" : "ffmpeg";
-        Path fertig = ziel.resolve(exe);
+        Path fertig = ziel.resolve(PROGRAMM);
         if (name.endsWith(".zip")) {
             try (ZipInputStream zip = new ZipInputStream(Files.newInputStream(paket))) {
                 ZipEntry e;
                 while ((e = zip.getNextEntry()) != null) {
-                    if (!e.isDirectory() && e.getName().endsWith("/bin/" + exe)) {
+                    if (!e.isDirectory() && e.getName().endsWith("/bin/" + PROGRAMM)) {
                         Files.copy(zip, fertig, StandardCopyOption.REPLACE_EXISTING);
                     }
                 }

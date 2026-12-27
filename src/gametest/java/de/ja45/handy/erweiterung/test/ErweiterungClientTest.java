@@ -1395,6 +1395,18 @@ public final class ErweiterungClientTest implements FabricClientGameTest {
             warte("hallo");
             senden("{\"t\":\"login\",\"name\":\"" + name + "\",\"protokoll\":2,\"kann\":9}");
             warte("willkommen");
+            Thread t = new Thread(() -> {
+                while (!ws.isOutputClosed()) {
+                    senden("{\"t\":\"ping\"}"); // wie die Mod: Wer zwei Minuten still ist, den trennt der Server
+                    try {
+                        Thread.sleep(30_000);
+                    } catch (InterruptedException e) {
+                        return;
+                    }
+                }
+            }, "Ping-" + name);
+            t.setDaemon(true);
+            t.start();
         }
 
         @Override
@@ -3210,13 +3222,16 @@ public final class ErweiterungClientTest implements FabricClientGameTest {
                     ed.testSenden("Max", true);
                 }
             });
-            ctx.waitTicks(6);
+            boolean unterwegs = false;
+            for (int i = 0; i < 6; i++) { // auf langsamen Rechnern ist der Snap nach sechs Ticks schon weg
+                ctx.waitTick();
+                unterwegs |= ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.messenger.SnapVersand.zustand() == 1);
+            }
             ctx.takeScreenshot("snap_05c_wird_gesendet");
             pruefen("Snap gesendet: Bearbeiten/Kamera zu, zurück in der Chatliste", ctx.computeOnClient(mc ->
                     HandyMod.anzeige().aktuelle() instanceof de.ja45.handy.erweiterung.messenger.MessengerSeite
                             && de.ja45.handy.erweiterung.messenger.MessengerSeite.aktuelleSeite() == 0));
-            pruefen("Snap gesendet: Kreisel „wird gesendet …“ dreht sich", ctx.computeOnClient(mc ->
-                    de.ja45.handy.erweiterung.messenger.SnapVersand.zustand() == 1));
+            pruefen("Snap gesendet: Kreisel „wird gesendet …“ dreht sich", unterwegs);
             var snapBeiMax = max.warte("nachricht");
             pruefen("Messenger: Snap kommt beim Freund an", snapBeiMax != null && snapBeiMax.has("bild"));
             pruefen("Messenger: eigene Story gepostet", max.warte("story") != null);

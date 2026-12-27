@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html><head><title>Nachbau, neue Fassung</title><style>
+/* Wie TikToks Seite seit Dezember 2026: Die Kästen haben nur noch Hash-Klassen, verlässlich sind data-e2e und ids */
+body{margin:0;background:#000;color:#fff;font:15px sans-serif}
+.css-16h7wod{display:flex;min-height:100vh}
+.css-1w5o2is{width:72px;height:100vh;flex:none;position:relative;z-index:99}
+.css-xp52n1{position:fixed;left:0;top:0;width:72px;height:100vh;background:#fff;color:#000}
+.css-5rf5bw{position:relative;flex:1;min-width:0;height:100vh;display:flex;justify-content:center}
+.css-us8qcq{position:relative;height:100vh}
+.css-5wcmi4{position:relative;overflow:hidden;width:390px;height:100vh;border-radius:16px;background:#0d0d0d}
+.css-12r0ldc{position:relative;width:390px;height:100vh;overflow:hidden}
+.css-u9lz1e{position:absolute;inset:0;z-index:0;background:#0d0d0d}.css-1o0bie5{position:relative;z-index:1;height:100%}
+.css-dmf9wl{position:relative;height:100%}
+.css-ma662q,.css-1jizbbt{position:absolute;inset:0}
+.css-z26ci7{position:absolute;left:0;top:0;width:390px;height:100vh;z-index:3;overflow:hidden;pointer-events:none}
+.css-1fqnf32{position:absolute;right:20px;bottom:72px;pointer-events:auto}
+.css-34dzpu{margin-top:12px;text-align:center}.css-34dzpu button{width:36px;height:36px;border:0;border-radius:18px;background:#0008;color:#fff}
+.css-b9zphf{position:absolute;left:20px;bottom:70px;width:260px;pointer-events:auto}
+.css-1pr63b7{position:relative;width:0}.css-1pr63b7.offen{width:296px}
+.css-72i65f{position:sticky;top:8px;width:288px;height:769px;border-radius:16px;background:#1e1e1e;overflow:hidden}
+.css-kajfuq{height:600px;overflow-y:scroll}.css-kajfuq p{margin:0;padding:14px}
+</style></head><body>
+<script id="__UNIVERSAL_DATA_FOR_REHYDRATION__" type="application/json">{"itemList":[__LISTE__]}</script>
+<div id="app"><section></section><div class="css-16h7wod">
+<div class="css-1w5o2is"><div class="css-xp52n1"><div><a data-e2e="tiktok-logo" href="/">T</a><button data-e2e="nav-search">?</button></div>
+<h2><a data-e2e="nav-foryou" href="/foryou">F</a></h2><h2><a data-e2e="nav-explore" href="/explore">E</a></h2><h2><a data-e2e="nav-profile" href="/login">P</a></h2></div></div>
+<main id="main-content-homepage_hot" class="css-5rf5bw"><div data-e2e="anchoring-player-column" class="css-us8qcq"><div id="column-list-container" class="css-5wcmi4"></div>
+<div data-e2e="anchoring-chrome-host" class="css-z26ci7"><div class="css-1obf64m"><div data-e2e="anchoring-engagement-vertical" class="css-1fqnf32">
+<div data-e2e="like-icon" class="css-34dzpu"><button aria-pressed="false">♥</button></div><div data-e2e="comment-icon" class="css-34dzpu"><button>…</button></div></div>
+<div data-e2e="anchoring-description-layer" class="css-b9zphf">Beschreibung</div></div></div></div>
+<aside class="css-1pr63b7"></aside></main></div></div>
+<script>
+function melde(t){fetch('/melde?'+encodeURIComponent(t));}
+melde('seite='+location.pathname);
+// TikToks Player nimmt Media Source, wenn es das gibt, und scheitert dann erst einmal am fehlenden H.264
+melde('mse='+('MediaSource' in window||'ManagedMediaSource' in window));
+var probe=document.createElement('video');
+melde('codecs= h264='+(probe.canPlayType('video/mp4; codecs="avc1.64001F, mp4a.40.2"')||'nein')+' hevc='+(probe.canPlayType('video/mp4; codecs="hvc1.1.6.L93.B0"')||'nein'));
+probe.muted=true;probe.onplaying=function(){melde('hevc=spielt')};probe.onerror=function(){melde('hevc=spielt nicht')};
+probe.src='http://localhost:__PORT__/obj/tiktok-web-tx/tiktok/webapp/main/webapp-desktop/playback1.mp4';probe.play().catch(function(){});
+var i=0,seit=performance.now(),liste=document.getElementById('column-list-container'),teile=[];
+for(var n=0;n<__ANZAHL__;n++){var a=document.createElement('article');a.id='one-column-item-'+n;a.className='css-12r0ldc';a.setAttribute('data-e2e','recommend-list-item-container');
+ a.innerHTML='<div data-e2e="anchoring-ambient" class="css-u9lz1e"><div></div></div><div class="css-1o0bie5"><section data-e2e="feed-video" class="css-dmf9wl"><canvas hidden></canvas><div class="css-ma662q"><div class="css-1jizbbt">'
+ +'<div id="xgwrapper-'+n+'" class="xgplayer-container tiktok-web-player"><div><video loop playsinline crossorigin="use-credentials" style="position:absolute;inset:0;width:100%;height:100%"></video></div></div></div></div></section></div>';
+ liste.appendChild(a);teile.push(a);}
+function v(n){return teile[n]&&teile[n].querySelector('video');}
+function lade(n){var e=v(n);if(e&&!e.src)e.src='http://localhost:__PORT__/video/tos/t/__PORT__/v'+n+'.mp4?a='+Date.now();}
+function zeige(n){if(n<0||n>=teile.length)return;if(n!==i)v(i).pause();i=n;seit=performance.now();liste.scrollTop=n*innerHeight;
+ lade(i);v(i).play().catch(function(e){if(e.name!=='AbortError')melde('fehler='+e)});setTimeout(function(){lade(i+1)},300);}
+document.addEventListener('playing',function(e){if(e.target!==v(i)||!seit)return;melde('spielt='+i+' nach '+Math.round(performance.now()-seit)+' ms');seit=0;
+ // TikToks „schärferes Bild“: eine Zeichenfläche über dem Video, das Video selbst wird durchsichtig
+ if(!e.target.nextSibling){var c=document.createElement('canvas');c.style.cssText='position:absolute;inset:0;width:100%;height:100%;background:#777';e.target.after(c);e.target.style.opacity=0;}},true);
+document.addEventListener('error',function(e){if(e.target.error)melde('fehler='+e.target.error.code+' '+e.target.error.message)},true);
+document.addEventListener('pause',function(e){if(e.target===v(i))melde('pause');},true);
+document.addEventListener('play',function(e){if(e.target===v(i))melde('weiter');},true);
+document.addEventListener('keydown',function(e){if(e.key==='ArrowDown')zeige(i+1);if(e.key==='ArrowUp')zeige(i-1);});
+liste.addEventListener('click',function(){var e=v(i);if(e.paused)e.play();else e.pause();});
+document.querySelector('[data-e2e=like-icon] button').onclick=function(){melde('herz');};
+document.querySelector('[data-e2e=comment-icon] button').onclick=function(){var s=document.querySelector('aside');s.classList.add('offen');
+ s.innerHTML='<div class="css-519jut comment-sidebar-transition-enter-done"><section data-e2e="comment-sidebar" class="css-72i65f"><div style="padding:16px">Kommentare</div><div data-e2e="comment-list-scroll-container" class="css-kajfuq">'
+ +Array.from({length:40},function(_,k){return '<p>Kommentar '+k+'</p>'}).join('')+'</div></section></div>';
+ s.querySelector('[data-e2e=comment-list-scroll-container]').onscroll=function(){melde('gerollt='+Math.round(this.scrollTop))};
+ setTimeout(function(){var r=s.querySelector('section').getBoundingClientRect();melde('kommentare= x='+Math.round(r.x)+' b='+Math.round(r.width)+' unten='+Math.round(innerHeight-r.bottom)+' oben='+Math.round(r.y))},300);};
+setTimeout(function(){var r=v(0).getBoundingClientRect(),l=document.querySelector('.css-1w5o2is').getBoundingClientRect(),k=document.querySelector('[data-e2e=like-icon]').getBoundingClientRect();
+ melde('aussehen= x='+Math.round(r.x)+' b='+Math.round(r.width)+' h='+Math.round(r.height)+' leiste='+Math.round(l.width)+' knopf='+(k.right<=innerWidth&&k.x>innerWidth/2))},1500);
+if(__STARTET__)zeige(0);
+</script></body></html>

@@ -1,0 +1,34 @@
+# Tests auf einem echten Windows-Rechner: die JUnit-Tests und der Browser-Prüfstand (Video-Umwandler, Chromium, TikTok-App).
+# Von Hand starten oder den Stand auf den Zweig „windows-pruefung“ schieben.
+name: Windows
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['windows-pruefung']
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Browser-Prüfstand
+        run: .\gradlew.bat --no-daemon browserPruefstand
+      - name: Browser-Prüfstand auf einem ausgelasteten PC
+        run: .\gradlew.bat --no-daemon browserPruefstand -Plast=4
+      - name: Tests mit dem ffmpeg, das der Prüfstand geladen hat
+        if: always()
+        run: |
+          $env:Path = "$pwd\build\browserpruefstand\mod\ffmpeg;$env:Path"
+          .\gradlew.bat --no-daemon test
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bilder
+          path: build/browserpruefstand/*.png

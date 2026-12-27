@@ -75,6 +75,7 @@ final class WebAppTab {
     /** Verbindet den Tab und öffnet die Adresse. Dauert einen Moment, nicht auf dem Spiel-Thread aufrufen. */
     void starten(String url, boolean pc) {
         verbunden = leitung.verbinden(skript(app, laut), ansicht(app, pc));
+        Browser.Tab.bildrate(browser, true);
         browser.loadURL(url);
     }
 

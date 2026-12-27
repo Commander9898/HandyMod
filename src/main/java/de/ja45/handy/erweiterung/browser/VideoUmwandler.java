@@ -21,9 +21,11 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
+import java.util.regex.Pattern;
 import org.cef.browser.CefBrowser;
 import org.cef.browser.CefFrame;
 import org.cef.callback.CefCallback;
@@ -53,6 +55,11 @@ import org.cef.network.CefResponse;
  * Videos, die Seiten stückweise über JavaScript nachladen (Media Source, z. B. Livestreams), wandelt {@link MedienStrom} um.
  */
 public final class VideoUmwandler {
+    /**
+     * Kennung der Umwandlung. Immer hochzählen, wenn sich an den fertigen Videos etwas ändert: Zwischengespeicherte mit
+     * anderer Kennung werden weggeworfen. Ohne sie spielte 0.21 die Videos von 0.20 weiter ab, denen der Bildanfang fehlt.
+     */
+    private static final String FASSUNG = "fassung 2";
     private static final long MAX_DATEI = 300L * 1024 * 1024;
     private static final long MAX_CACHE = 600L * 1024 * 1024;
     /** So weit darf die Umwandlung vor dem liegen, was Chromium schon abgeholt hat (rund 20 Sekunden Video). */
@@ -74,12 +81,12 @@ public final class VideoUmwandler {
 
     private static final String SPERRE = SeitenLeitung.sperre("");
 
-    static final ExecutorService ARBEIT = Executors.newCachedThreadPool(r -> {
-        Thread t = new Thread(r, "HandyMod-Videoumwandlung");
-        t.setDaemon(true);
-        t.setPriority(Thread.NORM_PRIORITY - 1);
-        return t;
-    });
+    /** Damit prüft TikTok, ob der Browser HEVC kann. Chromium soll daran scheitern, sonst schickt TikTok lauter HEVC-Videos. */
+    private static final Pattern HEVC_PROBE = Pattern.compile("/tiktok/webapp/.*/playback\\d*\\.mp4$");
+
+    static final ExecutorService ARBEIT = Executors.newCachedThreadPool(VideoUmwandler::faden);
+    /** Weckt Chromium, wenn es auf Nachschub von ffmpeg wartet. */
+    static final ScheduledExecutorService WECKER = Executors.newSingleThreadScheduledExecutor(VideoUmwandler::faden);
     private static final Map<String, Auftrag> AUFTRAEGE = new ConcurrentHashMap<>();
     static final AtomicInteger LAUFEND = new AtomicInteger();
     /** Andere Fassungen eines vorbereiteten Videos → sein Schlüssel. */
@@ -97,6 +104,17 @@ public final class VideoUmwandler {
     private static Path cacheOrdner;
     private static volatile boolean installiert;
     private static volatile int umgewandelt;
+
+    /**
+     * Diese Fäden warten fast nur (Netz, Platte, ffmpeg) und rechnen selbst kaum etwas, darum gehen sie dem Spiel vor. Mit weniger
+     * Vorrang kommen sie unter Windows gar nicht an die Reihe, solange Minecraft alle Kerne braucht, und das Video bleibt hängen.
+     */
+    private static Thread faden(Runnable r) {
+        Thread t = new Thread(r, "HandyMod-Videoumwandlung");
+        t.setDaemon(true);
+        t.setPriority(Thread.NORM_PRIORITY + 2);
+        return t;
+    }
 
     private VideoUmwandler() {
     }
@@ -205,6 +223,9 @@ public final class VideoUmwandler {
         } catch (IllegalArgumentException e) {
             return false;
         }
+        if (HEVC_PROBE.matcher(pfad).find()) {
+            return false;
+        }
         if (host.contains("tiktok") || host.endsWith("byteoversea.com") || host.endsWith("ibytedtos.com") || host.endsWith("muscdn.com")) {
             return true;
         }
@@ -250,6 +271,7 @@ public final class VideoUmwandler {
     /** Ein Video: Download, Prüfen, Umwandeln. Mehrere Anfragen für dasselbe Video teilen sich einen Auftrag. */
     static final class Auftrag {
         final String schluessel;
+        /** Jeder Anlauf hat seine eigene Datei: Aus einer alten liest Chromium vielleicht noch, dann lässt Windows sie nicht löschen. */
         final Path datei;
         final long angelegt = System.nanoTime();
         volatile String mime = "video/webm";
@@ -363,6 +385,20 @@ public final class VideoUmwandler {
         }
     }
 
+    /** Dieses umgewandelte Video zeigt kein Bild: vergessen, die nächste Anfrage wandelt es neu um. */
+    public static void verwerfen(String url) {
+        String k = echter(schluessel(url));
+        entfernen(cacheOrdner.resolve(k + MARKE));
+        AUFTRAEGE.computeIfPresent(k, (key, a) -> a.fertig ? null : a);
+    }
+
+    /** Nur für Tests: alles vergessen, wie nach einem Neustart des Spiels. */
+    static void vergessen() {
+        AUFTRAEGE.values().stream().filter(a -> !a.fertig).forEach(Auftrag::abbrechen);
+        AUFTRAEGE.clear();
+        GLEICHES_VIDEO.clear();
+    }
+
     private static String echter(String schluessel) {
         return GLEICHES_VIDEO.getOrDefault(schluessel, schluessel);
     }
@@ -418,20 +454,11 @@ public final class VideoUmwandler {
             if (alt != null && !alt.fehler && !alt.abgebrochen && (alt.fertig ? alt.laenge() > 0 : alt.wird || !alt.start.isDone())) {
                 return alt;
             }
-            Auftrag a = new Auftrag(key, cacheOrdner.resolve(key + ".webm"));
-            if (Files.exists(a.datei) && Files.exists(ok(a)) && a.laenge() > 0) {
-                try {
-                    List<String> z = Files.readAllLines(ok(a));
-                    a.mime = z.isEmpty() ? a.mime : z.get(0).strip();
-                    a.freigabe = z.size() < 2 ? "" : z.get(1).strip();
-                    a.gesamt = z.size() < 3 ? 0 : Long.parseLong(z.get(2).strip());
-                } catch (IOException | NumberFormatException e) {
-                    // dann eben WebM
-                }
-                a.fertig = true;
-                a.start.complete(null);
-                return a;
+            Auftrag da = gespeichert(key);
+            if (da != null) {
+                return da;
             }
+            Auftrag a = new Auftrag(key, cacheOrdner.resolve(key + "-" + Long.toString(System.nanoTime(), 36) + ENDUNG));
             ARBEIT.submit(() -> ausfuehren(a, url, kopf, ersterHappen));
             return a;
         });
@@ -462,14 +489,12 @@ public final class VideoUmwandler {
     private static void ausfuehren(Auftrag a, String url, Map<String, String> kopf, long ersterHappen) {
         try {
             Files.createDirectories(cacheOrdner);
-            aufraeumen();
             Path ff = Ffmpeg.holen().get(20, TimeUnit.MINUTES);
             a.schritt("ffmpeg gefunden");
             // Vorrat erst anlegen, wenn das sichtbare Video versorgt ist
             for (int i = 0; i < 400 && !a.gefragt && !a.abgebrochen && vorrangFuerAndere(a); i++) {
                 Thread.sleep(20);
             }
-            Files.deleteIfExists(ok(a));
             try (Quelle q = new Quelle(url, kopf, VideoUmwandler::cookies, ersterHappen)) {
                 a.quelle = q;
                 byte[] puffer = new byte[1 << 16];
@@ -499,6 +524,7 @@ public final class VideoUmwandler {
             if (!a.fertig) {
                 throw new IOException("nicht fertig geworden");
             }
+            aufraeumen();
         } catch (Exception e) {
             a.fehler = true;
             a.wird = false;
@@ -563,7 +589,7 @@ public final class VideoUmwandler {
 
     /** Langsamer Weg für Dateien, deren Inhaltsverzeichnis hinten steht oder die Chromium selbst abspielen kann. */
     private static void ganzeDatei(Auftrag a, Path ff, Quelle q, byte[] anfang, int n) throws Exception {
-        Path roh = cacheOrdner.resolve(a.schluessel + ".roh");
+        Path roh = a.datei.resolveSibling(a.datei.getFileName() + ".roh");
         try {
             try (var aus = Files.newOutputStream(roh)) {
                 aus.write(anfang, 0, n);
@@ -581,7 +607,7 @@ public final class VideoUmwandler {
                 // Chromium kann das selbst – Original durchreichen
                 a.mime = codecs.contains("webm") || codecs.contains("matroska") ? "video/webm" : "video/mp4";
                 Files.move(roh, a.datei, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-                Files.writeString(ok(a), a.mime + "\n" + a.freigabe + "\n");
+                speichern(a);
                 a.fertig = true;
                 a.start.complete(null);
                 return;
@@ -592,34 +618,42 @@ public final class VideoUmwandler {
         }
     }
 
-    /** ffmpeg starten. Es schreibt direkt in die endgültige Datei; fertig ist sie erst mit der .ok-Markierung. */
-    private static Process starten(Auftrag a, Path ff, String eingabe, double dauer) throws IOException {
-        Files.deleteIfExists(a.datei);
-        Files.createFile(a.datei);
-        int kerne = Runtime.getRuntime().availableProcessors();
-        List<String> befehl = new ArrayList<>(List.of(ff.toString(), "-hide_banner", "-loglevel", "error", "-y"));
+    /** Der Aufruf von ffmpeg: VP8 und Opus in WebM, so geschrieben, dass Chromium schon während der Umwandlung abspielen kann. */
+    static List<String> befehl(String ff, String eingabe, String ausgabe, double dauer, int kerne, String videoKodierer, String tonKodierer) {
+        List<String> b = new ArrayList<>(List.of(ff, "-hide_banner", "-loglevel", "error", "-y"));
         if (eingabe.equals("pipe:0")) {
             // nicht erst lange untersuchen: Was drin ist, steht im Kopf der Datei. Kein „nobuffer“: Damit wirft ffmpeg das
             // Untersuchte weg, und dem Video fehlt alles bis zum zweiten Schlüsselbild.
-            befehl.addAll(List.of("-probesize", "200000", "-analyzeduration", "0"));
+            b.addAll(List.of("-probesize", "200000", "-analyzeduration", "0"));
         } else {
-            befehl.add("-nostdin");
+            b.add("-nostdin");
         }
-        befehl.addAll(List.of("-threads", "2", "-i", eingabe, "-map", "0:v:0?", "-map", "0:a:0?", "-sn", "-dn",
-                "-c:v", Ffmpeg.videoKodierer(), "-deadline", "realtime", "-cpu-used", kerne >= 8 ? "8" : "14", "-lag-in-frames", "0",
+        b.addAll(List.of("-threads", "2", "-i", eingabe, "-map", "0:v:0?", "-map", "0:a:0?", "-sn", "-dn",
+                "-c:v", videoKodierer, "-deadline", "realtime", "-cpu-used", kerne >= 8 ? "8" : "14", "-lag-in-frames", "0",
                 "-b:v", "1600k", "-maxrate", "3200k", "-bufsize", "3200k", "-g", "90",
-                "-vf", GROESSE, "-row-mt", "1", "-threads", String.valueOf(Math.clamp(kerne / 2, 2, 4)),
-                "-c:a", Ffmpeg.tonKodierer()));
-        if (Ffmpeg.tonKodierer().equals("opus")) {
-            befehl.addAll(List.of("-strict", "-2"));
+                // Nur ein Faden: Mehrere warten beim VP8-Kodierer unter Volllast aufeinander. Lastet das Spiel den Prozessor aus, kommt
+                // die Umwandlung dann kaum noch voran, und beim Öffnen von TikTok laufen gleich vier davon.
+                "-vf", GROESSE, "-threads", "1", "-c:a", tonKodierer));
+        if (tonKodierer.equals("opus")) {
+            b.addAll(List.of("-strict", "-2"));
         }
-        befehl.addAll(List.of("-b:a", "96k", "-ac", "2", "-ar", "48000"));
+        b.addAll(List.of("-b:a", "96k", "-ac", "2", "-ar", "48000"));
         if (dauer > 0) {
             // Länge gleich in den Kopf schreiben, damit der Player sie kennt, bevor das Video fertig ist
-            befehl.addAll(List.of("-metadata:s:v", "DURATION=" + zeit(dauer)));
+            b.addAll(List.of("-metadata:s:v", "DURATION=" + zeit(dauer)));
+        }
+        b.addAll(List.of("-f", "webm", "-cluster_time_limit", "250", "-flush_packets", "1", ausgabe));
+        return b;
+    }
+
+    /** ffmpeg starten. Es schreibt direkt in die endgültige Datei; fertig ist sie erst mit der .ok-Markierung. */
+    private static Process starten(Auftrag a, Path ff, String eingabe, double dauer) throws IOException {
+        Files.createFile(a.datei);
+        if (dauer > 0) {
             a.gesamt = zusage(dauer);
         }
-        befehl.addAll(List.of("-f", "webm", "-cluster_time_limit", "250", "-flush_packets", "1", a.datei.toString()));
+        List<String> befehl = befehl(ff.toString(), eingabe, a.datei.toString(), dauer, Runtime.getRuntime().availableProcessors(),
+                Ffmpeg.videoKodierer(), Ffmpeg.tonKodierer());
         Process p = Ffmpeg.starten(befehl).redirectErrorStream(true).start();
         a.prozess = p;
         // Meldungen immer mitlesen, sonst bleibt ffmpeg irgendwann an der vollen Leitung hängen
@@ -660,7 +694,7 @@ public final class VideoUmwandler {
             String text = a.meldungen.get(5, TimeUnit.SECONDS).strip();
             throw new IOException((vorher == null ? "" : vorher.getMessage() + " – ") + "ffmpeg: " + text);
         }
-        Files.writeString(ok(a), a.mime + "\n" + a.freigabe + "\n" + a.gesamt + "\n");
+        speichern(a);
         umgewandelt++;
         a.schritt("fertig");
         a.fertig = true;
@@ -692,8 +726,43 @@ public final class VideoUmwandler {
         return String.format(Locale.ROOT, "%02d:%02d:%02d.%03d000000", ms / 3_600_000, ms / 60_000 % 60, ms / 1000 % 60, ms % 1000);
     }
 
-    private static Path ok(Auftrag a) {
-        return a.datei.resolveSibling(a.schluessel + ".ok");
+    // ------------------------------------------------------------------ Zwischenspeicher
+
+    private static final String ENDUNG = ".webm";
+    private static final String MARKE = ".ok";
+
+    /** Fertig: Erst mit dieser Markierung zählt die Datei beim nächsten Mal. */
+    static void speichern(Auftrag a) throws IOException {
+        Files.write(cacheOrdner.resolve(a.schluessel + MARKE), List.of(FASSUNG, a.datei.getFileName().toString(), a.mime, a.freigabe, String.valueOf(a.gesamt)));
+    }
+
+    /** Name der Videodatei zu einer Markierung, oder null, wenn sie aus einer anderen Fassung stammt. */
+    private static String dateiZu(List<String> marke) {
+        return marke.size() >= 5 && marke.get(0).equals(FASSUNG) ? marke.get(1) : null;
+    }
+
+    /** Liegt dieses Video schon umgewandelt auf der Platte? Sonst null. */
+    private static Auftrag gespeichert(String schluessel) {
+        try {
+            Path marke = cacheOrdner.resolve(schluessel + MARKE);
+            List<String> z = Files.exists(marke) ? Files.readAllLines(marke) : List.of();
+            String name = dateiZu(z);
+            if (name == null) {
+                return null;
+            }
+            Auftrag a = new Auftrag(schluessel, cacheOrdner.resolve(name));
+            a.mime = z.get(2);
+            a.freigabe = z.get(3);
+            a.gesamt = Long.parseLong(z.get(4));
+            if (a.laenge() <= 0) {
+                return null;
+            }
+            a.fertig = true;
+            a.start.complete(null);
+            return a;
+        } catch (IOException | RuntimeException e) {
+            return null; // Markierung kaputt: neu umwandeln
+        }
     }
 
     private static void loeschen(Auftrag a) {
@@ -702,25 +771,64 @@ public final class VideoUmwandler {
             if (p != null) {
                 p.waitFor(2, TimeUnit.SECONDS); // unter Windows lässt sich eine offene Datei nicht löschen
             }
-            if (AUFTRAEGE.get(a.schluessel) == a || !AUFTRAEGE.containsKey(a.schluessel)) {
-                Files.deleteIfExists(a.datei);
-            }
+            Files.deleteIfExists(a.datei);
         } catch (IOException | InterruptedException e) {
             // wird beim nächsten Start aufgeräumt
         }
     }
 
-    /** Halbe Videos vom letzten Mal (Absturz, Beenden mitten im Umwandeln) wegwerfen. */
+    /** Beim Start: halbe Videos (Absturz, Beenden mitten im Umwandeln) und alles aus anderen Fassungen wegwerfen. */
     private static void resteLoeschen() {
-        try (var s = Files.list(cacheOrdner)) {
-            for (Path p : s.toList()) {
-                String n = p.getFileName().toString();
-                if (n.endsWith(".roh") || n.endsWith(".webm") && !Files.exists(p.resolveSibling(n.replace(".webm", ".ok")))) {
-                    Files.deleteIfExists(p);
+        Set<String> behalten = new java.util.HashSet<>();
+        for (Path p : dateien(MARKE)) {
+            try {
+                String name = dateiZu(Files.readAllLines(p));
+                if (name != null && Files.exists(p.resolveSibling(name))) {
+                    behalten.add(name);
+                    behalten.add(p.getFileName().toString());
                 }
+            } catch (IOException e) {
+                // unlesbar: weg damit
             }
+        }
+        for (Path p : dateien(MARKE, ENDUNG, ".roh")) {
+            if (!behalten.contains(p.getFileName().toString())) {
+                entfernen(p);
+            }
+        }
+    }
+
+    /** Die ältesten Videos löschen, wenn der Zwischenspeicher zu voll wird. */
+    private static void aufraeumen() {
+        List<Path> alle = dateien(ENDUNG);
+        long summe = alle.stream().mapToLong(p -> p.toFile().length()).sum();
+        for (Path p : alle.stream().sorted(Comparator.comparingLong(p -> p.toFile().lastModified())).toList()) {
+            if (summe <= MAX_CACHE) {
+                return;
+            }
+            String schluessel = p.getFileName().toString().split("-")[0];
+            Auftrag a = AUFTRAEGE.get(schluessel);
+            if (a == null || !a.datei.equals(p) || a.fertig && a.leser.get() == 0) { // sonst schaut es gerade jemand
+                summe -= p.toFile().length();
+                entfernen(p.resolveSibling(schluessel + MARKE));
+                entfernen(p);
+            }
+        }
+    }
+
+    private static List<Path> dateien(String... endungen) {
+        try (var s = Files.list(cacheOrdner)) {
+            return s.filter(p -> java.util.Arrays.stream(endungen).anyMatch(p.getFileName().toString()::endsWith)).toList();
         } catch (IOException e) {
-            // Ordner gibt es noch nicht
+            return List.of(); // Ordner gibt es noch nicht
+        }
+    }
+
+    private static void entfernen(Path p) {
+        try {
+            Files.deleteIfExists(p);
+        } catch (IOException e) {
+            // noch in Gebrauch: beim nächsten Start
         }
     }
 
@@ -796,28 +904,6 @@ public final class VideoUmwandler {
             }
         }
         return false;
-    }
-
-    private static void aufraeumen() {
-        try (var s = Files.list(cacheOrdner)) {
-            List<Path> alle = s.filter(p -> p.toString().endsWith(".webm") && Files.exists(p.resolveSibling(
-                    p.getFileName().toString().replace(".webm", ".ok"))))
-                    .sorted(Comparator.comparingLong(p -> p.toFile().lastModified())).toList();
-            long summe = 0;
-            for (Path p : alle) {
-                summe += p.toFile().length();
-            }
-            for (Path p : alle) {
-                if (summe <= MAX_CACHE) {
-                    break;
-                }
-                summe -= p.toFile().length();
-                Files.deleteIfExists(p.resolveSibling(p.getFileName().toString().replace(".webm", ".ok")));
-                Files.deleteIfExists(p);
-            }
-        } catch (IOException ignored) {
-            // egal
-        }
     }
 
     /** „bytes=a-b“ → {a, b} (b inklusive), oder null. */

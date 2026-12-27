@@ -24,7 +24,7 @@ for(var n=0;n<5;n++){var a=document.createElement('article');a.setAttribute('dat
  a.innerHTML='<section data-e2e="feed-video"><video loop playsinline crossorigin="use-credentials"></video></section>';liste.appendChild(a);teile.push(a);}
 function v(n){return teile[n]&&teile[n].querySelector('video');}
 // wie TikTok: Das sichtbare Video und das nächste werden geladen
-function lade(n){var e=v(n);if(e&&!e.src)e.src='http://localhost:__PORT__/video/tos/t/b/v'+n+'.mp4?a='+Date.now();}
+function lade(n){var e=v(n);if(e&&!e.src)e.src='http://localhost:__PORT__/video/tos/t/__PORT__/v'+n+'.mp4?a='+Date.now();}
 function zeige(n){if(n<0||n>4)return;if(v(i))v(i).pause();i=n;seit=performance.now();teile.forEach(function(a,k){a.style.transform='translateY('+(k-i)*100+'vh)'});
  lade(i);v(i).play().catch(function(e){melde('fehler='+e)});setTimeout(function(){lade(i+1)},300);}
 document.addEventListener('playing',function(e){if(e.target===v(i)&&seit){melde('spielt='+i+' nach '+Math.round(performance.now()-seit)+' ms, Länge '+e.target.duration.toFixed(1)+' s');seit=0;}},true);
