@@ -13,7 +13,9 @@ Kamera, Streams und Einstellungen. Sie ist inoffiziell und kommt nicht von Disco
   nach einem Neustart angemeldet.
 - **Bedienen:** tippen und rollen wie bei YouTube. **Rechtsklick** schließt erst Menüs und Fenster, geht dann zur Kanalliste und zuletzt
   zum Startbildschirm. **Gedrückt halten** öffnet das Menü einer Nachricht, eines Kanals oder eines Streams (dort steht zum Beispiel
-  die Lautstärke). Enter schickt ab, Umschalt+Enter macht eine neue Zeile.
+  die Lautstärke). Enter schickt ab, Umschalt+Enter macht eine neue Zeile, Esc bricht das Bearbeiten ab und gibt die Tastatur wieder frei.
+- **„Ich bin kein Roboter“:** anklicken wie gewohnt. In eingebetteten fremden Seiten gehen auch Ziehen und Tippen; Rechtsklick oder Esc
+  gibt die Tastatur wieder frei.
 - **Hochkant, Auto, Quer:** im Menü mit den drei Punkten. „Auto“ legt nur das Vollbild quer, die anderen beiden gelten immer. Im
   Vollbild erscheint am linken Rand ein Knopf, der den Stream dreht, sobald die Maus auf dem Handy ist.
 - **Handy weg:** Man bleibt im Sprachkanal. Ein kleines Mikrofon unten rechts zeigt das an (grün = an, grau = stumm, rot = du
@@ -30,7 +32,9 @@ Kamera, Streams und Einstellungen. Sie ist inoffiziell und kommt nicht von Disco
 - **PC-Ansicht:** Suche, angepinnte Nachrichten und anderes, das Discords schmale Ansicht weglässt, gibt es dort. Der Wechsel lädt die
   Seite neu, ein laufender Sprachkanal endet dabei.
 
-Technik: `webapp/discord.js` läuft zusätzlich zu `webapp.js` in der Seite, `browser/sperre.js` in allen anderen. Discord schaltet
+Technik: Tasten gehen über `browser/Tastatur.java` direkt an Chromium, denn MCEF liefert sie unter Windows ohne Scancode ab, und alles
+außer Buchstaben ging verloren. Aus der Maus macht Chromium in der Handy-Ansicht selbst Berührungen (`webapp/Finger.java`), so kommen sie
+auch in eingebetteten Seiten anderer Anbieter als Klick an. `webapp/discord.js` läuft zusätzlich zu `webapp.js` in der Seite, `browser/sperre.js` in allen anderen. Discord schaltet
 Sprachkanäle in Handy-Browsern ab, darum meldet sich die App als Tablet. Streams kommen als VP8 oder VP9, weil das eingebaute Chromium
 kein H.264 kann; Discord richtet sich danach.
 

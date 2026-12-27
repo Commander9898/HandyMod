@@ -82,9 +82,9 @@ public final class SeitenLeitung {
                 }
                 JsonObject s = new JsonObject();
                 s.addProperty("source", skript.replace(POST, pfad).replace(RUF, ruf));
-                erledigen("Page.addScriptToEvaluateOnNewDocument", s.toString());
+                erledigen("Page.addScriptToEvaluateOnNewDocument", text(s));
                 for (Befehl b : vorher) {
-                    erledigen(b.name(), b.werte().toString());
+                    erledigen(b.name(), text(b.werte()));
                 }
                 if (mitlesen != null) {
                     erledigen("Network.enable", "{\"maxTotalBufferSize\":30000000,\"maxResourceBufferSize\":6000000}");
@@ -191,7 +191,7 @@ public final class SeitenLeitung {
             return CompletableFuture.completedFuture(null);
         }
         try {
-            return d.executeDevToolsMethod(name, werte.toString()).handle((r, t) -> {
+            return d.executeDevToolsMethod(name, text(werte)).handle((r, t) -> {
                 if (t != null) {
                     HandyErweiterung.LOG.debug("[HandyErweiterung] {}: {}", name, t.toString());
                 }
@@ -201,6 +201,44 @@ public final class SeitenLeitung {
             HandyErweiterung.LOG.debug("[HandyErweiterung] {}: {}", name, e.toString());
             return CompletableFuture.completedFuture(null);
         }
+    }
+
+    /**
+     * Schickt einen Befehl an irgendeinen Tab, auch ohne eigene Leitung. Er reiht sich hinter alles ein, was der Tab schon an Maus und
+     * Tasten bekommen hat.
+     *
+     * @return false, wenn der Tab gerade nichts annimmt
+     */
+    static boolean senden(CefBrowser browser, String name, JsonObject werte) {
+        try {
+            CefDevToolsClient d = browser.getDevToolsClient();
+            if (d == null || d.isClosed()) {
+                return false;
+            }
+            d.executeDevToolsMethod(name, text(werte));
+            return true;
+        } catch (RuntimeException | LinkageError e) {
+            HandyErweiterung.LOG.debug("[HandyErweiterung] {}: {}", name, e.toString());
+            return false;
+        }
+    }
+
+    /**
+     * Befehle nur mit ASCII, alles andere als {@code \\uXXXX}: JCEF gibt Text in Javas eigener Abart von UTF-8 weiter, und aus einem Emoji
+     * würden sechs Fragezeichen.
+     */
+    static String text(JsonObject werte) {
+        String s = werte.toString();
+        StringBuilder b = new StringBuilder(s.length() + 16);
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (c < 128) {
+                b.append(c);
+            } else {
+                b.append(String.format("\\u%04x", (int) c));
+            }
+        }
+        return b.toString();
     }
 
     /** Wertet einen Ausdruck in der Seite aus; der Text kommt später, oder null. */
@@ -217,7 +255,7 @@ public final class SeitenLeitung {
             o.addProperty("userGesture", true);
         }
         try {
-            return dt.executeDevToolsMethod("Runtime.evaluate", o.toString()).handle((r, t) -> {
+            return dt.executeDevToolsMethod("Runtime.evaluate", text(o)).handle((r, t) -> {
                 try {
                     return t != null ? null : ((JsonPrimitive) JsonParser.parseString(r).getAsJsonObject().getAsJsonObject("result").get("value")).getAsString();
                 } catch (RuntimeException e) {

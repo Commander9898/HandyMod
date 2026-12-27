@@ -22,7 +22,9 @@ public final class WebApps {
     public static final WebApp TWITCH = new WebApp("twitch", "Twitch", 0xFFA970FF, 0xFF18181B, "https://m.twitch.tv/", List.of("twitch.tv"), "",
             "^/(?!$|directory|search|login|signup|settings|subscriptions|wallet|inventory|drops|p/|downloads)", "^$", TwitchSeite::new);
     public static final WebApp DISCORD = WebApp.chat("discord", "Discord", 0xFF6C7BFF, 0xFF1A1A1E, "https://discord.com/app",
-            List.of("discord.com", "discord.gg", "discordapp.com"), "discord.js", DiscordSeite::new);
+            List.of("discord.com", "discord.gg", "discordapp.com"),
+            // „Emoji hinzufügen“ quetscht in der schmalen Auswahl das Suchfeld weg. Dasselbe geht in den Servereinstellungen
+            "@media(max-width:600px){#emoji-picker-tab-panel [class*=\"header\"]>button{display:none!important}}", "discord.js", DiscordSeite::new);
     private static final List<WebApp> ALLE = List.of(YOUTUBE, TWITCH, DISCORD);
 
     private WebApps() {

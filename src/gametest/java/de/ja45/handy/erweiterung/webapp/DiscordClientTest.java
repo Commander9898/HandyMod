@@ -107,6 +107,8 @@ public final class DiscordClientTest {
             });
             seite();
             schreiben();
+            loeschen();
+            fremderKasten();
             zurueck();
             sprechen();
             stream();
@@ -174,6 +176,108 @@ public final class DiscordClientTest {
         ok("Rechtsklick geht auch dann zur Kanalliste", warten(5, () -> hat("liste=auf")) && !ctx.computeOnClient(mc -> HandyMod.anzeige().tippt()));
         tippen("raum");
         warten(5, () -> hat("liste=zu"));
+    }
+
+    /** Alles, was kein Buchstabe ist. Unter Windows kam davon bis 0.22.0 nichts an. */
+    private void loeschen() {
+        tippen("t");
+        warten(5, () -> ctx.computeOnClient(mc -> HandyMod.anzeige().tippt()));
+        ctx.getInput().typeChars("abcdef");
+        feld("Schreiben", "abcdef");
+        ctx.getInput().pressKey(GLFW.GLFW_KEY_BACKSPACE);
+        feld("Rücktaste löscht", "abcde");
+        ok("Die Seite erkennt die Taste (" + zeile("taste=") + ")", zeile("taste=").equals("taste=Backspace/Backspace/8"));
+        mitTaste(GLFW.GLFW_KEY_BACKSPACE, 0, true);
+        mitTaste(GLFW.GLFW_KEY_BACKSPACE, 0, true);
+        feld("Rücktaste gedrückt halten löscht weiter", "abc");
+        ctx.getInput().pressKey(GLFW.GLFW_KEY_LEFT);
+        ctx.getInput().pressKey(GLFW.GLFW_KEY_DELETE);
+        feld("Pfeil und Entf", "ab");
+        ctx.getInput().pressKey(GLFW.GLFW_KEY_HOME);
+        ctx.getInput().typeChars("1");
+        feld("Pos1", "1ab");
+        mitTaste(GLFW.GLFW_KEY_A, GLFW.GLFW_MOD_CONTROL, false);
+        mitTaste(GLFW.GLFW_KEY_C, GLFW.GLFW_MOD_CONTROL, false);
+        ctx.getInput().pressKey(GLFW.GLFW_KEY_END);
+        mitTaste(GLFW.GLFW_KEY_V, GLFW.GLFW_MOD_CONTROL, false);
+        feld("Alles markieren, kopieren, einfügen", "1ab1ab");
+        mitTaste(GLFW.GLFW_KEY_Z, GLFW.GLFW_MOD_CONTROL, false);
+        feld("Strg+Z", "1ab");
+        ctx.getInput().typeChars(" wort");
+        mitTaste(GLFW.GLFW_KEY_BACKSPACE, GLFW.GLFW_MOD_CONTROL, false);
+        feld("Strg+Rücktaste löscht ein Wort", "1ab ");
+        mitTaste(GLFW.GLFW_KEY_A, GLFW.GLFW_MOD_CONTROL, false);
+        ctx.getInput().typeChars("Ä€@\uD83D\uDE00");
+        feld("Umlaute, Sonderzeichen und Emoji", "Ä€@\uD83D\uDE00");
+        ctx.getInput().pressKey(GLFW.GLFW_KEY_BACKSPACE);
+        feld("Ein Emoji ist mit einem Druck weg", "Ä€@");
+        mitTaste(GLFW.GLFW_KEY_Q, GLFW.GLFW_MOD_CONTROL | GLFW.GLFW_MOD_ALT, false);
+        ctx.getInput().typeChars("@");
+        feld("AltGr schreibt und löst kein Kürzel aus", "Ä€@@");
+        mitTaste(GLFW.GLFW_KEY_A, GLFW.GLFW_MOD_CONTROL, false);
+        ctx.getInput().pressKey(GLFW.GLFW_KEY_BACKSPACE);
+        feld("Alles löschen", "");
+    }
+
+    private void mitTaste(int taste, int mods, boolean gehalten) {
+        ctx.runOnClient(mc -> HandyMod.anzeige().taste(taste, mods, gehalten)); // simulierte Tasten kennen kein Strg
+        ctx.waitTick();
+    }
+
+    private void feld(String was, String soll) {
+        boolean gut = warten(4, () -> zeile("feld=").equals("feld=" + soll));
+        ok(was + " (" + zeile("feld=") + ")", gut);
+    }
+
+    /** Eine eingebettete Seite von einem anderen Anbieter, gebaut wie „Ich bin kein Roboter“. */
+    private void fremderKasten() {
+        gemeldet.clear();
+        klick(imKasten(26, 36));
+        ok("„Ich bin kein Roboter“ lässt sich anklicken (" + zeile("kasten ") + ")", warten(5, () -> hat("kasten haken=true")));
+        ctx.waitTicks(8);
+        ctx.takeScreenshot("discord_03b_kein_roboter");
+        gemeldet.clear();
+        klick(imKasten(26, 36));
+        klick(imKasten(26, 36));
+        ok("… auch mehrmals schnell nacheinander", warten(5, () -> gemeldet.stream().filter(m -> m.equals("kasten haken=true")).count() == 2));
+        // Schiebe-Puzzle: anfassen, kurz warten, ziehen
+        double[] p = imKasten(80, 18);
+        ctx.getInput().setCursorPos(p[0], p[1]);
+        ctx.waitTicks(3);
+        ctx.getInput().holdMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
+        ctx.waitTicks(16);
+        double[] q = imKasten(180, 18);
+        for (int i = 1; i <= 6; i++) {
+            ctx.getInput().setCursorPos(p[0] + (q[0] - p[0]) * i / 6, p[1]);
+            ctx.waitTick();
+        }
+        ctx.waitTicks(2);
+        ctx.getInput().releaseMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
+        boolean gezogen = warten(5, () -> hat("kasten puzzle="));
+        ok("Schiebe-Puzzle lässt sich ziehen, auch nach kurzem Halten (" + zeile("kasten puzzle=") + ")",
+                gezogen && zeile("kasten puzzle=").matches("kasten puzzle=pointerup (9[5-9]|10[0-5])"));
+        // Textfeld darin
+        klick(imKasten(150, 55));
+        ok("Textfeld darin bekommt die Tastatur", warten(5, () -> ctx.computeOnClient(mc -> HandyMod.anzeige().tippt())));
+        ctx.getInput().typeChars("abc");
+        ctx.getInput().pressKey(GLFW.GLFW_KEY_BACKSPACE);
+        ok("… Schreiben und Löschen (" + zeile("kasten innen=") + ")", warten(5, () -> zeile("kasten innen=").equals("kasten innen=ab")) && hat("kasten innen=abc"));
+        rechts();
+        ok("Rechtsklick führt auch von dort zurück", warten(5, () -> hat("liste=auf")) && !ctx.computeOnClient(mc -> HandyMod.anzeige().tippt()));
+        tippen("raum");
+        warten(5, () -> hat("liste=zu"));
+    }
+
+    /** Punkt in der eingebetteten Seite, in deren Pixeln. */
+    private double[] imKasten(float x, float y) {
+        ctx.waitTicks(6);
+        for (String t : orte.split(" ")) {
+            if (t.startsWith("kasten:")) {
+                String[] p = t.substring(7).split(",");
+                return css(Float.parseFloat(p[0]) - 150 + x, Float.parseFloat(p[1]) - 38 + y);
+            }
+        }
+        throw new AssertionError("kasten ist nicht zu sehen: " + orte);
     }
 
     private void zurueck() {
@@ -317,6 +421,8 @@ public final class DiscordClientTest {
         ok("Stream läuft klein weiter", warten(6, () -> KleinesFenster.lage() != null));
         ctx.waitTicks(20);
         ok("Mitteilung kommt aufs Handy", warten(8, () -> Mitteilungen.alle().stream().anyMatch(m -> m.app().equals("Discord") && m.titel().equals("Neue Nachricht"))));
+        String text = Mitteilungen.alle().stream().filter(m -> m.titel().equals("Neue Nachricht")).map(m -> m.text()).findFirst().orElse("");
+        ok("… mit heilen Emojis", text.equals("Kommst du in den Testraum? \uD83D\uDE00"));
         ctx.waitTicks(6);
         ctx.takeScreenshot("discord_13_weggesteckt");
         ok("Verbindung bleibt, nichts wird angehalten", zustand().sprache() && !hat("leitung=closed") && !hat("leitung=disconnected") && APP.video() != null && APP.video().laeuft());
@@ -674,7 +780,7 @@ public final class DiscordClientTest {
                 text = "<script>setTimeout(function(){navigator.mediaDevices.getUserMedia({audio:true}).then(function(){return 'ja';},function(e){return e.name;})"
                         + ".then(function(a){fetch('/melde?rahmen='+a);});},300);</script>";
             } else {
-                try (InputStream ein = DiscordClientTest.class.getResourceAsStream("/webapp-nachbau/chat.html")) {
+                try (InputStream ein = DiscordClientTest.class.getResourceAsStream("/webapp-nachbau/" + (pfad.equals("/kasten") ? "kasten" : "chat") + ".html")) {
                     text = new String(ein.readAllBytes(), StandardCharsets.UTF_8).replace("__PORT__", String.valueOf(port));
                 }
             }

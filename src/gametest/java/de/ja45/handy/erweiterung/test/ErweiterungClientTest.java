@@ -4400,6 +4400,16 @@ public final class ErweiterungClientTest implements FabricClientGameTest {
                 if (pfad.startsWith("/geklickt")) {
                     html = "<html><head><title>Geklickt</title></head><body style='background:#30d158;font:40px sans-serif'>"
                             + "<form action='/gesucht'><input name='q' autofocus style='font-size:40px;width:90%'></form></body></html>";
+                } else if (pfad.startsWith("/regler")) {
+                    html = "<html><head><meta name=viewport content='width=device-width'></head><body style='margin:0;height:4000px;background:linear-gradient(#fff,#888)'>"
+                            + "<input id=r type=range value=0 style='position:absolute;left:0;top:15px;width:390px;height:30px;margin:0'>"
+                            + "<iframe src='http://localhost:" + ((java.net.InetSocketAddress) ex.getLocalAddress()).getPort()
+                            + "/kasten' style='position:absolute;left:40px;top:100px;width:300px;height:76px;border:0'></iframe><script>"
+                            + "document.getElementById('r').onchange=function(){location='/ergebnis?regler='+this.value+'&y='+Math.round(scrollY);};"
+                            + "onscroll=function(){if(scrollY>80){location='/ergebnis?gerollt';}};onmessage=function(e){location='/ergebnis?'+e.data;};</script></body></html>";
+                } else if (pfad.startsWith("/kasten")) {
+                    html = new String(ErweiterungClientTest.class.getResourceAsStream("/webapp-nachbau/kasten.html").readAllBytes(),
+                            java.nio.charset.StandardCharsets.UTF_8);
                 } else if (pfad.startsWith("/fremd")) {
                     // Seite von 127.0.0.1 versucht, eine Antwort von localhost (anderer Ursprung, ohne CORS) zu lesen
                     int port = ((java.net.InetSocketAddress) ex.getLocalAddress()).getPort();
@@ -4502,12 +4512,36 @@ public final class ErweiterungClientTest implements FabricClientGameTest {
                 return new float[] {bild.x() + bild.b() / 3f, bild.y() + (16 + 9) * z.handyErweiterung$faktor(), 0, 0};
             });
             mausKlick(ctx, feld);
-            ctx.getInput().typeChars("hallo");
+            ctx.getInput().typeChars("halloxy");
+            ctx.getInput().pressKey(org.lwjgl.glfw.GLFW.GLFW_KEY_BACKSPACE);
+            ctx.getInput().pressKey(org.lwjgl.glfw.GLFW.GLFW_KEY_BACKSPACE);
             ctx.getInput().pressKey(org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER);
             ctx.waitTicks(60);
             ctx.takeScreenshot("browser_05_getippt");
             String nachTippen = ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.browser.Browser.adresse());
-            pruefen("Browser: Tastatur schreibt in die Webseite (" + nachTippen + ")", nachTippen.contains("q=hallo"));
+            pruefen("Browser: Tastatur schreibt in die Webseite, Rücktaste löscht (" + nachTippen + ")", nachTippen.endsWith("q=hallo"));
+            // Schieberegler ziehen, daneben rollt dieselbe Bewegung die Seite; und ein Kästchen in einer eingebetteten fremden Seite
+            ctx.runOnClient(mc -> de.ja45.handy.erweiterung.browser.Browser.oeffnen(basis + "/regler"));
+            ctx.waitTicks(60);
+            var schirm = ctx.computeOnClient(mc -> HandyMod.anzeige().bildschirm());
+            float ff = faktor(ctx);
+            ziehen(ctx, 6 + 168 * 0.12f, 6 + 16 + 30 * 168 / 390f, 80, 0);
+            ctx.waitTicks(20);
+            String regler = ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.browser.Browser.adresse());
+            pruefen("Browser: Schieberegler lässt sich ziehen (" + regler + ")", regler.matches(".*/ergebnis\\?regler=[4-9]\\d&y=0"));
+            ctx.runOnClient(mc -> de.ja45.handy.erweiterung.browser.Browser.oeffnen(basis + "/regler"));
+            ctx.waitTicks(60);
+            ziehen(ctx, 6 + 84, 6 + 250, 0, -120);
+            ctx.waitTicks(30);
+            String gerollt = ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.browser.Browser.adresse());
+            pruefen("Browser: Ziehen daneben rollt die Seite (" + gerollt + ")", gerollt.contains("/ergebnis?gerollt"));
+            ctx.runOnClient(mc -> de.ja45.handy.erweiterung.browser.Browser.oeffnen(basis + "/regler"));
+            ctx.waitTicks(60);
+            ctx.takeScreenshot("browser_05b_regler");
+            mausKlick(ctx, new float[] {schirm.x() + schirm.b() * (40 + 26) / 390f, schirm.y() + (16 + (100 + 36) * 168 / 390f) * ff, 0, 0});
+            ctx.waitTicks(20);
+            String haken = ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.browser.Browser.adresse());
+            pruefen("Browser: „Ich bin kein Roboter“ lässt sich anklicken (" + haken + ")", haken.endsWith("/ergebnis?haken=true"));
             // Welche Video-Codecs kann dieses Chromium?
             ctx.runOnClient(mc -> de.ja45.handy.erweiterung.browser.Browser.oeffnen(basis + "/codecs"));
             ctx.waitTicks(60);

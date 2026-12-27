@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Eingabe</title></head>
+<body style="margin:0;height:4000px;background:linear-gradient(#fff,#99a);font:16px sans-serif">
+<form id="fo" onsubmit="return false"><input id="f" style="position:absolute;left:20px;top:20px;width:300px;height:34px;box-sizing:border-box;font-size:16px"></form>
+<iframe src="http://localhost:__PORT__/kasten" style="position:absolute;left:40px;top:100px;width:300px;height:76px;border:0"></iframe>
+<div id="n" style="position:absolute;left:40px;top:220px;width:300px;height:60px;background:#cde">Nachricht <a id="a" href="#x">mit Link</a></div>
+<script>
+function $(i){return document.getElementById(i);}
+var L=[];
+addEventListener('message',function(e){L.push(e.data);});
+$('f').addEventListener('keydown',function(e){L.push('taste='+e.key+'/'+e.code+'/'+e.keyCode);});
+$('fo').addEventListener('submit',function(){L.push('abgeschickt');});
+['click','contextmenu','touchcancel','dragstart'].forEach(function(n){$('n').addEventListener(n,function(e){L.push(n+(e.pointerType?' '+e.pointerType:''));});});
+</script></body></html>

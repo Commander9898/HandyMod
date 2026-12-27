@@ -1,13 +1,40 @@
 # Testbericht
 
-Drei Testebenen, alle grün (Stand 0.22.0):
+Drei Testebenen, alle grün (Stand 0.22.1):
 
-- **287 JUnit-Tests** der Mod (`./gradlew test`, einer davon übersprungen), darunter nachgestelltes gutes und schlechtes Internet für Anrufe.
+- **296 JUnit-Tests** der Mod (`./gradlew test`, einer davon übersprungen), darunter nachgestelltes gutes und schlechtes Internet für Anrufe.
 - **63 Tests des Messenger-Servers** (`./gradlew -p relay test`).
-- **581 Prüfungen im echten Minecraft-Client** (`./gradlew runClientGameTest`, mit Relay und Browser) in einer Testwelt, mit Screenshots. Ergebnis in
+- **604 Prüfungen im echten Minecraft-Client** (`./gradlew runClientGameTest`, mit Relay und Browser) in einer Testwelt, mit Screenshots. Ergebnis in
   `kompiliert/ingame-testergebnis.txt`.
 
 Dazu kommen **59 Prüfungen mit einem Test-Addon** (`HANDY_NUR_ADDONS=1`, eigener Durchlauf).
+
+## Tippen und Antippen (0.22.1)
+
+Beide gemeldeten Fehler waren unter Linux nicht aufgefallen oder nie geprüft. Der Browser-Prüfstand kann jetzt auch Tasten, Finger und
+eingebettete fremde Seiten und läuft damit auf einem echten Windows-Rechner.
+
+| Prüfung | Wo | Ergebnis |
+|---|---|---|
+| Rücktaste, Entf, Pfeile, Pos1, Ende, Enter, Strg+A/C/V/Z, Strg+Rücktaste | Prüfstand Linux und Windows, In-Game | ✅ |
+| Umlaute, €, @ über AltGr, Emojis schreiben und mit einem Druck löschen, auch in Mitteilungen | Prüfstand Linux und Windows, In-Game | ✅ |
+| Kästchen in einer eingebetteten fremden Seite anklicken, Puzzle schieben, Textfeld darin | Prüfstand Linux und Windows, In-Game `discord_03b` | ✅ |
+| Antippen, Rollen mit Schwung, Halten, Abbrechen; dasselbe bei ausgelastetem Prozessor | Prüfstand Linux und Windows, `-Plast=4` | ✅ |
+| PC-Ansicht nimmt nach dem Ziehen an einem Link noch Klicks an | Prüfstand Linux und Windows | ✅ |
+| Browser: Schieberegler ziehen, daneben rollt die Seite, Kästchen anklicken | In-Game `browser_05b` | ✅ |
+| Echte Discord-Oberfläche mit erfundenen Daten: schreiben, löschen, senden, bearbeiten, antworten, eigene Nachricht löschen, Emoji-Auswahl mit Suche, Regler, Zurück in den Einstellungen, PC-Ansicht | einmalig, in Chromium | ✅ |
+| Discords Fenster „Bestätige bitte, dass du kein Roboter bist“ | einmalig, in Chromium | sitzt richtig und wird erkannt; nicht angeklickt, das ist Sache eines Menschen |
+
+| Fehler | Ursache |
+|---|---|
+| Unter Windows ließ sich nichts löschen, in keiner Web-App | JCEF liest die Taste dort aus dem Scancode, MCEF füllt ihn nicht. Die Seite sah „Taste 0“ |
+| „Ich bin kein Roboter“ reagierte nicht | Einzeln über die Leitung geschickte Berührungen macht Chromium in eingebetteten Seiten anderer Anbieter nicht zum Klick |
+| PC-Ansicht nahm nach dem Ziehen an einem Link oder Bild keinen Klick mehr an | MCEF sagt Chromium zu, das Ziehen zu übernehmen, und meldet nie das Ende |
+| Nach langem Druck in einem Textfeld ging der nächste Tipp verloren | Chromium wartete auf sein eigenes, unsichtbares Rechtsklick-Menü |
+| Emojis kamen als Fragezeichen an | JCEF gibt Text in Javas eigener Abart von UTF-8 weiter |
+| Große Fenster in Discord lagen vier Pixel daneben, Suchfeld der Emoji-Auswahl war zusammengequetscht | Eigene Anpassung der Menüs; zu wenig Platz neben „Emoji hinzufügen“ |
+| Mikrofonempfindlichkeit ließ sich nicht ziehen | Dieser Regler kennt nur eine Maus |
+| „Zurück“ schloss Discords Einstellungen ganz | Escape kennt keine Ebenen, jetzt gilt Discords eigener Zurück-Knopf |
 
 ## Discord (0.22.0)
 
@@ -32,7 +59,7 @@ Discords Server (einmalig, im Spiel und in Chrome).
 | Echtes Discord: Anmeldeseite, Eintippen, QR-Code in der PC-Ansicht | In-Game `discord_echt_*` | ✅ |
 | Anmelden und Nutzen mit echtem Konto, echter Sprachkanal, Stream eines anderen | – | nicht geprüft, dafür braucht es ein Konto |
 | Datei vom PC über das Fenster des Betriebssystems | – | nicht geprüft |
-| Windows | – | nicht ausführbar |
+| Windows | siehe 0.22.1 | Tasten und Klicks ✅, der Rest nicht ausführbar |
 
 Dabei gefunden und behoben (alles nur in der Entwicklung):
 

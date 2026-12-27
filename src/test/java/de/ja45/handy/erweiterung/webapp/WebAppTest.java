@@ -66,6 +66,23 @@ class WebAppTest {
     }
 
     @Test
+    void mausIstNurInDerHandyAnsichtEinFinger() {
+        for (WebApp a : WebApps.alle()) {
+            for (boolean pc : new boolean[] {false, true}) {
+                var b = WebAppTab.ansicht(a, pc).stream().filter(x -> x.name().equals("Emulation.setEmitTouchEventsForMouse")).findFirst().orElseThrow();
+                assertEquals(!pc, b.werte().get("enabled").getAsBoolean());
+            }
+        }
+    }
+
+    @Test
+    void eingebetteteSeiten() {
+        WebAppTab.Zustand z = lesen("{\"pfad\":\"/login\",\"tippt\":true,\"fremdes\":true,\"rahmen\":[[40,200,302,78],[1]]}");
+        assertTrue(z.fremdes() && z.imRahmen(66, 235) && !z.imRahmen(20, 235) && !z.imRahmen(66, 278));
+        assertFalse(lesen("{\"pfad\":\"/\"}").imRahmen(1, 1));
+    }
+
+    @Test
     void discordIstEinTabletMitChrome() {
         String ua = WebAppTab.ansicht(WebApps.DISCORD, false).get(0).werte().get("userAgent").getAsString();
         assertTrue(ua.contains("Android") && ua.contains("Chrome/") && ua.contains("HandyMod/"), ua);

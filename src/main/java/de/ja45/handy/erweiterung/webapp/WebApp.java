@@ -66,9 +66,9 @@ public final class WebApp {
         this(id, name, farbe, hintergrund, start, hosts, css, schauen, wischen, neueSeite, CSS_HANDY, false, "");
     }
 
-    static WebApp chat(String id, String name, int farbe, int hintergrund, String start, List<String> hosts, String zusatz,
+    static WebApp chat(String id, String name, int farbe, int hintergrund, String start, List<String> hosts, String css, String zusatz,
             Supplier<? extends WebAppSeite> neueSeite) {
-        return new WebApp(id, name, farbe, hintergrund, start, hosts, "", "^$", "^$", neueSeite, CSS_CHAT, true, zusatz);
+        return new WebApp(id, name, farbe, hintergrund, start, hosts, css, "^$", "^$", neueSeite, CSS_CHAT, true, zusatz);
     }
 
     private WebApp(String id, String name, int farbe, int hintergrund, String start, List<String> hosts, String css, String schauen, String wischen,

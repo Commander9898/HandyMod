@@ -577,12 +577,27 @@ public final class Browser {
         private static final java.util.Map<org.cef.browser.CefBrowser, Tab> TABS = new java.util.concurrent.ConcurrentHashMap<>();
         private static boolean beobachtet;
 
+        /**
+         * Die Rechtsklick-Menüs von Chromium selbst wären eigene Fenster neben dem Spiel. Man sieht sie hier nicht, aber das nächste
+         * Antippen ginge dafür drauf, sie zu schließen. Menüs, die eine Seite selbst zeichnet, betrifft das nicht.
+         */
+        static void ohneMenues(org.cef.CefClient client) {
+            client.addContextMenuHandler(new org.cef.handler.CefContextMenuHandlerAdapter() {
+                @Override
+                public void onBeforeContextMenu(org.cef.browser.CefBrowser b, org.cef.browser.CefFrame f, org.cef.callback.CefContextMenuParams p,
+                        org.cef.callback.CefMenuModel m) {
+                    m.clear();
+                }
+            });
+        }
+
         /** Titel und Vollbild jedes Tabs mitbekommen (einmal pro Chromium-Client). */
         static synchronized void beobachten(org.cef.CefClient client) {
             if (beobachtet) {
                 return;
             }
             beobachtet = true;
+            ohneMenues(client);
             client.addDisplayHandler(new org.cef.handler.CefDisplayHandlerAdapter() {
                 @Override
                 public void onTitleChange(org.cef.browser.CefBrowser b, String titel) {
@@ -600,6 +615,12 @@ public final class Browser {
                     }
                 }
             });
+        }
+
+        /** Wertet etwas auf der Seite des Browsers aus; der Text kommt später, oder null. */
+        java.util.concurrent.CompletableFuture<String> fragen(String ausdruck) {
+            SeitenLeitung l = leitung;
+            return l == null || !verbunden ? java.util.concurrent.CompletableFuture.completedFuture(null) : l.auswerten(ausdruck);
         }
 
         /**

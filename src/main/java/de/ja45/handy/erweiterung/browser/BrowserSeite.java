@@ -37,6 +37,11 @@ public final class BrowserSeite implements Seite {
     private boolean seitenFokus;
     // Ziehen/Tippen auf der Webseite
     private boolean druck;
+    /** Zählt die Drücke; {@link #greifbar} nennt den letzten, der auf etwas zum Ziehen traf. */
+    private int druckNr;
+    private volatile int greifbar;
+    /** Zieht gerade etwas auf der Seite, statt sie zu rollen? */
+    private boolean greift;
     private boolean gezogen;
     private float druckX;
     private float druckY;
@@ -108,6 +113,7 @@ public final class BrowserSeite implements Seite {
         z.klickbar(bx, by, bb, bh, () -> {
             druck = true;
             gezogen = false;
+            greifbarPruefen(t);
             druckX = KlickOrt.x();
             druckY = KlickOrt.y();
             letztesY = druckY;
@@ -137,7 +143,13 @@ public final class BrowserSeite implements Seite {
             if (!gezogen && (Math.abs(z.mausY - druckY) > 4 || Math.abs(z.mausX - druckX) > 4)) {
                 gezogen = true;
             }
-            if (gezogen) {
+            if (gezogen && greifbar == druckNr) {
+                if (!greift) {
+                    greift = true;
+                    TabFlaeche.druecken(t, px(druckX), py(druckY));
+                }
+                t.browser.onMouseMoved(px(z.mausX), py(z.mausY));
+            } else if (gezogen) {
                 // Inhalt folgt dem Finger: nach oben ziehen = nach unten scrollen
                 scrollRest += dy * pixelH / (float) bh;
                 letztesY = z.mausY;
@@ -149,10 +161,12 @@ public final class BrowserSeite implements Seite {
             }
         }
         if (druck && !unten) {
-            if (!gezogen) {
+            if (greift) {
+                TabFlaeche.loslassen(t, px(mausGueltig ? z.mausX : druckX), py(mausGueltig ? z.mausY : druckY));
+            } else if (!gezogen) {
                 TabFlaeche.klick(t, px(druckX), py(druckY));
             }
-            druck = false;
+            druck = greift = false;
         }
         warUnten = unten;
         if (mausGueltig && z.ueber(bx, by, bb, bh)) {
@@ -167,6 +181,25 @@ public final class BrowserSeite implements Seite {
             }
         }
     }
+
+    /**
+     * Ziehen rollt die Seite. Auf Reglern, Karten, Zeichenflächen und Puzzles („Schiebe das Teil an seinen Platz“) soll es aber dort
+     * ziehen. Was unter der Maus liegt, weiß nur die Seite; die Antwort ist da, bevor die Maus weit genug gezogen ist.
+     */
+    private void greifbarPruefen(Browser.Tab t) {
+        int nr = ++druckNr;
+        greift = false;
+        t.fragen(String.format(java.util.Locale.ROOT, GREIFBAR, px(KlickOrt.x()), py(KlickOrt.y()))).thenAccept(s -> {
+            if ("ja".equals(s)) {
+                greifbar = nr;
+            }
+        });
+    }
+
+    private static final String GREIFBAR = "(function(e){for(var i;e&&e.shadowRoot&&(i=e.shadowRoot.elementFromPoint(%1$d,%2$d))&&i!==e;){e=i;}"
+            + "if(!e){return 'nein';}if(e.tagName==='IFRAME'){return /captcha|challenge|arkose/i.test(e.src+e.title+e.id+e.className)?'ja':'nein';}"
+            + "if(e.closest('input[type=range],[role=slider],canvas,[class*=captcha i],[id*=captcha i]')){return 'ja';}"
+            + "for(;e;e=e.parentElement){if(getComputedStyle(e).touchAction==='none'){return 'ja';}}return 'nein';})(document.elementFromPoint(%1$d,%2$d))";
 
     private int px(float hx) {
         return flaeche.px(hx);

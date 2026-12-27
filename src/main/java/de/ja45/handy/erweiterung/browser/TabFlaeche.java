@@ -158,6 +158,12 @@ public final class TabFlaeche {
         t.browser.onMouseReleased(links(px, py));
     }
 
+    /** Loslassen, ohne dass es als Klick zählt: Der Zeiger ist dann nicht mehr auf der Seite. */
+    public static void verwerfen(Browser.Tab t) {
+        t.browser.onMouseMoved(-10, -10);
+        loslassen(t, -10, -10);
+    }
+
     public static void rechtsklick(Browser.Tab t, int px, int py) {
         MouseButtonEvent e = new MouseButtonEvent(px, py, new MouseButtonInfo(GLFW.GLFW_MOUSE_BUTTON_RIGHT, 0));
         t.browser.onMouseMoved(px, py);
@@ -190,6 +196,9 @@ public final class TabFlaeche {
     // ------------------------------------------------------------------ Tastatur
 
     public static void taste(Browser.Tab t, int taste, int mods) {
+        if (Tastatur.moeglich() && Tastatur.taste(t.browser.getCefBrowser(), taste, mods, GLFW.glfwGetKeyName(taste, 0))) {
+            return;
+        }
         KeyEvent e = new KeyEvent(taste, GLFW.glfwGetKeyScancode(taste), mods);
         t.browser.onKeyPressed(e);
         if (taste == GLFW.GLFW_KEY_ENTER || taste == GLFW.GLFW_KEY_KP_ENTER) {
@@ -200,6 +209,9 @@ public final class TabFlaeche {
     }
 
     public static void zeichen(Browser.Tab t, String zeichen) {
+        if (Tastatur.moeglich() && Tastatur.zeichen(t.browser.getCefBrowser(), zeichen)) {
+            return;
+        }
         zeichen.codePoints().forEach(c -> t.browser.onCharTyped(new CharacterEvent(c, 0)));
     }
 
