@@ -23,4 +23,26 @@ public final class Pfeil {
         z.rund(-h * 0.15f, -h / 2 + h * 0.55f, h * 0.3f, h * 0.45f, h * 0.08f, farbe);
         z.g.pose().popMatrix();
     }
+
+    /** Spitzer Pfeil ohne Schaft für kleine Größen (unter etwa 12), wo {@link #zeichnen} zu einem Fleck verschwimmt. */
+    public static void spitz(Zeichner z, float cx, float cy, float groesse, float grad, int farbe) {
+        z.g.pose().pushMatrix();
+        z.g.pose().translate(cx, cy);
+        z.g.pose().rotate((float) Math.toRadians(grad));
+        int stufen = Math.max(10, Math.round(groesse * 1.5f));
+        float hoehe = groesse / stufen;
+        for (int i = 0; i < stufen; i++) {
+            float t = (i + 0.5f) / stufen;
+            float aussen = groesse * 0.4f * t;
+            float innen = Math.max(0, aussen * (t - 0.7f) / 0.3f); // Kerbe hinten
+            float y = -groesse / 2 + i * hoehe;
+            if (innen <= 0) {
+                z.rund(-aussen, y, 2 * aussen, hoehe + 0.3f, 0f, farbe);
+            } else {
+                z.rund(-aussen, y, aussen - innen, hoehe + 0.3f, 0f, farbe);
+                z.rund(innen, y, aussen - innen, hoehe + 0.3f, 0f, farbe);
+            }
+        }
+        z.g.pose().popMatrix();
+    }
 }

@@ -16,6 +16,11 @@ public final class Neuigkeiten {
 
     /** Neueste zuerst. */
     public static final List<Ausgabe> ALLE = List.of(
+            new Ausgabe("0.23.0", "Wer ist wo?", List.of(
+                    new Punkt("app_serverinfo", "Wo die Spieler sind", "Server-Info, „Wer ist online?“: bei jedem Spieler steht, wo er ist, wie weit weg und in welcher Richtung."),
+                    new Punkt("app_serverinfo", "Nah und fern", "In deiner Nähe genau, bis etwa 330 Blöcke auf 16 Blöcke genau, dahinter nur die Richtung. Mehr verrät der Server nicht."),
+                    new Punkt("app_messenger", "Freunde immer genau", "Wer seinen Standort im Messenger teilt und auf demselben Server ist, steht genau in der Liste."),
+                    new Punkt("app_karte", "Karten-Widget", "Der Pfeil zum Ziel auf dem Startbildschirm zeigte zur Seite statt zum Ziel."))),
             new Ausgabe("0.22.1", "Tippen und Antippen", List.of(
                     new Punkt("app_discord", "Löschen geht wieder", "Rücktaste, Entf, Pfeile und Kürzel wie Strg+A und Strg+V kamen unter Windows in keiner Web-App an. Emojis gehen jetzt auch."),
                     new Punkt("app_discord", "„Ich bin kein Roboter“", "Das Kästchen lässt sich anklicken, auch Schiebe-Puzzles und Textfelder darin."),

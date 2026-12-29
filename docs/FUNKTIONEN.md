@@ -277,6 +277,21 @@ In der Server-Info gibt es das aufklappbare Menü „Wer ist online?“: Antippe
 Ping (farbig) und Spielmodus (Kreativ, Abenteuer, Zuschauer); du stehst oben. Ab 9 Spielern erscheint ein Suchfeld.
 Die Liste ist dieselbe, die der Server für die Tab-Liste schickt – Server, die Spieler dort verstecken, zeigen sie auch hier nicht.
 
+### Koordinaten (0.23.0)
+Unter jedem Namen steht, wo der Spieler ist, dazu Entfernung, Himmelsrichtung und ein Pfeil, der sich mit deinem Blick dreht.
+Wie genau das ist, bestimmt der Server, denn kein Client erfährt mehr, als er geschickt bekommt:
+
+| Wo ist der Spieler? | Anzeige |
+|---|---|
+| Du siehst ihn, oder sein Chunk liegt in deiner Sichtweite | `1204, 64, -388` · `21 m NO` |
+| Weiter weg, bis etwa 330 Blöcke | `≈ 1208, ?, -392` · `≈ 294 m W` (auf etwa 16 Blöcke genau, ohne Höhe) |
+| Noch weiter weg | `Weit weg` · `S` (nur die Richtung) |
+| Andere Dimension, versteckt (schleicht, unsichtbar, Kürbis oder Mob-Kopf auf) oder Ortungsleiste auf dem Server aus | `Position unbekannt` |
+| Freund auf demselben Server, der seinen Standort im Messenger teilt | immer genau, bei anderer Dimension mit deren Namen davor |
+
+Die mittleren drei Stufen kommen aus der Ortungsleiste, die Minecraft selbst über der Hotbar zeigt (Spielregel `locator_bar`).
+Manche Server verbieten Mods, die Spielerpositionen anzeigen. Im Zweifel vorher in den Regeln nachsehen.
+
 ## Fuchs-Zähler (0.11.1)
 Deine Mod „Fox Counter“ als App: zählt die lebenden Füchse im Chunk, in dem du stehst (rot und Schnee getrennt).
 - **Höhe begrenzen:** von welcher bis zu welcher Höhe gezählt wird – mit − / +, „Hier“ (deine aktuelle Höhe) oder Regler.

@@ -1,13 +1,29 @@
 # Testbericht
 
-Drei Testebenen, alle grün (Stand 0.22.1):
+Drei Testebenen, alle grün (Stand 0.23.0):
 
-- **296 JUnit-Tests** der Mod (`./gradlew test`, einer davon übersprungen), darunter nachgestelltes gutes und schlechtes Internet für Anrufe.
+- **303 JUnit-Tests** der Mod (`./gradlew test`, einer davon übersprungen), darunter nachgestelltes gutes und schlechtes Internet für Anrufe.
 - **63 Tests des Messenger-Servers** (`./gradlew -p relay test`).
-- **604 Prüfungen im echten Minecraft-Client** (`./gradlew runClientGameTest`, mit Relay und Browser) in einer Testwelt, mit Screenshots. Ergebnis in
+- **626 Prüfungen im echten Minecraft-Client** (`./gradlew runClientGameTest`, mit Relay und Browser) in einer Testwelt, mit Screenshots. Ergebnis in
   `kompiliert/ingame-testergebnis.txt`.
 
 Dazu kommen **59 Prüfungen mit einem Test-Addon** (`HANDY_NUR_ADDONS=1`, eigener Durchlauf).
+
+## Koordinaten der Spieler (0.23.0)
+
+In die Testwelt kommen weitere echte Server-Spieler. Was der Client über sie erfährt, entscheidet damit derselbe Minecraft-Code wie auf
+jedem anderen Server.
+
+| Prüfung | Wo | Ergebnis |
+|---|---|---|
+| In Sicht: Koordinaten, Entfernung und Himmelsrichtung stimmen | In-Game `serverinfo_orte_01` | ✅ |
+| Nicht zu sehen, aber in Sichtweite geladen: auf den Block genau | In-Game | ✅ |
+| 300 Blöcke weg: höchstens einen halben Chunk daneben; 900 Blöcke: nur Richtung; Nether: unbekannt | In-Game | ✅ |
+| Spieler kommt näher, geht wieder weg, verlässt den Server: Anzeige zieht nach | In-Game | ✅ |
+| Pfeil dreht sich mit dem Blick (nach Westen geschaut zeigt er zum Spieler im Westen nach oben) | In-Game `serverinfo_orte_02` | ✅ |
+| Freund teilt den Standort im Messenger: steht genau in der Liste | In-Game | ✅ |
+| Siebenstellige Koordinaten, alle fünf Modelle, kleinste und größte Anzeige, volle Liste mit Suchfeld: nichts überlappt | In-Game `serverinfo_orte_03`–`04`, `_modell_*`, `_groesse_*` | ✅ |
+| Fremde Server mit eigenen Anti-Cheat- oder Versteck-Plugins | – | nicht geprüft; schickt ein Server nichts, steht „Position unbekannt“ da |
 
 ## Tippen und Antippen (0.22.1)
 

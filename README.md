@@ -32,6 +32,13 @@ App „Einstellungen“ ändern.
 
 Alle Funktionen mit Einzelheiten: **[docs/FUNKTIONEN.md](docs/FUNKTIONEN.md)**. `vorschau.html` zeigt einen Teil der Apps im Browser.
 
+## Neu in 0.23.0
+
+- **Server-Info zeigt, wo die Spieler sind:** Unter „Wer ist online?“ stehen bei jedem Spieler Koordinaten, Entfernung und Richtung.
+  In der Nähe genau, bis etwa 330 Blöcke auf 16 Blöcke genau, dahinter nur die Richtung. Mehr schickt ein Server nicht.
+- **Freunde, die ihren Standort im Messenger teilen,** stehen auf demselben Server immer genau da, auch in anderen Dimensionen.
+- **Karten-Widget:** Der Pfeil zum Ziel zeigte um 90 Grad daneben.
+
 ## Neu in 0.22.1
 
 - **Löschen geht wieder:** Rücktaste, Entf, Pfeile, Enter und Kürzel wie Strg+A oder Strg+V kamen unter Windows in keiner Web-App an.

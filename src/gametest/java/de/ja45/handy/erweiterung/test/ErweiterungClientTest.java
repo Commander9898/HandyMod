@@ -160,6 +160,7 @@ public final class ErweiterungClientTest implements FabricClientGameTest {
             }
             if (System.getenv("HANDY_NUR_SERVERLISTE") != null) {
                 serverListeTest(ctx);
+                new de.ja45.handy.erweiterung.serverinfo.SpielerOrteClientTest(ctx, this::pruefen, this::ergebnisZeile).test(welt);
                 bericht();
                 return;
             }
@@ -997,6 +998,7 @@ public final class ErweiterungClientTest implements FabricClientGameTest {
 
             // 5o7) Server-Info: Spielerliste
             serverListeTest(ctx);
+            new de.ja45.handy.erweiterung.serverinfo.SpielerOrteClientTest(ctx, this::pruefen, this::ergebnisZeile).test(welt);
 
             // 5o8) Audio-Einstellungen
             audioEinstellungenTest(ctx);
@@ -3337,6 +3339,13 @@ public final class ErweiterungClientTest implements FabricClientGameTest {
                 var f = de.ja45.handy.erweiterung.messenger.Relay.freund("Max");
                 return f != null && f.standort() != null;
             }));
+            // Dasselbe in der Server-Info: Max ist nicht in Sicht, teilt aber seinen Standort
+            var maxOrt = ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.werkzeuge.serverinfo.SpielerOrte.jetzt()
+                    .von(new de.ja45.handy.erweiterung.werkzeuge.serverinfo.SpielerListe.Spieler("Max", java.util.UUID.randomUUID(), 0, "", false)));
+            var maxStand = ctx.computeOnClient(mc -> de.ja45.handy.erweiterung.messenger.Relay.freund("Max").standort());
+            pruefen("Server-Info: Freund mit geteiltem Standort steht genau in der Liste (" + maxOrt.text("minecraft:overworld") + ")",
+                    maxOrt.art() == de.ja45.handy.erweiterung.werkzeuge.serverinfo.SpielerOrt.Art.GENAU && maxOrt.x() == maxStand.x()
+                            && maxOrt.z() == maxStand.z());
             // eigener Standort geht nur nach Freigabe raus
             ctx.runOnClient(mc -> de.ja45.handy.erweiterung.messenger.Relay.standortTeilen(true));
             ctx.waitTicks(10); // Standort geht im nächsten Spieltick raus

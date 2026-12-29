@@ -7,6 +7,7 @@ import de.ja45.handy.erweiterung.musik.MusikSeite;
 import de.ja45.handy.erweiterung.musik.Symbole;
 import de.ja45.handy.erweiterung.werkzeuge.karte.Karte;
 import de.ja45.handy.erweiterung.werkzeuge.karte.Navigation;
+import de.ja45.handy.erweiterung.werkzeuge.karte.Pfeil;
 import de.ja45.handy.erweiterung.werkzeuge.karte.Wegpunkt;
 import de.ja45.handy.erweiterung.werkzeuge.rezepte.ItemZeichnen;
 import de.ja45.handy.erweiterung.werkzeuge.uhr.Timer;
@@ -136,7 +137,7 @@ final class Widgets {
                 double d = Navigation.entfernung(p.getX(), p.getZ(), pos[0] + 0.5, pos[1] + 0.5);
                 Bausteine.textSkaliert(z, Navigation.entfernungText(d), x + 6, y + h - 18, 1.3f, Farben.WEISS);
                 float rel = Navigation.relativ(p.getYRot(), p.getX(), p.getZ(), pos[0] + 0.5, pos[1] + 0.5);
-                pfeil(z, x + w - 14, y + h - 14, rel);
+                Pfeil.zeichnen(z, x + w - 14, y + h - 14, 11, rel, 0xFF30D158);
             } else {
                 z.text(z.gekuerzt(Navigation.dimensionName(wp.dimension), w - 12), x + 6, y + h - 14, 0xC0FFFFFF);
             }
@@ -170,13 +171,5 @@ final class Widgets {
 
     private static void leer(Zeichner z, int x, int y, int w, int h) {
         z.rund(x, y, w, h, 12f, 0xA01C1C1E);
-    }
-
-    private static void pfeil(Zeichner z, float cx, float cy, float grad) {
-        z.g.pose().pushMatrix();
-        z.g.pose().translate(cx, cy);
-        z.g.pose().rotate((float) Math.toRadians(grad));
-        Symbole.dreieck(z, 0, -2, 9, true, 0xFF30D158);
-        z.g.pose().popMatrix();
     }
 }
